@@ -1,12 +1,145 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=eyeseeyou_v3.html">
-  <title>EyeSeeYou</title>
-  <link rel="canonical" href="eyeseeyou_v3.html">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>EyeSeeYou V5.9.0 · Partiqle Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/lab.css">
 </head>
 <body>
-  <p>Redirecting to <a href="eyeseeyou_v3.html">EyeSeeYou</a>...</p>
+  <main>
+    <canvas id="scene" aria-label="Deux yeux suivent le pointeur. L ouvre le laboratoire. F active le plein écran."></canvas>
+    <svg id="handles" hidden aria-label="Poignées de sculpture" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="toolNote" hidden></div>
+    <img id="baseline" alt="Capture A de la scène" hidden>
+    <div id="divider" hidden></div>
+    <button id="hint" hidden>Déplacez le pointeur <b>·</b> <kbd>L</kbd> Laboratoire</button>
+    <div id="hud" hidden>
+      <header>
+        <span><svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z"/><circle cx="21" cy="12" r="7"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>EyeSeeYou <em>V5.9.0</em></span>
+        <button id="full">Plein écran <kbd>F</kbd></button>
+      </header>
+      <footer>
+        <div class="readout"><span id="status"></span><span id="perf"></span></div>
+        <div class="transport">
+          <button id="play">Pause</button><button id="step" title="Avancer de 16,67 ms">+1 image</button>
+          <button id="blink">Cligner</button><button id="snap" title="Image PNG, touche S">Capture</button>
+          <button id="hold" title="Comparer le rendu en direct à une capture figée">Figer A</button>
+        </div>
+      </footer>
+    </div>
+    <output id="message" aria-live="polite" hidden></output>
+  </main>
+  <aside id="lab" hidden aria-label="Laboratoire">
+    <div class="head"><h1>Laboratoire</h1><div class="line"><button id="expert" aria-pressed="false">Avancé</button><button id="close" title="Masquer le laboratoire" aria-label="Fermer">×</button></div></div>
+    <nav aria-label="Réglages">
+      <button data-tab="mind">Présence</button><button data-tab="body">Forme</button><button data-tab="pupil">Pupille</button>
+      <button data-tab="light">Lumière</button><button data-tab="view">Scène</button>
+    </nav>
+    <div class="scroll">
+      <div id="originalNotice" hidden>Rendu V5 Original <button id="upgrade">Passer en V5.9.0</button></div>
+      <section id="mind">
+        <div class="instrument">
+          <div class="readout"><span id="state">Repos</span><span id="target">Axe</span></div>
+          <svg id="scope" viewBox="0 0 300 48" aria-label="Déplacements horizontaux et verticaux récents">
+            <path d="M0 24H300 M60 0V48 M120 0V48 M180 0V48 M240 0V48" stroke="#303034"/>
+            <polyline stroke="#aaa" stroke-dasharray="3 2"/><polyline stroke="#fff"/>
+          </svg>
+          <div id="vitals"></div>
+        </div>
+        <div id="attention"></div>
+        <div id="manual"></div>
+        <div id="visitor">
+          <h2>Détection locale</h2>
+          <button id="cam">Activer la caméra</button>
+          <p id="cameraNote">Sans caméra, le regard suit le pointeur puis retrouve son autonomie.</p>
+          <div id="optical">
+            <div class="line"><button id="align">Centrer sur le visage</button><button id="uncenter">Annuler</button></div>
+          </div>
+        </div>
+        <div id="behaviour"></div><div id="dynamics" class="advanced"></div>
+      </section>
+      <section id="body" hidden>
+        <div id="formMode"></div>
+        <div id="sides" hidden>
+          <div class="line"><button id="leftEye">Œil gauche</button><button id="rightEye">Œil droit</button></div>
+          <div class="line"><button id="copyRight">G → D</button><button id="copyLeft">D → G</button></div>
+        </div>
+        <div class="line advanced"><button id="sculpt">Sculpter sur l’image</button><button id="randomize" title="Varier les valeurs déverrouillées">Varier</button></div>
+        <div id="sculptNote" hidden>
+          <div class="line"><strong id="selection"></strong><button id="resetPoint">Rétablir le point</button></div>
+          <p id="sculptHelp"></p>
+          <label>Poignées alignées<input type="checkbox" id="smoothHandles" checked></label>
+          <div class="line"><button id="sculptLeft">Gauche</button><button id="sculptPair">Paire</button><button id="sculptRight">Droite</button></div>
+        </div>
+        <div id="anatomy"></div>
+      </section>
+      <section id="pupil" hidden>
+        <h2>Silhouette</h2>
+        <div id="shapes" aria-label="Bibliothèque de pupilles"></div>
+        <div id="morph"></div>
+        <div id="drawPanel" hidden></div>
+        <div id="pupilParams"></div>
+        <p id="morphInfo"></p>
+        <div id="stroma"></div>
+      </section>
+      <section id="light" hidden>
+        <h2>Source</h2>
+        <div class="line"><button data-light="soft">Douce</button><button data-light="side">Latérale</button><button data-light="low">Pénombre</button></div>
+        <div class="line advanced"><button id="moveLight">Déplacer la source sur l’image</button></div>
+        <div id="upperShadows"></div>
+        <div id="videoPanel">
+          <div id="videoControls"></div>
+          <div class="line"><p id="videoStatus"></p><button id="seeCamera">Caméra ↗</button></div>
+          <div id="feedback"></div>
+        </div>
+        <div id="lighting"></div>
+      </section>
+      <section id="view" hidden>
+        <h2>Cadrage</h2>
+        <div class="line"><button data-zoom="1">Paire</button><button data-zoom="3">Pli ×3</button><button data-zoom="5">Iris ×5</button></div>
+        <div class="line advanced"><button id="inner">Coin interne</button><button id="outer">Coin externe</button></div>
+        <div id="camera"></div>
+        <h2>Découpage</h2>
+        <div id="cutoutSlot"><div id="cutout"></div></div>
+        <h2>Rendu</h2>
+        <div id="render"></div>
+        <p id="metrics"></p>
+        <h2>Mes préréglages</h2>
+        <div class="nameRow"><input id="name" type="text" placeholder="Nom de la variante" autocomplete="off" maxlength="54" aria-label="Nom de la variante"><button id="store">Créer</button></div>
+        <div id="library"></div>
+        <p id="storageNote">L’état courant est sauvegardé dans ce navigateur.</p>
+        <h2>Configurations locales</h2>
+        <div class="line"><button id="save">Exporter</button><button id="load">Importer</button><button id="reset">Réinitialiser</button></div>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <p>Le JSON conserve les niveaux du reflet. La caméra et le reflet restent désactivés à l’import.</p>
+        <div class="advanced"><h2>Édition avancée</h2>
+        <p>Les curseurs indiquent les plages conseillées. Saisis une valeur au clavier pour les dépasser. Double-clic sur le nom pour réinitialiser. Le cadenas protège une valeur lors des changements de préréglage et des variations.</p>
+        <button id="unlock">Tout déverrouiller</button></div>
+        <h2>Comparaison</h2>
+        <button id="compareLegacy">Voir le rendu V5 à pose identique</button>
+        <p>Figez A puis faites glisser la séparation. La capture PNG inclut les deux vues.</p>
+        <p><a href="./films.html">Voir les cinq films ↗</a></p>
+        <p><a href="./bench/mimique.html?glabelle">Étudier le froncement ↗</a></p>
+        <p><a href="./bench/volume.html">Coupe des tissus ↗</a></p>
+        <h2>Archives</h2>
+        <p><a href="./archive/">Retrouver EyeSeeYou V4.31 ↗</a></p>
+        <p>Cette version historique demande la caméra au démarrage.</p>
+        <h2>Crédits</h2>
+        <p>Partiqle Studio · Quentin Durand</p>
+        <p><a href="./assets/fonts/LICENSE">Space Mono · OFL</a> · <a href="./assets/vision/LICENSE-YUNET.txt">YuNet · MIT</a></p>
+      </section>
+    </div>
+    <div class="foot">
+      <div class="line history"><button id="undo" aria-label="Annuler" title="Annuler · ⌘ Z">↶</button><button id="redo" aria-label="Rétablir" title="Rétablir · ⌘ ⇧ Z">↷</button>
+        <select id="preset" aria-label="Préréglage"></select><button id="bank" title="Mes préréglages" aria-label="Mes préréglages">＋</button></div>
+      <div class="line mini"><span id="saved"></span><span id="live"></span></div>
+      <div id="mech">EyeMech</div>
+    </div>
+  </aside>
+  <noscript>Activez JavaScript pour lancer EyeSeeYou.</noscript>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
