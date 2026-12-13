@@ -10,6 +10,10 @@ Deux yeux suivent le pointeur ou reprennent leur rythme autonome. Ouvre le labor
 - [Coupe des tissus](https://eyes.partiqle.studio/bench/volume.html) et [reflet vidéo](https://eyes.partiqle.studio/?lab=video).
 - [Mode installation](https://eyes.partiqle.studio/?installation) sans indication de commande.
 
+## Films sur téléphone
+
+[Voir les cinq films en un seul MP4](https://eyes.partiqle.studio/mobile/eyeseeyou.mp4) · 1 min 04 · 6 Mo. Sur mobile, le [lecteur](https://eyes.partiqle.studio/films.html) propose les films individuels en H.264 à 30 images par seconde. Les originaux HD restent disponibles sous la liste.
+
 ## Lancer localement
 
 Depuis la racine du dépôt, lance `python3 -m http.server 5185 --bind 127.0.0.1` puis ouvre [la pièce](http://127.0.0.1:5185/). Le rendu utilise WebGL 2. Le site est statique et les modules chargent leurs ressources par HTTP. La caméra nécessite HTTPS ou une adresse locale.
