@@ -15,13 +15,20 @@ function play() {
   film.controls = true
   film.muted = true
   message('Chargement du film…')
-  film.play().catch(error => {
+  film.play().then(() => {
+    if (turn === request) message('')
+  }).catch(error => {
     if (turn !== request || error.name === 'AbortError' || film.error) return
     start.hidden = false
     message(error.name === 'NotAllowedError' ? '' : 'Essaie le lien MP4 mobile sous la liste.')
   })
 }
 function show(item, tapped) {
+  if (tapped && current === item && !film.paused && film.readyState >= 2) {
+    film.currentTime = 0
+    message('')
+    return
+  }
   if (current !== item) {
     current = item
     request++
