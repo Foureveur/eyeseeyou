@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <title>EyeSeeYou · Anatomie du regard</title>
+  <style>
+    @font-face { font-family:Space; src:url(../assets/fonts/space-mono-latin-400-normal.woff2) format('woff2'); font-display:swap }
+    :root {
+      --line:#2e2f32; --text:#f1eeea; --quiet:#a3a4ab; --gold:#f3cb97; --blue:#91d3d9;
+      --edge:clamp(16px,3vw,60px); color:var(--text); background:#101012;
+      font:12px/1.5 Space,ui-monospace,monospace; color-scheme:dark;
+    }
+    * { box-sizing:border-box }
+    header,footer,figcaption,.toolbar,.speed,.action,.legend,.brand,a { display:flex; align-items:center }
+    header,footer { padding:18px var(--edge); gap:24px; color:var(--quiet) }
+    header { border-bottom:1px solid var(--line) }
+    .brand,h1,.kicker,footer { font-size:11px; font-weight:normal; letter-spacing:.12em; text-transform:uppercase }
+    .brand { color:var(--text); gap:12px; letter-spacing:.22em }
+    .brand small { color:var(--quiet); font-size:10px; letter-spacing:.09em }
+    body,h1,figure,p { margin:0 }
+    body { display:flex; min-height:100svh; flex-direction:column }
+    h1 { font-size:11px }
+    a { color:inherit; text-decoration:none; margin-left:auto; gap:9px }
+    a:hover,button:hover { color:white }
+    a:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+    main { flex:1; display:flex; flex-direction:column; width:100%; max-width:1920px; margin:auto }
+    .study { flex:1; display:grid; grid-template-columns:1.28fr 1fr; background:#0b0c0e; border-bottom:1px solid var(--line) }
+    @media (min-width:741px) { .study.face { grid-template-columns:1fr 1.28fr } }
+    figure { position:relative; min-width:0; display:flex; flex-direction:column; padding:16px var(--edge); gap:8px }
+    figure+figure { border-left:1px solid var(--line) }
+    figcaption { min-height:33px; gap:12px }
+    .kicker { display:inline-flex; gap:12px; align-items:center }
+    .kicker span { color:var(--gold) }
+    .visual { position:relative; flex:1; min-height:clamp(276px,42svh,600px) }
+    canvas { position:absolute; inset:0; width:100%; height:100% }
+    #mesh { touch-action:none; cursor:grab }
+    #mesh:active { cursor:grabbing }
+    .legend { min-height:27px; color:var(--quiet); gap:16px; font-size:11px; flex-wrap:wrap }
+    .legend span { display:inline-flex; align-items:center; gap:7px }
+    .legend i { width:13px; height:2px; background:var(--gold) }
+    .legend .support { background:var(--blue) }
+    .legend .ridge { background:#c9b3ff }
+    .legend .inner { background:#e78565 }
+    .legend .plane { background:none; border-top:2px dashed #fff }
+    .study.face figure:first-child .plane { border-top-style:solid }
+    .study.face #cue:before { content:""; width:13px; height:2px; background:#e3d6ff }
+    .hint,.reading { margin-left:auto; color:var(--quiet); font-size:11px; line-height:1.4 }
+    .reading { color:var(--gold) }
+    button { font:inherit; color:var(--text); cursor:pointer; padding:0 14px; height:38px; border:1px solid var(--line); background:none; border-radius:4px }
+    button:hover { background:#252529 }
+    button.icon { height:32px; width:32px; display:grid; place-items:center; padding:0 }
+    .toolbar { gap:14px; justify-content:space-between; padding:22px var(--edge) 18px }
+    .action { gap:12px; flex-wrap:wrap }
+    #blink { background:var(--gold); color:#1e1611; padding-inline:26px }
+    #blink:hover { filter:brightness(1.09) }
+    .speed { border:1px solid var(--line); border-radius:4px }
+    .speed button { border:0; height:36px; border-radius:3px; color:var(--quiet) }
+    .speed button[aria-pressed=true] { color:var(--text); background:#343437 }
+    .sliders { padding:0 var(--edge) 25px; display:grid; gap:17px 5vw; grid-template-columns:repeat(3,minmax(0,1fr)) }
+    label { display:grid; grid-template-columns:1fr auto; align-items:end; font-size:12px; gap:3px }
+    output { color:var(--gold) }
+    input { grid-column:1/-1; margin:0; cursor:pointer; width:100%; height:20px; accent-color:var(--gold) }
+    footer { border-top:1px solid var(--line); justify-content:space-between; font-size:10px }
+    .toolbar { flex-wrap:wrap }
+    .toolbar .action:first-child { margin-right:auto }
+    #tabs #lidsTab[aria-pressed=true] { background:var(--gold); color:#211733 }
+    #tabs { max-width:100%; flex-wrap:wrap }
+    #tabs #faceTab[aria-pressed=true],#applyFace { background:var(--gold); color:#1e1611 }
+    .sliders.face label:has(#faceCurve,#templeDepth,#cheekVolume) { order:-2 }
+    .sliders.face label:has(#planeY) { order:-1 }
+    #tabs #noseTab[aria-pressed=true],#applyNose { background:#e9a687; color:#241815 }
+    .sliders.nose output { color:#e9a687 }
+    .sliders.nose input { accent-color:#e9a687 }
+    #tabs #browTab[aria-pressed=true],#applyBrow { background:#c9b3ff; color:#211733 }
+    #tabs #depthTab[aria-pressed=true],#applyDepth { color:#102125; background:var(--blue) }
+    .sliders.depth output,#read.depth { color:var(--blue) }
+    .sliders.depth input { accent-color:var(--blue) }
+    .sliders.depth label:has(#globeDepth) { order:-2 }
+    .sliders.depth label:has(#slice) { order:-1 }
+    .sliders.depth label:has(#closure) { order:-1 }
+    #showFlat,#showZero { color:var(--blue); font-size:11px; height:40px; align-self:center }
+    #showFlat[aria-pressed=true],#showZero[aria-pressed=true] { border-color:#83c1cd77; background:#192c31 }
+    #showFlat:before,#showZero:before { content:""; display:inline-block; width:17px; margin:0 10px 3px 0; border-top:1px dashed currentColor }
+    #showFlat { color:#e7edf1; padding-inline:5px }
+    #showFlat[aria-pressed=true] { border-color:#cddde88c; background:#24272c }
+    #globeHandle { position:absolute; width:42px; height:32px; border:0; transform:translate(-50%,-50%); touch-action:none; cursor:ew-resize; padding:0; background:none; color:var(--blue); display:grid; place-items:center }
+    #globeHandle svg { overflow:visible; filter:drop-shadow(0 1px 3px #0e171c) }
+    #globeHandle:hover,#globeHandle:active { color:white }
+    .sliders.face,.sliders.brow { grid-template-columns:repeat(4,minmax(0,1fr)); gap:17px 3vw }
+    .sliders.brow output,#read { color:#ccbaff }
+    .sliders.brow input { accent-color:#c9b3ff }
+    #handle { position:absolute; width:30px; height:30px; padding:0; transform:translate(-50%,-50%); cursor:move; touch-action:none; border:none; background:none }
+    #handle:before { content:""; display:block; margin:auto; width:10px; height:10px; background:#221934; border:2px solid #e4d9ff; border-radius:50%; box-shadow:0 0 0 4px #c9b3ff42 }
+    #handle:hover:before,#handle:active:before { background:white }
+    #applyBrow,#applyDepth { border:none }
+    #read { font-size:11px; margin-left:auto }
+    #linkState { letter-spacing:0; text-transform:none; font-size:11px }
+    #error { margin:auto; padding:20px var(--edge); color:var(--gold) }
+    #error a { padding-block:8px; text-decoration:underline }
+    [hidden] { display:none !important }
+    @media (max-width:980px) {
+      .study { grid-template-columns:1fr 1fr }
+      .legend,.hint,.reading { font-size:10px }
+      .legend { gap:12px }
+      .sliders { gap:16px 3vw }
+      .kicker { gap:6px; font-size:10px }
+      figcaption { gap:6px }
+      .hint { display:none }
+      button.icon { margin-left:auto }
+    }
+    @media (max-width:900px) {
+      .sliders.face,.sliders.brow { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .toolbar { gap:8px }
+      .toolbar button { padding-inline:9px }
+    }
+    @media (max-width:740px) {
+      .study { grid-template-columns:100% }
+      figure { padding:10px var(--edge); gap:4px }
+      figure+figure { border:0; border-top:1px solid var(--line) }
+      .visual { min-height:clamp(230px,32svh,360px) }
+      .study.face .visual { min-height:clamp(175px,25svh,280px) }
+      .study.face .legend { gap:3px 11px }
+      .study.face + .toolbar #reset { order:-1 }
+      .study.face + .toolbar #tabs { width:100% }
+      .study.face + .toolbar #tabs button { flex:1 }
+      .legend { min-height:22px }
+      header { gap:8px; padding-block:15px }
+      .toolbar { padding:17px var(--edge) }
+      h1 { display:none }
+      footer { flex-wrap:wrap; gap:5px }
+      #tabs { order:-1 }
+      .toolbar .action:first-child { width:100%; justify-content:space-between }
+      #applyBrow,#applyDepth,#applyNose,#applyFace { order:-1 }
+      .toolbar { justify-content:flex-start }
+      #reset { margin-left:auto }
+      #read { font-size:10px }
+      .sliders { grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 20px }
+      .speed button,button { padding:0 9px }
+      #blink { padding-inline:13px }
+      .action,.toolbar { gap:8px }
+      .hint { display:block }
+      button.icon { margin-left:6px }
+      label,button { font-size:11px }
+      input { height:28px; min-width:0 }
+    }
+    @media (max-width:400px) {
+      .sliders { gap:12px }
+      footer { letter-spacing:.06em; font-size:9px }
+      label { font-size:10px }
+      .action,.toolbar { gap:6px }
+      .speed button,button,#blink { padding:0 7px }
+      .brand { gap:7px }
+      .brand small { display:none }
+      #tabs button { font-size:10px; padding-inline:5px }
+      #showFlat { font-size:10px }
+      #showFlat:before { margin-right:6px; width:12px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="7" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>
+      EyeSeeYou <small>V5.13</small>
+    </div>
+    <h1>Anatomie du regard</h1>
+    <a href="../films.html#paupiere">Film ↗</a>
+    <a id="labLink" href="../?lab=volume">Labo ↗</a>
+  </header>
+  <div id="error" role="status">Chargement de la coupe… <a href="../?lab=volume">Retour au laboratoire ↗</a></div>
+  <main hidden>
+    <div class="study">
+      <figure>
+        <figcaption>
+          <div class="kicker"><span>01</span> Maillage 3D</div>
+          <span class="hint">Glisser pour tourner</span>
+          <button type="button" class="icon" id="recenter" title="Recentrer la vue" aria-label="Recentrer la vue">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 2v4h4M2 6a6 6 0 1 1 .3 4.7"/></svg>
+          </button>
+        </figcaption>
+        <div class="visual"><canvas id="mesh" tabindex="0" aria-label="Paupières en perspective. Utiliser les flèches du clavier ou glisser pour orienter."></canvas></div>
+        <div class="legend"><span><i class="plane"></i>Plan de coupe</span><span id="nodes"></span><span id="cue" hidden>Glisser le point violet en coupe</span></div>
+      </figure>
+      <figure>
+        <figcaption>
+          <div class="kicker"><span>02</span> <b id="cutTitle" style="font-weight:inherit">Coupe verticale</b></div>
+          <span class="reading" id="section"></span><span id="read"></span>
+        </figcaption>
+        <div class="visual" title="Les cotes mesurent la traversée des trois couches au quatrième rang de points depuis le bord des cils."><canvas id="cut" aria-label="Section des paupières, de l’arcade et du globe à échelle égale"></canvas>
+          <button id="globeHandle" hidden aria-label="Déplacer le globe avec les flèches gauche et droite" title="Glisser vers la gauche pour enfoncer le globe">
+            <svg width="38" height="24" viewBox="0 0 38 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 8L1 12L5 16M33 8L37 12L33 16M1 12H37"/><circle cx="19" cy="12" r="6" fill="#16292f"/><circle cx="19" cy="12" r="1" fill="currentColor"/>
+            </svg>
+          </button>
+          <button id="handle" hidden aria-label="Régler la saillie et la hauteur du sourcil avec les flèches" title="Glisser pour ajuster hauteur et saillie"></button></div>
+        <div class="legend">
+          <span><i></i>Surface</span><span><i class="inner"></i>Cœur</span><span><i class="support"></i>Globe et cornée</span><span><i class="ridge"></i>Repère du sourcil</span>
+          <span id="flatLegend" hidden><i class="plane"></i>Courbure, tempes et pommettes à zéro</span>
+        </div>
+      </figure>
+    </div>
+    <div class="toolbar">
+      <div class="action">
+        <button id="blink">Cligner</button>
+        <div class="speed" role="group" aria-label="Vitesse de simulation">
+          <button data-speed=".25" aria-pressed="true">× 0,25</button>
+          <button data-speed=".5" aria-pressed="false">× 0,5</button>
+          <button data-speed="1" aria-pressed="false">× 1</button>
+        </div>
+      </div>
+      <div id="tabs" class="speed" role="group" aria-label="Réglages">
+        <button id="lidsTab" aria-pressed="true">Paupières</button>
+        <button id="depthTab" aria-pressed="false">Globe</button>
+        <button id="browTab" aria-pressed="false">Sourcil</button>
+        <button id="noseTab" aria-pressed="false">Nez</button>
+        <button id="faceTab" aria-pressed="false">Visage</button>
+      </div>
+      <button id="applyFace" hidden>Appliquer au labo</button>
+      <button id="applyNose" hidden>Appliquer au labo</button>
+      <button id="applyDepth" hidden>Appliquer au labo</button>
+      <button id="applyBrow" hidden>Appliquer au labo</button>
+      <button id="reset">Réinitialiser</button>
+    </div>
+    <div class="sliders" id="sliders">
+      <label hidden>Hauteur Y <output for="planeY"></output><input type="range" id="planeY" min="-6" max="13" step=".1" value="3"></label>
+      <label hidden>Enfoncement <output for="globeDepth"></output><input type="range" id="globeDepth" step="any"></label>
+      <button id="showFlat" hidden aria-pressed="true" title="Profil en pointillés à la même pose, courbure, tempes et pommettes à zéro">Comparer à zéro</button>
+      <button id="showZero" hidden aria-pressed="true" title="Comparer le relief des paupières à la même pose sans enfoncement">Peau à 0 mm</button>
+      <label>Fermeture <output for="closure"></output><input type="range" id="closure" min="0" max="100" step="1" value="0"></label>
+      <label>Regard horizontal <output for="yaw"></output><input type="range" id="yaw" min="-28" max="28" value="0"></label>
+      <label>Regard vertical <output for="pitch"></output><input type="range" id="pitch" min="-20" max="20" value="0"></label>
+      <label>Plan de coupe <output for="slice"></output><input type="range" id="slice" min="-24" max="24" step=".1" value="0"></label>
+      <label>Épaisseur <output for="depth"></output><input type="range" id="depth" min=".4" max="2.4" step=".01" value="1"></label>
+      <label title="Résistance à la compression">Résistance à la compression <output for="stiffness"></output><input type="range" id="stiffness" min="0" max="100" step="1" value="82"></label>
+    </div>
+  </main>
+  <footer>
+    <span>Partiqle Studio · <span id="side">Œil droit</span> · Coupe en millimètres</span>
+    <span id="linkState" role="status">Étude indépendante du labo</span>
+  </footer>
+  <script type="module" src="volume.mjs"></script>
+</body>
+</html>
