@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ossatures · EyeSeeYou</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Space;src:url(../assets/fonts/space-mono-latin-400-normal.woff2)}
+:root{color-scheme:dark;--line:#2c2d31;--muted:#a9abad;--warm:#f3c995;--pad:20px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;color:#eeede8;background:#0b0c0e;font:12px/1.5 Space,monospace;height:100dvh;display:flex;flex-direction:column}
+header,footer,.row,.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header,footer{padding:14px clamp(14px,3vw,55px);justify-content:space-between}
+header{border-bottom:1px solid var(--line)}footer{color:var(--muted);font-size:10px;border-top:1px solid var(--line)}
+a{color:inherit;text-underline-offset:3px}button,select,input{font:inherit;color:inherit;min-width:0}
+button,select,input[type=text]{cursor:pointer;background:#191a1d;border:1px solid #343539;border-radius:5px;padding:7px 10px;min-height:34px}
+input[type=text]{cursor:text}
+button:not(:disabled):hover,a:hover,summary:hover{color:var(--warm)}button[aria-pressed=true]{color:var(--warm);background:#29221d;border-color:#96795b}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+strong{font-weight:400;letter-spacing:.18em}em{color:var(--warm);font-style:normal}small,output{color:var(--muted);font-size:11px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,28%,392px);min-height:0}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+#scene{position:relative;flex:1;overflow:hidden}
+canvas{width:100%;height:100%;inset:0;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#meta,#markers,#plane{position:absolute;left:var(--pad);color:#c3c6c8;font-size:10px;pointer-events:none;text-shadow:0 1px 5px #000}
+#meta{top:14px}#markers{top:31px;color:var(--warm)}
+#plane{pointer-events:auto;display:flex;align-items:center;gap:12px;bottom:15px;left:50%;transform:translateX(-50%);width:min(380px,92%);background:#141517eb;border:1px solid #44454a;border-radius:6px;padding:4px 12px}
+#plane output{min-width:65px;text-align:right;white-space:nowrap;color:var(--warm)}
+#error{position:absolute;inset:20%;color:#ffd9bc}
+.tools{justify-content:center;padding:11px 14px;gap:8px 18px;font-size:11px}
+.row>*{flex:1;white-space:nowrap}
+aside{min-height:0;background:#101114;border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.controls{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) 14px;scrollbar-width:thin}
+.title,.actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.title{padding:15px 0 12px}.title small{text-align:right;font-size:10px}
+h1{font-size:19px;font-weight:400;margin:0}
+h2,summary{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:normal}
+h2{margin:0;color:#b1b5b2}
+#model{width:100%;font-size:11px}
+#caption{display:block;min-height:3em;line-height:1.55;margin:9px 0 12px}
+#source,#undo,#redo{padding:4px 8px;min-height:30px;font-size:11px}
+#undo,#redo{flex:none;font-size:16px;line-height:1;width:34px}
+#source{flex:none}#remove{font-size:11px;color:#ffbead}
+.actions{position:sticky;top:0;z-index:1;background:#101114;padding:7px 0 10px;border-bottom:1px solid var(--line)}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;padding:13px 0;cursor:pointer;color:#c1c3c6}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'＋';float:right}
+details[open] summary{color:var(--warm);padding-bottom:6px}
+details[open] summary:after{content:'−'}
+.field{display:grid;align-items:center;grid-template-columns:104px minmax(30px,1fr) 56px 16px;gap:6px;font-size:11px;min-height:38px}
+.field label{cursor:pointer}
+.field small{font-size:10px}
+input[type=range]{width:100%;height:28px;accent-color:var(--warm);margin:0;cursor:ew-resize;touch-action:pan-y}
+.field input[type=text]{width:100%;text-align:right;padding:3px 4px;min-height:29px;font-size:11px}
+.changed input[type=text]{color:var(--warm);border-color:#74583b}
+.restore{font-size:10px;color:#bbb;padding:4px 8px;min-height:28px;margin:6px 0 12px}
+.note{display:block;margin-top:12px;font-size:10px}
+.save{padding:12px var(--pad);border-top:1px solid var(--line);font-size:11px}
+.save button{padding-inline:6px}
+#apply{width:100%;background:var(--warm);color:#181510;margin-top:8px}
+#saveForm{margin-bottom:8px}
+#saveForm input{flex:1 1 100px}
+#saveForm button{flex:none}
+#status{display:block;color:var(--warm);margin:0 0 8px;overflow-wrap:anywhere}
+#status:empty{display:none}
+#section{display:block;color:var(--muted);margin:9px 0 1px;text-align:center}
+@media(max-width:1100px){
+  :root{--pad:14px}
+  .tools{padding:7px 8px;gap:6px 11px}.row{gap:5px}
+  button,select{padding:6px 8px;font-size:11px}footer{padding-block:8px;gap:4px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  header{padding:9px 12px}header strong{font-size:10px}header span,header a{font-size:10px}
+  main{grid-template-columns:100%;grid-template-rows:49% 51%}
+  .tools{display:grid;grid-template-columns:2fr 1fr;width:100%;gap:5px;padding:6px 12px}
+  .tools .row:last-child{grid-column:span 2}
+  .tools .row{flex-wrap:nowrap}
+  .tools button{padding-inline:3px;font-size:10px}
+  .tools #reset,.tools #focus{flex:auto}
+  aside{border:0;border-top:1px solid var(--line)}
+  .title{display:none}#model{margin-top:11px}
+  #caption{min-height:0;margin:6px 0 2px;font-size:10px}
+  .save{padding-block:7px}
+  #section{margin-top:5px;font-size:10px}
+  footer{font-size:9px;padding:6px 12px max(6px,env(safe-area-inset-bottom))}
+  #meta{display:none}#markers{top:4px;font-size:9px}
+  #scene:has(#markers:not([hidden])) canvas{inset:14px 0 0;height:calc(100% - 14px)}
+}
+@media(max-width:360px){:root{--pad:10px}header span{display:none}.tools{padding-inline:7px}.tools button{font-size:9px}}
+@media(max-height:660px){
+  .title,#caption,#meta{display:none}#model{margin-top:7px}
+  header,footer{padding-block:5px}footer{font-size:8px}
+  .save{padding-block:6px}#section{margin-top:5px}
+  aside{overflow:auto}.controls{flex:none;overflow:visible}
+  .tools button{min-height:27px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  main{grid-template-columns:minmax(0,1fr) min(305px,48vw)}header{font-size:10px}
+  .tools button{font-size:10px;padding:3px 5px}.tools{gap:4px;padding-block:4px}
+}
+#provenance,#blendNote,#instructions,#calibrationNote{display:block;line-height:1.55;margin:9px 0}
+#baseId,#donorId,#boneZone,#localName{width:100%;font-size:11px}
+#forgetBase{font-size:10px;margin-bottom:8px}
+#count{max-width:175px}
+.choice{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;font-size:11px;margin:6px 0}
+#calibrate{padding:10px var(--pad) 16px;overflow:auto;overscroll-behavior:contain}
+#calibrate .title{display:flex;padding-top:0}
+#calibrate .row{margin:10px 0}
+#calibrate .field{grid-template-columns:90px minmax(38px,1fr) 60px 20px}
+#calibrationNote,#accept,#openStudy{color:var(--warm)}
+body.calibrating aside>.controls,body.calibrating aside>.save,body.calibrating #meta,body.calibrating #markers{display:none}
+body.picking canvas{cursor:crosshair;outline:1px solid #eac28a;outline-offset:-2px}
+@media(max-height:660px){#calibrate{overflow:visible}}
+</style>
+</head>
+<body>
+<header><strong>EYESEEYOU　<em>V5.15</em></strong><span>Atlas des regards</span><a id="lab" href="../?lab=eyes">Laboratoire ↗</a></header>
+<main>
+<div class="stage">
+  <section id="scene">
+    <canvas tabindex="0" aria-label="Crâne en 3D. Glisser pour tourner, molette ou pincement pour zoomer. Flèches du clavier pour pivoter."></canvas>
+    <div id="meta">Rotation libre　/　Zoom tactile ou molette</div>
+    <small id="markers" hidden>Globes de synthèse, position estimée.</small>
+    <label id="plane" hidden>Y<input type="range" min="-103" max="106" step=".25" value="0" aria-label="Hauteur de coupe"><output id="mm">0 mm</output></label>
+    <p id="error" hidden></p>
+  </section>
+  <div class="tools">
+    <div class="row" role="group" aria-label="Point de vue"><button id="front">Face</button><button id="three">¾</button><button id="side">Profil</button><button id="rear">Dos</button></div>
+    <div class="row" role="group" aria-label="Cadrage"><button id="focus">Orbites</button><button id="reset">Recentrer</button></div>
+    <div class="row" role="group" aria-label="Inspection"><button id="globes">Globes</button><button id="wire">Maillage</button><button id="cut">Coupe</button></div>
+  </div>
+</div>
+<aside aria-label="Éditer l’ossature">
+  <div class="controls">
+    <div class="title"><h1>Ossature</h1><small id="count"></small></div>
+    <div class="row"><select id="baseId" aria-label="Base anatomique"></select><button id="importMesh">Importer</button></div>
+    <input id="meshFile" type="file" accept=".stl,.obj,.glb" hidden>
+    <small id="provenance"></small>
+    <button id="forgetBase" hidden>Retirer la base locale</button>
+    <select id="model" aria-label="Géométrie"><option value="source">Proportions source</option></select>
+    <small id="caption"></small>
+    <button id="remove" hidden>Supprimer ce profil</button>
+    <div class="actions">
+      <h2>Morphologie</h2>
+      <div class="row">
+        <button id="source" title="Revenir au scanner sans déformation">Source</button>
+        <button id="undo" aria-label="Annuler" title="Annuler">↶</button>
+        <button id="redo" aria-label="Rétablir" title="Rétablir">↷</button>
+      </div>
+    </div>
+    <details id="blendPanel">
+      <summary>Hybrider le relief</summary>
+      <label class="choice">Emprunter à <select id="donorId"></select></label>
+      <label class="choice">Zone <select id="boneZone"></select></label>
+      <div class="field"><label for="boneBlend">Influence</label><input id="boneBlend" type="range" min="0" max="100" step="1"><input aria-label="Influence en pourcentage" type="text" inputmode="decimal" id="num-boneBlend"><small>%</small></div>
+      <small id="blendNote"></small>
+      <button id="noBlend" class="restore">Retirer le mélange</button>
+    </details>
+    <div id="fields"></div>
+    <small class="note">Saisis une valeur pour dépasser la plage du curseur. Les valeurs en couleur diffèrent du modèle choisi.</small>
+  </div>
+  <div class="save">
+    <output id="status" aria-live="polite"></output>
+    <form id="saveForm" class="row" hidden>
+      <input id="profileName" type="text" aria-label="Nom de la morphologie" maxlength="48" autocomplete="off" placeholder="Nom du profil">
+      <button id="saveProfile" type="submit">Enregistrer</button>
+    </form>
+    <div class="row">
+      <button id="remember" aria-expanded="false" aria-controls="saveForm">＋ Mémoriser</button>
+      <button id="exportOBJ" title="Télécharger le crâne complet en millimètres">Exporter OBJ</button>
+    </div>
+    <button id="apply" hidden disabled>Appliquer au labo</button>
+    <a id="section" href="volume.html?face">Coupe des tissus ↗</a>
+  </div>
+  <div id="calibrate" hidden>
+    <div class="title"><h1>Calage des yeux</h1></div>
+    <small id="instructions">Oriente le modèle de face. Touche le centre de chaque orbite dans l’image, puis vérifie la profondeur de profil.</small>
+    <div id="registration"></div>
+    <div class="row"><button id="pick">Placer les yeux</button><button id="checkSide">Voir de profil</button></div>
+    <label class="choice">Nom <input type="text" id="localName" maxlength="54"></label>
+    <small>Fichier et réglages conservés dans ce navigateur sur cet appareil. Aucun envoi. Utilise un modèle dénué de données d’identité.</small>
+    <output id="calibrationNote" role="status"></output>
+    <div class="row"><button id="discard">Annuler</button><button id="accept">Ajouter la base</button></div>
+  </div>
+</aside>
+</main>
+<footer><span><a href="https://doi.org/10.57967/hf/10464">Alavi &amp; Asseln, 2026</a> · <a href="https://doi.org/10.1038/s41597-022-01905-2">Andreassen et al., 2023</a> · Visible Human Project, NLM</span>
+<span><a href="https://sketchfab.com/3d-models/a1ffe02b7e2f42ff972953484f3212d3">Villena</a> · <a href="https://sketchfab.com/3d-models/809bc537e5a648c9bc355f4b1541578d">Herrainz</a> · MUVHN · <a href="https://huggingface.co/datasets/allenai/objaverse">Objaverse</a></span>
+<span><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Recentrage, simplification et éclairage · Étude artistique</span></footer>
+<script type="module" src="atlas.mjs"></script>
+</body></html>

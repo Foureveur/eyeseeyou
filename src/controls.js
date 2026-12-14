@@ -1,4 +1,6 @@
-import {choices,ranges,defaults,bounds,keyFor,softLower,localKeys,browKeys,wrinkleKeys} from './config.js'
+import {contour} from './render/contour.js'
+import {base,hasBase,baseKeys,calibratedPatch,options,restoreBases,resetMissing} from './cranial.js'
+import {skulls,skullKeys,choices,ranges,defaults,bounds,keyFor,softLower,localKeys,browKeys,wrinkleKeys} from './config.js'
 
 const el=id=>document.getElementById(id)
 function create(parent,tag,cls,label){
@@ -115,6 +117,35 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
   fields('formMode',[['symmetry','Symétrie'],['distance','Écart','mm']])
   fields('anatomy',[['opening','Ouverture','×'],['tilt','Inclinaison','mm'],['radius','Rayon iris','mm'],
     ['skinWrinkles','Rides','×']])
+  fields('anatomy',[['cornerPad','Bourrelet','%'],['cornerMotion','Mobilité','%']],'Commissures',true)
+  const corners=create(el('set-cornerPad').closest('.groupBody'),'div','browTools')
+  const targets=create(corners,'div','line layersRow')
+  let previousView
+  for(const [i,name] of ['Côté nez','Côté tempe'].entries()){
+    const button=create(targets,'button','',name)
+    button.id=i?'zoomTemple':'zoomNose'
+    button.onclick=()=>{
+      const s=side(),shape=contour(c,s),k=shape.knots[i]
+      previousView??=Object.fromEntries(['focus','panX','panY','zoom','bareSkull','legacy'].map(k=>[k,c[k]]))
+      const aspect=el('scene').clientWidth/Math.max(1,el('scene').clientHeight)
+      change({focus:s,zoom:Math.min(11,Math.max(7.5,6*aspect)),panX:s*(k.x+(i?-1:1)),
+        panY:shape.cy+k.y,bareSkull:false,legacy:false})
+    }
+  }
+  const back=create(targets,'button','','Retour')
+  back.id='unzoomCorner'
+  back.onclick=()=>{
+    const view=previousView
+    previousView=null
+    if(view)change(view)
+  }
+  updates.push(()=>{back.disabled=!previousView})
+  const cornerNote=create(corners,'p')
+  updates.push(()=>{
+    cornerNote.textContent=c.bareSkull||c.legacy?'Repasse en vue peau pour observer les commissures.':
+      !c.volumetric||!c.skinContact?'Active le contact et les tissus en volume pour la mobilité.':
+      'Le bourrelet suit les deux bords. Cligne ou plisse les yeux pour voir la peau se resserrer autour des attaches.'
+  })
   fields('anatomy',[['temporalFolds','Coin externe','%'],['nasalFolds','Coin interne','%'],
     ['lowerFolds','Sous l’œil','%'],['upperFolds','Sous l’arcade','%'],
     ['foreheadFolds','Front','%'],['cheekFolds','Pommette','%']],'Plis du visage',true)
@@ -125,6 +156,25 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
     poseHelp.textContent=el('sculpt').getAttribute('aria-pressed')==='true'?'Pose neutre pendant la sculpture.':
       !c.volumetric||!c.skinContact?'Active le contact et les tissus en volume pour voir le geste.':
       'Lève le sourcil pour comprimer le front, abaisse-le pour charger le pli supérieur. Le plissement soulève la pommette. À zéro, le regard reprend son mouvement habituel.'
+  })
+  fields('anatomy',[['muscles','Fibres actives'],['orbicularis','Orbiculaire','%'],['corrugator','Corrugateur','%'],['frontalis','Frontal','%']],'Muscles et tissus · étude',true)
+  const fibreTools=create(el('set-muscles').closest('.groupBody'),'div','browTools')
+  const seeFibres=create(fibreTools,'button','applyLower','Voir les fibres')
+  seeFibres.id='seeFibres'
+  let previousInspection='beauty'
+  seeFibres.onclick=()=>{
+    if(c.diagnostic==='fibres'&&!c.bareSkull&&c.skinContact&&c.volumetric&&c.muscles)return change({diagnostic:previousInspection})
+    if(c.diagnostic!=='fibres')previousInspection=c.diagnostic
+    change({muscles:true,skinContact:true,volumetric:true,bareSkull:false,legacy:false,diagnostic:'fibres',
+      ...c.bareSkull&&c.zoom<.7?leaveHead():{}})
+  }
+  const fibreNote=create(fibreTools,'p')
+  updates.push(()=>{
+    const on=c.skinContact&&c.volumetric&&c.muscles&&!c.bareSkull&&!c.legacy
+    seeFibres.textContent=on&&c.diagnostic==='fibres'?'Revenir au rendu':'Voir les fibres'
+    for(const k of ['orbicularis','corrugator','frontalis'])el('set-'+k).disabled=el('num-'+k).disabled=!on
+    fibreNote.textContent=!on?'Voir les fibres active le contact, les tissus et les contractions.':
+      'Corail · orbiculaire. Or · corrugateur. Bleu · frontal. La lumière indique l’activation. Les curseurs ajoutent de la tension aux gestes. Insertions estimées.'
   })
   const foldTools=create(el('set-temporalFolds').closest('.groupBody'),'div','browTools')
   const foldNote=create(foldTools,'p')
@@ -149,9 +199,126 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
   fields('anatomy',[['lidThickness','Marge','mm'],['foldHeight','Hauteur du pli','mm'],['foldDepth','Profondeur pli'],
     ['upperSoftness','Douceur du haut','%'],['wrapGlobe','Sur le globe'],['closedDome','Galbe œil fermé','×']],'Relief des paupières',true)
   fields('anatomy',[['faceCurve','Courbure du visage','×'],['templeDepth','Recul des tempes','×'],
-    ['cheekVolume','Pommettes','×'],['faceReveal','Étendue visible','%']],'Galbe du visage',true)
+    ['cheekVolume','Pommettes','×'],['templeStart','Départ des tempes','mm'],
+    ['orbitalRim','Rebord orbitaire','×'],['cheekHeight','Haut. pommettes','mm'],
+    ['faceReveal','Étendue visible','%']],'Ossature et galbe du visage',true)
   const faceTools=create(el('set-faceCurve').closest('.groupBody'),'div','browTools')
-  create(faceTools,'p','','Le galbe relie les deux orbites. L’étendue visible règle le fondu vers le noir sans déplacer la peau.')
+  create(faceTools,'p','','Le départ des tempes se mesure depuis l’axe de chaque œil. L’étendue visible règle le fondu vers le noir.')
+  const sourceRow=create(el('eyeLooks'),'div','skullRow')
+  const sourceLabel=create(sourceRow,'label','','Base')
+  sourceLabel.htmlFor='baseId'
+  const source=create(sourceRow,'select')
+  source.id='baseId'
+  source.onchange=()=>{
+    const patch=calibratedPatch(source.value)
+    for(const k of ws.locked)delete patch[k]
+    change(patch)
+  }
+  const compare=create(sourceRow,'button','','À l’aveugle ↗')
+  compare.id='openStudy'
+  compare.onclick=()=>window.open(location.protocol==='file:'?'./Presence.html':'./bench/presence.html','_blank','noopener')
+  const shapes=create(el('eyeLooks'),'div','skullRow')
+  const label=create(shapes,'label','','Ossature')
+  label.htmlFor='skullPreset'
+  const list=create(shapes,'select')
+  list.id=label.htmlFor
+  for(const [id,[name]] of Object.entries(skulls))list.add(new Option(id==='scan'?'Proportions source':name,id))
+  list.add(new Option('Sur mesure','custom'))
+  list.lastChild.disabled=true
+  list.onchange=()=>{
+    const patch={...skulls[list.value][1]}
+    if(list.value==='scan')Object.assign(patch,calibratedPatch(c.baseId))
+    for(const k of ws.locked)delete patch[k]
+    change(patch)
+    if(list.value==='custom')notify('Ossature adaptée aux réglages verrouillés')
+  }
+  updates.push(()=>{
+    list.value=Object.entries(skulls).find(([, [,params]])=>Object.entries(params).every(([k,v])=>((k==='distance'&&params===skulls.scan[1])?base(c.baseId).distance:v)===c[k]))?.[0]||'custom'
+  })
+  const mix=create(el('eyeLooks'),'details','group')
+  create(mix,'summary',null,'Hybrider le relief')
+  const body=create(mix,'div','groupBody')
+  const labelDonor=create(body,'div','field')
+  create(labelDonor,'label','caption','Emprunter à').htmlFor='donorId'
+  const donor=create(labelDonor,'select')
+  donor.id='donorId'
+  donor.onchange=()=>change({donorId:donor.value})
+  row(body,['boneZone','Zone'])
+  row(body,['boneBlend','Influence','%'])
+  const noteMix=create(body,'p')
+  function refreshLibrary(){
+    options(source,c.baseId)
+    options(donor,c.donorId)
+  }
+  refreshLibrary()
+  // A separate atlas tab can remove an import while this tab is open.
+  // Refresh only metadata and never select a newly imported model implicitly.
+  async function reloadBases(){
+    if(!await restoreBases())return
+    const next={...c}
+    const missing=resetMissing(next)
+    if(missing){
+      change(next)
+      notify('Modèle retiré de la bibliothèque · ossature actualisée')
+    }
+    refreshLibrary()
+  }
+  window.addEventListener('focus',reloadBases)
+  if(typeof BroadcastChannel==='function'){
+    const library=new BroadcastChannel('partiqle.eye5.library')
+    library.onmessage=reloadBases
+  }
+  updates.push(()=>{
+    source.value=c.baseId
+    source.title=base(c.baseId).kind
+    donor.value=c.donorId
+    noteMix.textContent=c.donorId===c.baseId?'Choisis une autre base pour voir un changement.':'Le relief sélectionné agit sur l’os et l’appui de la peau.'
+  })
+  const editSkull=create(shapes,'button','','Régler')
+  editSkull.id='editSkull'
+  editSkull.onclick=()=>{
+    if(!ws.expert)el('expert').click()
+    const group=faceTools.closest('details')
+    group.open=true
+    group.scrollIntoView({block:'start'})
+  }
+  list.title='Modifie l’écart des yeux, les tempes, le nez et les pommettes'
+  const reveal=create(el('eyeLooks'),'div','line layersRow')
+  const bare=create(reveal,'button','','Sans peau')
+  bare.id='bareSkull'
+  let lastFraming
+  function leaveHead(){
+    const view=lastFraming??{zoom:1,focus:0,panX:0,panY:0}
+    lastFraming=null
+    return view
+  }
+  bare.onclick=()=>{
+    const restore=c.bareSkull&&c.zoom<.7
+    change({...restore?leaveHead():{},bareSkull:!c.bareSkull,legacy:false})
+  }
+  const wide=create(reveal,'button','','Crâne entier')
+  wide.id='fullSkull'
+  wide.title='Voir la tête entière dans la scène'
+  function showHead(){
+    if(c.zoom>=.7)lastFraming={focus:c.focus,panX:c.panX,panY:c.panY,zoom:c.zoom}
+    const scene=el('scene')
+    const ratio=scene.clientWidth/Math.max(1,scene.clientHeight)
+    const span=Math.max(109,44*ratio)
+    const zoom=span/Math.max(182*c.cranialWidth,ratio*(255+83*(c.vaultHeight-1)+Math.max(0,c.chinHeight)))
+    change({focus:0,panX:0,panY:(base(c.baseId).centreY??(c.baseId==='male'?-14:0))+40*(c.vaultHeight-1)-.5*c.chinHeight,zoom:+zoom.toFixed(4),bareSkull:true,legacy:false})
+  }
+  const bones=create(reveal,'button','','Crâne 3D ↗')
+  bones.id='openAtlas'
+  bones.onclick=()=>openSection(side(),'atlas')
+  updates.push(()=>{
+    const exposed=c.bareSkull&&!c.legacy
+    bare.setAttribute('aria-pressed',String(exposed))
+    bare.textContent=exposed?'Remettre la peau':'Sans peau'
+    wide.textContent=exposed&&c.zoom<.7?'Voir les yeux':'Crâne entier'
+    wide.onclick=exposed&&c.zoom<.7?()=>change(leaveHead()):showHead
+    for(const k of ['skin','lashes'])el('set-'+k).disabled=exposed
+  })
+  create(faceTools,'p','','Crâne 3D permet d’importer une base et de régler la voûte, le front et, si elle existe, la mandibule.')
   const faceSection=create(faceTools,'button','applyLower','Voir le visage en coupe ↗')
   faceSection.id='faceSection'
   faceSection.onclick=()=>openSection(side(),'face')
@@ -239,9 +406,10 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
   section.onclick=()=>openSection(side(),'brow')
   function openSection(s,tab){
     // No camera data or other settings are shared. The cut is a snapshot.
-    const params={symmetry:c.symmetry,eye:s}
-    for(const k of ['asymmetry','distance','globeRadius','corneaRadius','apex','upperSoftness',
-      'closedDome','elasticity','skinTension','skinGravity','skinViscosity','volumeRigidity','tissueDepth','noseBridge','noseWidth','faceCurve','templeDepth','cheekVolume',...localKeys]){
+    const atlas=tab==='atlas'
+    const params={symmetry:c.symmetry,eye:s,...Object.fromEntries(baseKeys.map(k=>[k,c[k]]))}
+    for(const k of atlas?[...skullKeys,'globeRadius','globeDepth','level','asymmetry']:['asymmetry',...skullKeys,'globeRadius','corneaRadius','apex','upperSoftness',
+      'closedDome','muscles','browKnit','browBias','elasticity','skinTension','skinGravity','skinViscosity','volumeRigidity','tissueDepth',...localKeys]){
       // The horizontal section needs the complete pair, also when the
       // user switches to it after opening a single-eye section.
       for(const eye of [-1,1]){
@@ -249,11 +417,13 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
         if(c[target]!==defaults[target]||(target!==k&&c[target]!==c[k]))params[target]=c[target]
       }
     }
-    const url=location.protocol==='file:'?'./Coupe.html':'./bench/volume.html'
+    const file=location.protocol==='file:'
+    const url=atlas?(file?'./Crane.html':'./bench/atlas.html'):(file?'./Coupe.html':'./bench/volume.html')
+    if(atlas)params.distance=c.distance
     if('BroadcastChannel' in window&&typeof crypto.randomUUID==='function'){
       params.token=crypto.randomUUID()
       const port=new BroadcastChannel('eye-section-'+params.token)
-      port.onmessage=({data})=>{
+      port.onmessage=async({data})=>{
         if(data==='close')return port.close()
         if(data==='ready')return port.postMessage('connected')
         if(!data||typeof data!=='object')return
@@ -261,7 +431,21 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
         // behind the user's back after a symmetry switch.
         if(c.symmetry!==params.symmetry)return port.postMessage('symmetry')
         const patch={}
-        for(const k of [...browKeys,'globeDepth','noseBridge','noseWidth','faceCurve','templeDepth','cheekVolume'])if(Number.isFinite(data[k])){
+        let locked=false
+        if(atlas&&data.baseId){
+          if(!hasBase(data.baseId)||!hasBase(data.donorId)){
+            await restoreBases()
+            refreshLibrary()
+          }
+          if(!hasBase(data.baseId)||!hasBase(data.donorId))return port.postMessage('missing')
+          if(!Object.hasOwn(choices.boneZone,data.boneZone)||!Number.isFinite(data.boneBlend))return
+          for(const k of baseKeys)if(data[k]!==c[k]){
+            if(ws.locked.has(k)){locked=true;continue}
+            patch[k]=data[k]
+          }
+        }
+        for(const k of atlas?skullKeys:[...browKeys,'globeDepth',...skullKeys])if(Number.isFinite(data[k])){
+          if(ws.locked.has(keyFor(c,k,s))&&data[k]!==c[keyFor(c,k,s)]){locked=true;continue}
           const target=keyFor(c,k,s)
           if(c[target]!==data[k])patch[target]=data[k]
         }
@@ -269,10 +453,10 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
           selectSide(s)
           change(patch)
         }
-        port.postMessage('applied')
+        port.postMessage(locked?'locked':'applied')
       }
     }
-    window.open(url+(tab?'?'+tab:'')+'#'+encodeURIComponent(JSON.stringify(params)),'_blank','noopener')
+    window.open(url+(atlas?'':tab?'?'+tab:'')+'#'+encodeURIComponent(JSON.stringify(params)),'_blank','noopener')
   }
   fields('anatomy',[['pouch','Galbe inférieur','×'],['lowerGap','Écart du pli','mm'],
     ['lowerDepth','Profondeur du pli','×'],['lowerShadow','Ombre du pli','×'],
@@ -302,7 +486,7 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
     ['pupilReact','Déclencheur'],['pupilDelay','Délai contact','s']])
   fields('pupilParams',[['pupilX','Largeur','×'],['pupilY','Hauteur','×'],['pupilAngle','Rotation','°'],
     ['pupilRound','Arrondi'],['pupilSoft','Flou du bord'],['pupilNoise','Irrégularité'],['pupilOffsetX','Décalage X'],['pupilOffsetY','Décalage Y']],'Contour et déformation',true)
-  fields('stroma',[['iris','Froid / ambre'],['relief','Relief du stroma']])
+  fields('stroma',[['iris','Froid / ambre'],['melanin','Pigment brun','%'],['relief','Relief du stroma']])
   fields('stroma',[['saturation','Saturation'],['irisDepth','Profondeur','mm'],['limbus','Limbe']],'Pigment et profondeur',true)
   fields('lighting',[['environment','Ambiance'],['angle','Azimut','°'],['elevation','Hauteur','°'],['ev','Exposition','EV'],
     ['warmth','Chaleur'],['glints','Reflets globaux','×'],['refraction','Réfraction'],['shadows','Ombres de contact et cils'],['grain','Grain mobile']])

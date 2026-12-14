@@ -1,4 +1,5 @@
-import {headCurve,malar} from './face.js'
+import {headCurve,orbitSection} from './face.js'
+import {scanColumn,tissueShift} from './atlas.js'
 import {keyFor} from '../config.js'
 
 // Local X goes from nose to temple. Reference positions are fixed on
@@ -43,9 +44,9 @@ export function browProfile(c,s){
       // The glabella broadens into the forehead. Just below it the
       // root dips before the ridge projects forward toward the cheeks.
       // Keep these coefficients in step with faceBase in skin.glsl.
-      const depth=h=>{
+      const tissue=h=>{
         const eye=skull+3.16*bell((h+14.2-1.6*t)/6.9)*bell((t-.19)/1.26)
-        const surface=curve+malar(x,h,root,c)
+        const surface=curve+orbitSection(x,h,root,c)
         if(Math.abs(offset)>=18)return eye+relief(h)+surface
         const Y=h+cy,shaft=ease((5.75-Y)/17),forehead=ease((Y-1)/14)
         const z=c.globeRadius-3.63+5.68*forehead
@@ -54,7 +55,37 @@ export function browProfile(c,s){
         const nose=c.noseBridge*rise*bell(offset/width)
         return surface+eye+(z-eye)*root+relief(h)+nose*(1-ease((Math.abs(offset)-8)/10))
       }
-      return {y,gain,depth,root}
+      // Rigid skull and a broader attachment measured on the CT surface.
+      // No inferred orbital walls are drawn through the deep cavities.
+      const scan=scanColumn(s*offset,c),shift=tissueShift(s*offset,c)
+      const sampled=(h,soft)=>scan(h+cy,soft)
+      const bone=h=>{
+        const z=sampled(h,false)
+        return z< -35?null:z
+      }
+      const cushion=h=>2.24+(1-root)*(.74*bell((h-y)/5)+
+          1.65*bell((h+12-c.cheekHeight)/7)+.62*ease((x-9)/12))
+      // Below the nasal bones the CT opening recedes abruptly. Carry the
+      // *soft tissue only* over that opening, from a section above the
+      // rim. The bone contact and cross-section still use the raw scan.
+      const supportWidth=Math.max(2.5,c.noseWidth*1.6)
+      const bridge=bell(offset/supportWidth)
+      const origin=sampled(-4-cy,true)
+      const depth=h=>{
+        const soft=tissue(h)+shift(h+cy)
+        const Y=h+cy,run=Math.max(0,-Y-2)
+        const skin=sampled(h,true)
+        const continuation=origin+(.56*bridge+.12)*(run-2)
+        const weight=ease(run/4)*ease((16-Math.abs(offset))/7)
+        const floor=skin+weight*(continuation-skin)+cushion(h)
+        // The soft envelope can bridge low bone. A rounded lower limit
+        // keeps the nasal ridge and the superior orbital margins legible.
+        return .5*(soft+floor+Math.hypot(soft-floor,1.8))
+      }
+      // Rest material fills the space between the envelope and the broad
+      // attachment, and continues as a mobile sheet across the aperture.
+      const clearance=h=>cushion(h)+Math.max(0,4-sampled(h,true))*.24
+      return {y,gain,depth,root,bone,clearance}
     }
   }
 }

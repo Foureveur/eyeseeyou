@@ -43,6 +43,10 @@
     .legend i { width:13px; height:2px; background:var(--gold) }
     .legend .support { background:var(--blue) }
     .legend .ridge { background:#c9b3ff }
+    .legend .bone { background:#b3efd1 }
+    #showSkull { height:32px; font-size:11px; padding:0 10px; color:#b3efd1; margin-left:auto }
+    #showSkull:not([hidden]) + .hint { margin-left:0 }
+    @media (max-width:1080px) { #showSkull:not([hidden]) + .hint { display:none } }
     .legend .inner { background:#e78565 }
     .legend .plane { background:none; border-top:2px dashed #fff }
     .study.face figure:first-child .plane { border-top-style:solid }
@@ -69,7 +73,7 @@
     #tabs #lidsTab[aria-pressed=true] { background:var(--gold); color:#211733 }
     #tabs { max-width:100%; flex-wrap:wrap }
     #tabs #faceTab[aria-pressed=true],#applyFace { background:var(--gold); color:#1e1611 }
-    .sliders.face label:has(#faceCurve,#templeDepth,#cheekVolume) { order:-2 }
+    .sliders.face label:has(#faceCurve,#templeDepth,#cheekVolume,#templeStart,#orbitalRim,#cheekHeight) { order:-2 }
     .sliders.face label:has(#planeY) { order:-1 }
     #tabs #noseTab[aria-pressed=true],#applyNose { background:#e9a687; color:#241815 }
     .sliders.nose output { color:#e9a687 }
@@ -164,7 +168,7 @@
   <header>
     <div class="brand">
       <svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="7" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>
-      EyeSeeYou <small>V5.13</small>
+      EyeSeeYou <small>V5.15</small>
     </div>
     <h1>Anatomie du regard</h1>
     <a href="../films.html#paupiere">Film ↗</a>
@@ -176,6 +180,7 @@
       <figure>
         <figcaption>
           <div class="kicker"><span>01</span> Maillage 3D</div>
+          <button type="button" id="showSkull" hidden title="Ouvrir le scanner en 3D">Crâne 3D ↗</button>
           <span class="hint">Glisser pour tourner</span>
           <button type="button" class="icon" id="recenter" title="Recentrer la vue" aria-label="Recentrer la vue">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 2v4h4M2 6a6 6 0 1 1 .3 4.7"/></svg>
@@ -198,7 +203,8 @@
           <button id="handle" hidden aria-label="Régler la saillie et la hauteur du sourcil avec les flèches" title="Glisser pour ajuster hauteur et saillie"></button></div>
         <div class="legend">
           <span><i></i>Surface</span><span><i class="inner"></i>Cœur</span><span><i class="support"></i>Globe et cornée</span><span><i class="ridge"></i>Repère du sourcil</span>
-          <span id="flatLegend" hidden><i class="plane"></i>Courbure, tempes et pommettes à zéro</span>
+          <span id="boneLegend" hidden><i class="bone"></i>Profil osseux · CT</span>
+          <span id="flatLegend" hidden><i class="plane"></i>Galbe à zéro</span>
         </div>
       </figure>
     </div>
@@ -227,7 +233,7 @@
     <div class="sliders" id="sliders">
       <label hidden>Hauteur Y <output for="planeY"></output><input type="range" id="planeY" min="-6" max="13" step=".1" value="3"></label>
       <label hidden>Enfoncement <output for="globeDepth"></output><input type="range" id="globeDepth" step="any"></label>
-      <button id="showFlat" hidden aria-pressed="true" title="Profil en pointillés à la même pose, courbure, tempes et pommettes à zéro">Comparer à zéro</button>
+      <button id="showFlat" hidden aria-pressed="true" title="Profil en pointillés à la même pose, courbure, tempes, rebord et pommettes à zéro">Comparer à zéro</button>
       <button id="showZero" hidden aria-pressed="true" title="Comparer le relief des paupières à la même pose sans enfoncement">Peau à 0 mm</button>
       <label>Fermeture <output for="closure"></output><input type="range" id="closure" min="0" max="100" step="1" value="0"></label>
       <label>Regard horizontal <output for="yaw"></output><input type="range" id="yaw" min="-28" max="28" value="0"></label>
@@ -239,6 +245,7 @@
   </main>
   <footer>
     <span>Partiqle Studio · <span id="side">Œil droit</span> · Coupe en millimètres</span>
+    <a href="./atlas.html" target="_blank" rel="noopener">Crânes · Sources et crédits ↗</a>
     <span id="linkState" role="status">Étude indépendante du labo</span>
   </footer>
   <script type="module" src="volume.mjs"></script>

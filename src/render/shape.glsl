@@ -28,18 +28,21 @@ vec4 foldsFor(float s){return s<0.?foldL:foldR;}
 vec4 joints(float s){return s<0.?joinL:joinR;}
 #define SCULPTED_LIDS
 uniform highp sampler2D profileMap;
-uniform vec4 axisL,axisR;
+uniform vec4 axisL,axisR,tipOffsets;
 uniform float socketShade;
 uniform vec2 globeDepth;
 uniform vec4 faceForm; // cranial arc, temple recession, malar pad, framing
+uniform vec3 skullForm; // temporal transition, orbital rim, malar height
 // Local X is positive towards the temple. Match face.js in millimetres.
 float headCurve(float x){
     float sag=-.0038*x*(2.*anatomy.x+x);
-    return faceForm.x*sag*inversesqrt(1.+sag*sag/196.)-3.4*faceForm.y*smoothstep(3.,28.,x);
+    float d=x-skullForm.x;
+    float side=.5*(d+sqrt(d*d+12.25))*smoothstep(0.,12.,x);
+    return faceForm.x*sag*inversesqrt(1.+sag*sag/196.)-.62*faceForm.y*side;
 }
 float outerSupport(float x){
     float d=max(x-sphere.x,0.);
-    float factor=x<0.?smoothstep(sphere.x,sphere.x+10.,-x):1.55*d*d/(144.+d*d);
+    float factor=x<0.?smoothstep(sphere.x,sphere.x+10.,-x):1.08*d*d/(26.+d*d);
     return headCurve(x)*factor;
 }
 // Same frame as socketOffset in membrane.js. Local optical intersections
@@ -52,7 +55,8 @@ float socketOffset(vec2 p,float s){
 // With a 12 mm radius, black = -8 mm and white = +24 mm.
 float faceDepth(float z){return sat((z-sphere.x+20.)/32.);}
 uniform float closedDome;
-vec4 lidAxis(float s){return s<0.?axisL:axisR;}
+vec2 tips(float s){return s<0.?tipOffsets.xy:tipOffsets.zw;}
+vec4 lidAxis(float s){return (s<0.?axisL:axisR)+vec4(0.,0.,tips(s));}
 float widthOf(float s){return lidAxis(s).y;}
 float lidT(float x,float s){return (x*s-lidAxis(s).x)/widthOf(s);}
 vec2 center(float s){ return vec2(s*anatomy.x, joints(s).z+.1*variation(s)+breath*.091); }
@@ -109,7 +113,9 @@ vec2 margin(float t, float s, vec4 g) {
     float aim=.99*closedDome, roomY=.82*max(0.,profile.z);
     float reach=aim*roomY*inversesqrt(sq(aim)+sq(roomY)+.0001);
     float bow=reach*smoothstep(.2,1.,g.w)*sq(max(0.,1.-t*t));
-    return (profile.x-bow)+vec2(1.,-1.)*max(vec2(0.),travel)*(1.-close);
+    vec2 shiftY=tips(s);
+    float tug=(t<0.?shiftY.x:shiftY.y)*smoothstep(.54,1.,abs(t));
+    return (profile.x-bow+tug)+vec2(1.,-1.)*max(vec2(0.),travel)*(1.-close);
 }
 uniform vec2 nose; // width and visibility
 float medialWeight(float x){

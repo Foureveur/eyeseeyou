@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Le même regard · EyeSeeYou</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Space;src:url(../assets/fonts/space-mono-latin-400-normal.woff2)}
+:root{color-scheme:dark;--dim:#b3b0ac;--ink:#f5f0e9;--gold:#edc899;--line:#393734;--edge:clamp(16px,4vw,70px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#090909;font:13px/1.55 Space,monospace}
+header,.intro,.tools,.playback,.brand,.credit,.caption{display:flex;align-items:center;gap:12px}
+header,.intro,.tools,.caption{justify-content:space-between}
+header{margin:0 var(--edge);padding:clamp(12px,2.1vh,28px) 0;color:var(--dim);font-size:12px}
+.brand{color:var(--ink);text-transform:uppercase;letter-spacing:.2em}
+svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block}
+a{color:inherit;text-underline-offset:4px;text-decoration:none}
+a:hover{color:var(--gold);text-decoration:underline}
+main{width:min(calc(100% - var(--edge)*2),1080px);margin:clamp(10px,2.5vh,52px) auto 0}
+.intro{align-items:flex-end;margin-bottom:clamp(16px,2.6vh,36px)}
+h1{font:400 clamp(36px,4.4vw,62px)/1.07 Georgia,'Times New Roman',serif;letter-spacing:-.043em;margin:0}
+p{margin:0}
+.intro p{color:var(--dim);font-size:12px;text-align:right}
+.stage{position:relative;background:black;border-radius:8px;overflow:hidden;height:min(46vh,43vw,480px)}
+canvas,.status{position:absolute;inset:0;width:100%;height:100%}
+.status{background:#100f0e;display:grid;place-items:center;text-align:center;padding:16px;color:var(--gold)}
+fieldset{padding:0;margin:0;border:0;min-width:0}
+button,input,textarea{font:inherit;color:inherit;min-width:0;cursor:pointer}
+button{border:1px solid var(--line);border-radius:5px;background:#171716;min-height:44px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled,fieldset:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true]:not(#play){background:#2c231a;border-color:#96795b;color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (hover:hover){button:enabled:hover,summary:hover{color:var(--gold);border-color:#846e52}}
+.playback{margin:5px 0 clamp(10px,1.8vh,22px);gap:6px}
+.playback button{padding:0;width:42px;border:0;background:none;flex:none}
+.playback svg{width:20px;height:20px}
+#play[aria-pressed=true] .start,#play[aria-pressed=false] .stop{display:none}
+input[type=range]{accent-color:var(--gold);height:44px;margin:0 12px;flex:1}
+#time{font-size:12px;color:var(--dim);white-space:nowrap}
+#choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#choices button{min-height:56px;padding:9px;font-size:17px}
+#choices small{font-size:12px;line-height:1.4}
+#choices small:empty{display:none}
+.caption{margin-top:13px;min-height:23px}
+#identity{color:var(--gold)}
+#source{color:var(--dim)}
+.tools{margin:18px 0 0;gap:10px;flex-wrap:wrap}
+#reveal{color:#100f0d;background:var(--ink);border-color:transparent}
+#reveal:hover{background:var(--gold)}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;color:var(--dim);padding:5px 0}
+textarea{width:100%;display:block;cursor:text;border:1px solid var(--line);border-radius:5px;background:#141412;padding:12px;resize:vertical;margin:9px 0}
+details p,footer{font-size:11px;color:var(--dim)}
+footer{padding:18px 0 max(24px,env(safe-area-inset-bottom))}
+#warning{margin-top:12px;color:var(--gold)}
+@media(max-width:740px){
+ header{padding:16px 0}main{margin-top:14px}
+ .intro{display:block}.intro p{margin-top:10px;text-align:left}
+ .stage{margin:0 calc(-1*var(--edge));height:58vw;border-radius:0}
+ .playback{gap:0}.playback button{width:38px}#time{font-size:11px}
+ #choices{gap:5px}#choices button{padding:6px 1px;flex-direction:column;gap:2px}
+ #choices small{font-size:10px}#source{display:block}
+ .tools{gap:8px}.tools button{padding:8px;flex:auto;font-size:12px}
+ textarea{font-size:16px}
+}
+@media(max-width:360px){body,.intro p,header,.tools button{font-size:11px}.brand{gap:6px}.tools button{padding:6px}.tools{gap:5px}}
+@media(max-height:500px) and (orientation:landscape){
+ header{display:none}main{margin-top:8px}.intro{display:flex;align-items:center;margin-bottom:8px}
+ h1{font-size:27px}.intro p{margin:0;text-align:right;font-size:10px}
+ .stage{height:46dvh}.playback{margin:0}#choices button{min-height:41px;padding:4px}
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z"/><circle cx="21" cy="12" r="7"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>EyeSeeYou</span>
+  <a href="../?lab=eyes">Laboratoire ↗</a>
+</header>
+<main>
+  <div class="intro">
+    <h1>Le même regard</h1>
+    <p>Un mouvement, quatre ossatures.<br>Que lis-tu dans chaque regard&nbsp;?</p>
+  </div>
+  <div class="stage">
+    <canvas aria-label="Paire d’yeux animée"></canvas>
+    <div class="status" role="status">Préparation du regard…</div>
+  </div>
+  <fieldset disabled>
+    <div class="playback">
+      <button id="play" aria-pressed="false" aria-label="Lire">
+        <svg class="start" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5 20 12 6 20.5Z" fill="currentColor"/></svg>
+        <svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5V19M16 5V19" stroke-width="4"/></svg>
+      </button>
+      <button id="replay" title="Rejouer depuis le début" aria-label="Rejouer depuis le début">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9A9 9 0 1 1 4 17M3 3V9H9"/></svg>
+      </button>
+      <input id="seek" aria-label="Position dans la séquence" type="range" min="0" max="8000" step="10" value="0">
+      <span id="time">0,00 / 8 s</span>
+    </div>
+    <div id="choices" role="group" aria-label="Comparer les regards">
+      <button>A<small></small></button>
+      <button>B<small></small></button>
+      <button>C<small></small></button>
+      <button>D<small></small></button>
+    </div>
+    <div class="caption" aria-live="polite">
+      <p><span id="identity">A</span> <span id="source"></span></p>
+    </div>
+    <div class="tools">
+      <button id="bare" aria-pressed="false">Voir sans peau</button>
+      <button id="reveal">Révéler les origines</button>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <details>
+      <summary>Mon impression · <span id="letter">A</span></summary>
+      <textarea id="note" aria-label="Mon impression" autocomplete="off" spellcheck="false" rows="2" maxlength="800" placeholder="Quelques mots…"></textarea>
+      <p>Une note privée par regard, effacée lorsque tu quittes cette page.</p>
+    </details>
+  </fieldset>
+  <footer>
+    <p>Yeux Sienne · Écartement de 62 mm · Lumière fixe · Ordre aléatoire · <a href="./atlas.html" target="_blank" rel="noopener">Sources et crédits ↗</a></p>
+    <p id="interpretation" hidden>Les yeux et les expressions sont créés pour cette étude. Tes impressions renseignent sur ta perception. On ne peut en déduire ce que pensaient ou ressentaient ces individus.</p>
+  </footer>
+</main>
+<script type="module" src="presence.mjs"></script>
+</body>
+</html>

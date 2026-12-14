@@ -1,3 +1,4 @@
+import { restoreBases } from './cranial.js'
 import { makeRenderer } from './render/renderer.js'
 import { stream } from './presence/math.js'
 import { Presence } from './presence/index.js'
@@ -92,6 +93,8 @@ const app={
     else advance(0)
   }
 }
+window.addEventListener('atlaserror',()=>notify('Atlas indisponible · vérifie le chargement du crâne'))
+window.addEventListener('atlasready',()=>{dirty=true})
 function tick(t){
   requestAnimationFrame(tick)
   if(document.hidden||lost)return
@@ -125,7 +128,7 @@ function attachBench(){
 }
 
 async function start(){
-  renderer=await makeRenderer(canvas,deformBrow)
+  ;[renderer]=await Promise.all([makeRenderer(canvas,deformBrow),restoreBases()])
   lab=laboratory(app)
   app.restart()
   if(bench)attachBench()

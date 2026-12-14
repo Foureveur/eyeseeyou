@@ -1,4 +1,5 @@
 import {defaults,normalize} from './config.js'
+import {eyeDesign} from './eye-styles.js'
 import {Presence} from './presence/index.js'
 
 // A separate, immutable snapshot keeps the live motor, blink queue and clock
@@ -11,7 +12,7 @@ export const sculptureFrame=Object.freeze({...pose,state:'sculpture',focus:'axe'
 // Render-only overrides. Anatomy, lighting, framing and edits remain live.
 // Never pass this projection to profile storage or undo/redo.
 export function sculptureConfig(c){
-  return {...c,...neutral,mode:'manual',legacy:false,tracking:false,reflection:false,
+  return {...c,...neutral,bareSkull:false,mode:'manual',legacy:false,tracking:false,reflection:false,
     grain:false,vergence:0,syncLids:true,pupilGain:1,pupilShape:'human',pupilOther:'linked',
     morph:0,pupilReact:'off',pupilX:1,pupilY:1,pupilAngle:0,pupilOffsetX:0,pupilOffsetY:0,
     pupilRound:0,pupilSoft:0,pupilNoise:0}
@@ -20,6 +21,13 @@ export function sculptureConfig(c){
 const storageKey='partiqle.eye5.workspace.1'
 const safe=c=>({...normalize(c),reflection:false})
 const keep=key=>Object.hasOwn(defaults,key)&&!['reflection','legacy'].includes(key)
+
+function profile(name,c,kind){
+  const config=safe(c)
+  if(kind!=='eyes')return {name,config}
+  // Keep the source pairing to interpret independent contours on recall.
+  return {name,kind,config:{symmetry:config.symmetry,...eyeDesign(config,config,true)}}
+}
 
 // User profiles and the current controls are stored together. Temporal history
 // contains only edit snapshots. Sensor permissions never enter either store.
@@ -40,7 +48,7 @@ export class Workspace{
       this.locked=new Set(data.locked.filter(keep))
       this.expert=data.expert===true
       for(const row of data.profiles){
-        if(typeof row.name==='string')this.profiles.push({name:row.name,config:safe(row.config)})
+        if(typeof row.name==='string')this.profiles.push(profile(row.name,row.config,row.kind))
       }
       return current
     }catch{this.failed=true}
@@ -79,11 +87,11 @@ export class Workspace{
     to.push(safe(c))
     return {...from.pop(),reflection:c.reflection}
   }
-  duplicate(name,c){
-    name=name.trim()||'Étude'
+  duplicate(name,c,kind='scene'){
+    name=name.trim()||(kind==='eyes'?'Mon regard':'Étude')
     let label=name, i=1
     while(this.profiles.some(row=>row.name===label))label=name+' · '+(++i)
-    this.profiles.push({name:label,config:safe(c)})
+    this.profiles.push(profile(label,c,kind))
     return label
   }
 }

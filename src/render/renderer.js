@@ -1,3 +1,6 @@
+import {createFibreView} from './fibres-view.js'
+import {createAtlasSupport} from './atlas-support.js'
+import {createSkullPlate} from './bare.js'
 import {createPeriocular,foldWidth,foldHeight} from './periocular.js'
 import {createVolume} from './volume.js'
 import {createGlabella,cols as browCols,rows as browRows} from './glabella.js'
@@ -129,6 +132,9 @@ export async function makeRenderer(canvas,deformBrow=null) {
   for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
   textureBytes+=fibres.width*fibres.height*4/3
   const folds=createPeriocular()
+  const support=createAtlasSupport(gl)
+  textureBytes+=support.bytes
+  const plate=createSkullPlate(gl)
   gl.activeTexture(gl.TEXTURE10)
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,foldWidth,foldHeight,0,gl.RGBA,gl.FLOAT,folds.data)
@@ -148,13 +154,15 @@ export async function makeRenderer(canvas,deformBrow=null) {
   const maxSize=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)
   const eye=e=>[e.x,e.y,e.pupil,e.blink]
   const stats={textureMiB:+(textureBytes/1048576).toFixed(2), draws:0}
+  let drawFibres
   const newVolume=()=>createVolume(deformBrow)
   function render(frame,c,scale,cam){
     if(c.legacy&&!classic)classic={field:pipeline(gl,oldShape+vs,oldShape+oldSkin+oldGlobe+oldMain),
       fringe:pipeline(gl,oldShape+oldHair,oldShape+hairFrag)}
     const {fringe}=c.legacy?classic:current
+    const bare=!!c.bareSkull&&!c.legacy
     const nextCounts=c.upperCount+'/'+c.lowerCount
-    if(counts!==nextCounts){
+    if(!bare&&counts!==nextCounts){
       data=lashes(c.upperCount,c.lowerCount)
       gl.bindBuffer(gl.ARRAY_BUFFER,roots)
       gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
@@ -184,12 +192,13 @@ export async function makeRenderer(canvas,deformBrow=null) {
     const a=c.angle*Math.PI/180, b=c.elevation*Math.PI/180
     const L=bySide(c,-1),R=bySide(c,1)
     const browL=browProfile(c,-1),browR=browProfile(c,1)
+    if(!c.legacy)support.update(c,browL,browR)
     const profile=profiles(c)
     if(profile.changed){
       gl.activeTexture(gl.TEXTURE5)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,samples,3,gl.RGBA,gl.FLOAT,profile.data)
     }
-    const contact=c.skinContact&&!c.legacy
+    const contact=c.skinContact&&!c.legacy&&!bare
     const volumetric=contact&&c.volumetric
     if(volumeMode!==volumetric){
       live=preview=uploaded=null
@@ -221,21 +230,27 @@ export async function makeRenderer(canvas,deformBrow=null) {
       stats.furrow=glabella.depth*relief
       stats.bulge=glabella.peak*relief
     }
-    const diagnostic=Object.keys(choices.diagnostic).indexOf(c.diagnostic)
+    const fibres=volumetric&&c.muscles&&c.diagnostic==='fibres'
+    const diagnostic=bare||(!fibres&&c.diagnostic==='fibres')?0:Object.keys(choices.diagnostic).indexOf(c.diagnostic)
+    const view=viewport(w,h,c),sun=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(b)*Math.cos(a)]
+    if(bare)plate.update(c,view,w,h,sun)
     const macro=viewport(W,H,c)[0]<65||diagnostic>0
     const field=c.legacy?classic.field:macro?(macroField??=pipeline(gl,shape+vs,source)):current.field
-    const showLashes=c.lashes&&(diagnostic===0||c.legacy)&&data.length>0&&c.length>0
+    const showLashes=!bare&&c.lashes&&(diagnostic===0||c.legacy)&&data.length>0&&c.length>0
     const params={
       ...pupilUniforms(c,frame),diagnostic,inspectSkin:+!!c.inspectSkin,softness:c.softness,asym:c.symmetry==='natural'?c.asymmetry:0,
+      bareSkull:+bare,skullPlate:11,supportMap:12,
       skinContact:+contact,skinTension:c.skinTension,volumetric:+volumetric,membraneMap:volumetric?7:6,foldDrag:membrane?.drag??[0,0],
+      skullForm:[c.templeStart,c.orbitalRim,c.cheekHeight],
       faceForm:[c.faceCurve,c.templeDepth,c.cheekVolume,c.faceReveal],
       profileMap:5,axisL:profile.left,axisR:profile.right,socketShade:c.socketShade,
+      canthus:[...L.canthus,...R.canthus],tipOffsets:membrane?.tips??[0,0,0,0],
       globeDepth:[L.globeDepth,R.globeDepth],
       browMap:8,browArcL:browL.arc,browArcR:browR.arc,browEndsL:browL.ends,browEndsR:browR.ends,
       shapeL:L.shape, shapeR:R.shape, archL:L.arch,archR:R.arch, joinL:L.join,joinR:R.join,
       lowerL:L.under,lowerR:R.under,closedDome:c.closedDome,upperSoftness:c.upperSoftness,
       foldL:L.fold,foldR:R.fold, sphere:[c.globeRadius,c.corneaRadius,c.apex,c.ior],
-      optics:[c.irisDepth,c.limbus,c.saturation,c.roughness],whiteEye:[c.sclera,c.scleraTone,c.shadowGain,0],
+      melanin:c.melanin,optics:[c.irisDepth,c.limbus,c.saturation,c.roughness],whiteEye:[c.sclera,c.scleraTone,c.shadowGain,0],
       tearParams:[c.caruncle,c.tearWidth,c.tearSpec,c.filmGain],
       lowerFan:c.lowerFan,
       lashParams:[c.curl,c.spread,c.lowerLength,c.lashWidth],
@@ -249,14 +264,14 @@ export async function makeRenderer(canvas,deformBrow=null) {
       roomView:[c.videoSize,c.videoX,c.videoY,c.videoMix],
       roomTone:[c.videoContrast,c.videoColor,2**c.videoEv,c.videoBlur],
       roomLens:[c.videoPower,c.videoWarp,c.videoStereo,0],
-      size:[w,h], view:viewport(w,h,c), lookL:eye(l), lookR:eye(r),
+      size:[w,h], view, lookL:eye(l), lookR:eye(r),
       lids:[l.upper,l.lower,r.upper,r.lower], anatomy:[c.distance/2,c.opening,c.tilt,c.radius],
       finish:[c.skin?c.skinGain:0,c.pores,c.tear,c.length], grade:[2**c.ev,c.warmth,c.glints,c.iris],
-      sun:[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(b)*Math.cos(a)],
+      sun,
       layers:[c.relief,+c.refraction,c.veins,+c.shadows],
       environment:({window:0,sky:1,spot:2})[c.environment],
       irisMap:0, skinMap:1, veinsMap:2, roomMap:3, customMap:4,room:+!!reflection, film:frame.wetness,
-      steps,breath:frame.breath,time:c.grain?frame.time%3000:0,detail:low?0:1
+      steps,breath:bare?0:frame.breath,time:c.grain?frame.time%3000:0,detail:low?0:1
     }
     gl.disable(gl.BLEND)
     gl.bindVertexArray(null)
@@ -274,7 +289,12 @@ export async function makeRenderer(canvas,deformBrow=null) {
       fringe(params)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(steps+1),data.length/8)
     }
-    Object.assign(stats,{width:w,height:h,scale:ratio,draws:1+Number(showLashes)+Number(showLashes&&c.shadows&&!low),strands:showLashes?data.length/8:0,steps})
+    if(fibres){
+      drawFibres??=createFibreView(gl)
+      const drift=frame.breath*.091,asym=.1*params.asym
+      drawFibres(membrane.lids,view,[[-c.distance/2,L.join[2]-asym+drift],[c.distance/2,R.join[2]+asym+drift]])
+    }
+    Object.assign(stats,{width:w,height:h,scale:ratio,draws:1+Number(fibres)+Number(showLashes)+Number(showLashes&&c.shadows&&!low),strands:showLashes?data.length/8:0,steps})
     return stats
   }
   return {render,stats,glabella}

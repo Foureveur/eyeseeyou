@@ -82,6 +82,36 @@ aside:not(.expert) .advanced{display:none!important}
 #originalNotice button{font-size:10px;min-height:30px}
 #formMode,#manual,#anatomy,#behaviour,#lighting,#stroma,#optical,#camera,#morph,#sides,#drawPanel,#render{margin-block:12px}
 #sides .line+.line{margin-top:5px}
+#eyeLooks{padding:10px 0 14px;border-bottom:1px solid var(--line)}
+#looksTitle{margin:0;padding:0;border:0}
+#rememberStyle{min-height:30px;font-size:10.5px;padding:4px 8px}
+#lookGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+#lookGrid button{padding:0 0 5px;text-align:left;overflow:hidden;font-size:11px}
+#lookGrid button:before{content:'';display:block;width:100%;background:var(--eye-preview) center/cover;aspect-ratio:2.5;margin-bottom:5px;max-height:74px}
+#lookGrid span{display:block;padding:0 9px}
+#lookGrid button:hover{border-color:var(--soft)}
+#lookGrid button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#292420}
+#lookGrid button[aria-pressed=true] span:after{content:'✓';float:right}
+[data-eye-style=natural]{--eye-preview:url(../assets/eyes/natural.webp)}
+[data-eye-style=signature]{--eye-preview:url(../assets/eyes/signature.webp)}
+[data-eye-style=sienne]{--eye-preview:url(../assets/eyes/sienne.webp)}
+[data-eye-style=eclipse]{--eye-preview:url(../assets/eyes/eclipse.webp)}
+#styleEditor{margin-top:12px}
+.skullRow{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;font-size:12px;margin-top:12px}
+.skullRow select{width:100%;min-width:0;max-width:none}
+@media(max-width:360px){.skullRow{gap:5px}.skullRow button{padding-inline:6px}.skullRow select{font-size:11px;padding-inline:4px}}
+.skullRow button{font-size:11px}
+#lab .layersRow{display:flex;flex-wrap:wrap;gap:4px;margin:9px 0 0}
+#lab .layersRow button{flex:1 0 auto;min-width:0;font-size:10px;padding:7px 5px}
+#lab #bareSkull[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#lab #skullPreset{max-width:none}
+#styleEditor p{margin-top:7px}
+@media(max-height:700px){
+  #eyeLooks{padding-block:6px 9px}
+  #lookGrid{gap:5px;margin-top:5px}
+  #lookGrid button:before{max-height:44px;margin-bottom:3px}
+  #lookGrid button{padding-bottom:3px}
+}
 .field{display:flex;align-items:center;gap:8px;min-height:38px}
 .field label{font-size:11.5px;line-height:1.2;flex:1}
 .field.numeric{display:grid;grid-template-columns:124px minmax(30px,1fr) 77px}

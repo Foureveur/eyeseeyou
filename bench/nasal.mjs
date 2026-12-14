@@ -1,3 +1,4 @@
+import {skullSection} from './skull.mjs'
 import {keyFor} from '../src/config.js'
 import {obstacle} from '../src/render/volume.js'
 import {contour} from '../src/render/contour.js'
@@ -102,6 +103,7 @@ function globeSection(ctx,X,Y,scale,frame,c,y,s){
 export function nasalCut(ctx,w,h,sim,c,y,face=null){
   if(w<=0||h<=0)return {outer:[],inner:[]}
   const {patches,traces,dots,fibres,ridge}=section(sim,c,y)
+  const bone=face?skullSection(c,y):[]
   const baseline=face?.reference?section(face.reference,c,y).traces[nz-1]:null
   let reach=face?c.distance/2+29:Math.max(15,c.distance/2-7)
   let front=21,back=3
@@ -119,6 +121,7 @@ export function nasalCut(ctx,w,h,sim,c,y,face=null){
     back=Math.min(back,z-1)
   }
   for(const bands of patches)for(const patch of bands)for(const point of patch)fit(point)
+  for(const [a,b] of bone){fit(a);fit(b)}
   if(baseline)for(const [a,b] of baseline){fit(a);fit(b)}
   const scale=Math.max(.01,Math.min(w/(2*reach),(h-68)/(front-back)))
   const zMid=(front+back)/2
@@ -170,6 +173,10 @@ export function nasalCut(ctx,w,h,sim,c,y,face=null){
       ctx.fillStyle=color;ctx.fill();stroke('#6b3f2a',.8)
     }
   }
+  if(face){
+    segments(bone,'#0b1713',3.3)
+    segments(bone,'#b3efd1',1.8)
+  }
   if(baseline){
     // Anchor the dashes to screen X so the phase survives the many short
     // segments from the tetrahedra without joining opposite lash edges.
@@ -204,5 +211,5 @@ export function nasalCut(ctx,w,h,sim,c,y,face=null){
   ctx.fillText(face?'Tempe D':'D',w-9,16)
   ctx.fillText('Avant ↑',w-9,h-10)
   ctx.restore()
-  return {outer:traces[nz-1],inner:traces[0]}
+  return {outer:traces[nz-1],inner:traces[0],bone}
 }

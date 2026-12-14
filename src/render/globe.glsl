@@ -1,7 +1,8 @@
 // Rayons orthographiques. Le globe et la calotte tournent ensemble.
 // L'orientation des deux méridiens limite la torsion en diagonale.
 uniform vec4 optics, whiteEye, windowLight, roomView, roomTone, roomLens;
-uniform float returnLight;
+uniform float returnLight, melanin;
+uniform bool bareSkull;
 mat3 basis(vec2 g) {
     vec3 f=eyeAxis(g);
     vec3 r=normalize(vec3(1.,0.,0.)-f*f.x/(1.+f.z)-vec3(0.,0.,f.x/(1.+f.z)));
@@ -74,6 +75,12 @@ vec3 irisColor(vec3 P, vec3 N, mat3 M, float pupil, float s, out float rim) {
     pigment=max(vec3(.0),mix(vec3(val),pigment,optics.z));
     pigment=mix(pigment,val*(grade.w<0.?cold:warm),abs(grade.w)*smoothstep(.35,.76,r));
     vec3 color=pow(pigment,vec3(2.15))*fiber*max(.35,caustic)*ring*mix(.58,1.16,sat(L.z));
+    // Artistic pigment density in linear light. Keep the stromal contrast
+    // and the optical reflections independent of the base eye colour.
+    if(melanin>0.){
+        float thickness=melanin*(.82+.24*smoothstep(.42,.94,r)+.30*(.48-val));
+        color*=exp(-vec3(1.02,1.90,2.32)*thickness);
+    }
     // Ombre mince du bord pupillaire et chaleur de la collerette voisine.
     color*=vec3(1.+.17*lip,1.-.11*lip,1.-.26*lip)*(1.-.59*lip*lip);
     float pupilMask=apertureMask(aperture.x);
@@ -194,18 +201,18 @@ Mucosa innerFold(float t,float s,vec4 g,float moisture,vec3 baseN,float localY) 
     return Mucosa(coverage,relief.x*scale,n,pigment,cavity,glint);
 }
 
-vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
+vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge,out float hitZ) {
     mat3 M=basis(g.xy);
     vec3 axis=M[2];
     // En dehors de la calotte sclérale visible, prolongement conjonctival
     // sous les commissures. La dérivée du méridien reste bornée.
-    float shoulder,roll;
-    float shell=ocularShell(p,shoulder,roll);
-    float insertion=socketOffset(p,s);
+    float shoulder=1.,roll=1.;
+    float shell=bareSkull?sqrt(max(.0,sq(sphere.x)-dot(p,p))):ocularShell(p,shoulder,roll);
+    float insertion=bareSkull?-(s<0.?globeDepth.x:globeDepth.y):socketOffset(p,s);
     vec3 P=vec3(p,shell);
     vec3 n=normalize(P);
-    vec3 surfaceN=normalize(vec3(p*roll,shoulder));
-    if(abs(p.x)>sphere.x){
+    vec3 surfaceN=bareSkull?n:normalize(vec3(p*roll,shoulder));
+    if(!bareSkull&&abs(p.x)>sphere.x){
         float x=p.x*s;
         float slope=(outerSupport(x+.05)-outerSupport(x-.05))/.10;
         surfaceN=normalize(vec3(p*roll-vec2(s*slope*shoulder,0.),shoulder));
@@ -215,6 +222,8 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
     float radial=sq(sphere.y)-dot(delta,delta);
     float cap=C.z+sqrt(max(.001,radial));
     float zone=corneaWeight(cap,shell,dot(n,axis),radial);
+    if(bareSkull)zone*=smoothstep(0.,.14*sphere.y,radial);
+    hitZ=mix(shell,cap,zone)+insertion;
     vec3 cornea=vec3(p,cap);
     vec3 Nc=normalize(cornea-C);
     vec3 N=normalize(mix(surfaceN,Nc,zone));
@@ -231,7 +240,7 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
         rim=max(rim,1.18-.38*smoothstep(0.,2.8,sq(sphere.y)-dot(delta,delta)));
     }
     float exterior=smoothstep(.85,1.29,rim);
-    float blush=smoothstep(.34,1.,abs(t));
+    float blush=bareSkull?.36*(1.-n.z):smoothstep(.34,1.,abs(t));
     float vascular=sat(layers.z*veins*exterior*(.52+1.13*blush));
     vec3 sclera=mix(vec3(.58,.592,.603),vec3(.58,.36,.33),blush);
     sclera*=mix(vec3(1.),vec3(.85,.25,.19),vascular);
@@ -240,6 +249,13 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
     sclera*=vec3(.28,.25,.24)+vec3(.7,.74,.78)*diffuse;
     sclera*=mix(vec3(.5,.63,.74),vec3(1.),smoothstep(.95,1.24,rim));
     vec3 outColor=mix(iris,sclera,smoothstep(.937,1.074,rim+.019*(noise(p*6.)-.5)));
+    if(bareSkull){
+        // The spherical equator sits in the socket. Keep optical depth,
+        // moving iris, vasculature and reflections without any lid terms.
+        float shelter=.25+.75*smoothstep(.0,.79,n.z);
+        vec3 reflection=studio(reflect(vec3(0.,0.,-1.),N),optics.w+.037*(1.-zone),N,s);
+        return (outColor+reflection*mix(.068,1.,zone)*grade.z)*shelter;
+    }
     float nearEdge=min(edge.x,edge.y);
     // Direction locale du bord supérieur, en coordonnées écran. Une
     // sécante de 0,84 mm reste régulière même en plan large. Le signe
@@ -313,6 +329,7 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
     outColor+=wet;
     if(diagnostic>0.){
         vec3 NN=normalize(mix(N,tissue.n,lac));
+        if(diagnostic>7.5)return max(vec3(0.),outColor)*.48;
         if(diagnostic<1.5)return vec3(.38)*(.22+.78*sat((dot(NN,sun)+.26)/1.26))*shadows;
         if(diagnostic<2.5)return pow(.5+.5*NN,vec3(2.));
         if(diagnostic<3.5)return vec3(sq(faceDepth(mix(shell,cap,zone)+insertion+lac*tissue.height)));

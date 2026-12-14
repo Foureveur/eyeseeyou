@@ -1,12 +1,17 @@
+import {baseKeys,restoreBases,resetMissing} from '../src/cranial.js'
 import {globeFaces,cornerFaces} from './globe.mjs'
 import {nasalCut} from './nasal.mjs'
 import {contour} from '../src/render/contour.js'
 import {flank} from '../src/render/solid.js'
 import {browProfile} from '../src/render/brow.js'
-import {defaults,normalize,ranges,bounds,keyFor} from '../src/config.js'
+import {defaults,normalize,ranges,bounds,keyFor,skullKeys} from '../src/config.js'
+import {frown} from '../src/presence/mimic.js'
+import {deformBrow} from '../src/render/brow-motion.js'
 import {Presence} from '../src/presence/index.js'
 import {createVolume,nx,ny,nz,crest,obstacle} from '../src/render/volume.js'
 
+async function startVolume(){
+await restoreBases()
 const el=id=>document.getElementById(id)
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
 const number=(n,d=0)=>n.toFixed(d).replace('.',',')
@@ -22,12 +27,14 @@ if(location.hash.length>1){
   }
   catch{console.warn('Profil de coupe incorrect. Chargement du profil par défaut.')}
 }
+resetMissing(shape)
 const c={...shape,blinkRate:0,partials:0,volumetric:true,skinContact:true}
 const motor=new Presence({seed:431})
-const sim=createVolume()
+const sim=createVolume(deformBrow)
 const pair=(body=sim)=>side===1?body.lids.slice(2,4):body.lids.slice(0,2)
 const zero={...c,globeDepth:0,globeDepthR:0}
 let reference,showZero=true,showFlat=true
+const query=new URLSearchParams(location.search)
 const key=k=>keyFor(c,k,side)
 el('side').textContent=side<0?'Œil gauche':'Œil droit'
 let browTab=false,depthTab=false,noseTab=false,faceTab=false,paired=false,sectionView
@@ -101,10 +108,10 @@ function drawMesh(slices,profile,trace){
   // Reserve vertical room for the farther temple in the oblique face view.
   const scale=faceTab?Math.min(w/(c.distance+66),h/(extent+12)):
     Math.min(w/(paired?c.distance+61:Math.max(61,c.distance/2+33)),h/extent)
-  const focal=Math.max(paired?178:88,profile.ends[2]*28)
+  const focal=Math.max(faceTab?265:paired?178:88,profile.ends[2]*28)
   function project(x,y,z){
-    z-=9
-    y-=extent*.5-(faceTab?18:20)
+    z-=faceTab?5:9
+    y-=extent*.5-(faceTab?21:20)
     const D=b*z-a*x,depth=d*y+e*D
     const s=scale*focal/(focal-depth)
     return [w/2+s*(b*x+a*z),h/2-s*(e*y-d*D),depth]
@@ -144,6 +151,19 @@ function drawMesh(slices,profile,trace){
       const fill=`hsl(${layer===2?13+light*14:12} 51% ${value}%)`
       faces.push({depth:(p[2]+q[2]+r[2]+s[2])/4,p,q,r,s,fill})
     }
+  }
+  // Orbit around the centre of the cheekbones. In oblique views fit the
+  // projected silhouette, including the near temple and its hidden flank.
+  // The cut overlay shares this transform with the projected quads.
+  if(faceTab&&faces.length&&w>20&&h>20){
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+    for(const f of faces)for(const v of [f.p,f.q,f.r,f.s]){
+      x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0])
+      y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1])
+    }
+    const fit=Math.min(1,(w-20)/(x1-x0),(h-20)/(y1-y0))
+    ctx.translate(.5*(w-fit*(x0+x1)),.5*(h-fit*(y0+y1)))
+    ctx.scale(fit,fit)
   }
   faces.sort((u,v)=>u.depth-v.depth)
   ctx.lineJoin='round'
@@ -338,7 +358,7 @@ function render(){
 function step(seconds){
   const motorFrame=motor.step(seconds,{light:.45},c)
   const amount=blink?(side<0?motorFrame.left:motorFrame.right).blink:manual.blink
-  frame=motor.snapshot({...manual,blink:amount},c)
+  frame=frown(motor.snapshot({...manual,blink:amount},c),c)
   dirty=sim.update(frame,c)!==false||dirty
   solvedDepth=insertion()
   if(reference)dirty=reference.update(frame,zero)!==false||dirty
@@ -364,7 +384,7 @@ function animate(time){
 function output(id){
   const input=el(id),x=+input.value
   const mm=(x>0?'+':'')+number(x,1)+' mm'
-  const value=Object.hasOwn(controls,id)?number(c[key(id)],2)+(id==='browPad'||id==='noseBridge'||faceControls.includes(id)?' ×':' mm'):
+  const value=Object.hasOwn(controls,id)?number(c[key(id)],2)+(factors.includes(id)?' ×':' mm'):
     id==='globeDepth'?((x>0?'＋':x<0?'−':'')+number(Math.abs(x),2)+' mm'):id==='slice'||id==='planeY'?mm:id==='depth'?number(x,2)+' ×':
     id==='yaw'||id==='pitch'?number(x)+'°':number(x)+' %'
   input.parentElement.querySelector('output').value=value
@@ -379,18 +399,22 @@ function change({id,value}){
   if(id==='pitch')manual.y=x/20
   if(id==='depth')c.tissueDepth=x
   if(id==='stiffness')c.volumeRigidity=x/100
-  if(Object.hasOwn(controls,id))c[key(id)]=x
+  if(Object.hasOwn(controls,id)){
+    c[key(id)]=x
+  }
   output(id)
   if(frame&&id!=='globeDepth')step(0)
   dirty=true
 }
 const controls={
   faceCurve:'Courbure',templeDepth:'Tempes',cheekVolume:'Pommettes',
+  templeStart:'Départ tempe',orbitalRim:'Rebord orbitaire',cheekHeight:'Haut. pommettes',
   noseBridge:'Saillie',noseWidth:'Largeur',
   browHeight:'Hauteur',browPeak:'Sommet · X',browArch:'Courbure',
   browHead:'Tête · nez',browTail:'Queue · tempe',browPad:'Saillie',browBreadth:'Épaisseur'
 }
-const faceControls=['faceCurve','templeDepth','cheekVolume']
+const faceControls=['faceCurve','templeDepth','cheekVolume','templeStart','orbitalRim','cheekHeight']
+const factors=['browPad','noseBridge','faceCurve','templeDepth','cheekVolume','orbitalRim']
 const nasalControls=['noseBridge','noseWidth']
 const archControls=Object.keys(controls).filter(id=>!nasalControls.includes(id)&&!faceControls.includes(id))
 const panel=el('sliders')
@@ -417,8 +441,8 @@ const planes={nose:{min:-6,max:13,defaultValue:3,value:3},face:{min:-9,max:19,de
 function compare(){
   const flat=faceTab&&showFlat
   if(!flat&&!(depthTab&&showZero&&insertion()!==0)){reference=null;return}
-  reference??=createVolume()
-  Object.assign(zero,c,flat?{faceCurve:0,templeDepth:0,cheekVolume:0}:{globeDepth:0,globeDepthR:0})
+  reference??=createVolume(deformBrow)
+  Object.assign(zero,c,flat?{faceCurve:0,templeDepth:0,cheekVolume:0,orbitalRim:0}:{globeDepth:0,globeDepthR:0})
   reference.update(frame,zero)
 }
 function tabs(name){
@@ -444,6 +468,7 @@ function tabs(name){
   el('applyNose').hidden=!connected||!noseTab
   el('applyFace').hidden=!connected||!faceTab
   el('showFlat').hidden=!faceTab
+  el('showSkull').hidden=el('boneLegend').hidden=!faceTab
   panel.classList.toggle('nose',noseTab)
   panel.classList.toggle('face',faceTab)
   output(paired?'planeY':'slice')
@@ -477,8 +502,11 @@ function updateCaption(){
     'Les cotes mesurent la traversée des trois couches au quatrième rang de points depuis le bord des cils.'
 }
 for(const id of modes)el(id+'Tab').onclick=()=>tabs(id)
-const query=new URLSearchParams(location.search)
-tabs(query.has('face')?'face':query.has('nose')?'nose':query.has('depth')?'depth':query.has('brow')?'brow':'lids')
+el('showSkull').onclick=()=>{
+  const params=Object.fromEntries([...baseKeys,...skullKeys,'globeRadius','globeDepth','globeDepthR','symmetry'].map(k=>[k,c[k]]))
+  window.open((location.protocol==='file:'?'./Crane.html':'./atlas.html')+'?eyes&orbits#'+encodeURIComponent(JSON.stringify(params)),'_blank','noopener')
+}
+tabs(query.has('face')||query.has('skull')?'face':query.has('nose')?'nose':query.has('depth')?'depth':query.has('brow')?'brow':'lids')
 el('showFlat').onclick=()=>{
   showFlat=!showFlat
   el('showFlat').setAttribute('aria-pressed',String(showFlat))
@@ -627,3 +655,6 @@ document.querySelector('main').hidden=false
 new ResizeObserver(()=>{dirty=true}).observe(mesh)
 document.fonts.ready.then(()=>{dirty=true})
 animate(performance.now())
+
+}
+startVolume()

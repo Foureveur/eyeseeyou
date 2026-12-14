@@ -96,7 +96,7 @@ export function solid(attachment=ny-1){
   }
   // Integrate in the frame of the muscular guide. Relative velocities carry
   // inertia, neighbour differences give shear resistance in all directions.
-  function solve(c,dt,contact,reset,limitXY,inertia,settling=false){
+  function solve(c,dt,contact,reset,limitXY,inertia,settling=false,contract=null){
     const p=positions,q=guide,o=offset
     const drag=c.elasticity
     // The muscle frame runs at 120 Hz. Gravity is a vertical body load
@@ -131,6 +131,7 @@ export function solid(attachment=ny-1){
     const alpha=(.000006+.00075*(1-rigidity)**2)/(dt*dt)
     lambda.fill(0)
     for(let it=0;it<2;it++){
+      if(contract)contract(p,it)
       pressure(p,invMass,rest,lambda,alpha,it===1)
       // Trust region for the kinematic guide under sudden changes of pose.
       for(let a=0;a<count;a+=3){
@@ -158,5 +159,13 @@ export function solid(attachment=ny-1){
     }
     return reductions
   }
-  return {positions,guide,reference,solve,rest}
+  // Release the superficial and middle nodes above the ridge only while
+  // the experimental fibres are enabled. Deep and distal anchors stay put.
+  function releaseBrow(active){
+    for(let k=1;k<nz;k++)for(let j=attachment;j<ny-1;j++)for(let i=1;i<nx-1;i++){
+      const d=k*layer+j*row+i*3
+      invMass[d]=active?.7:0
+    }
+  }
+  return {positions,guide,reference,solve,rest,releaseBrow}
 }

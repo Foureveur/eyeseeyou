@@ -5,13 +5,15 @@ import {pupilChoices,pupilReactions} from './pupils.js'
 // Each row holds default / slider min, max and increment / admissible min, max.
 const nums={
   zeroX:[0,-1,1,.01],zeroY:[0,-1,1,.01],gain:[1,.25,1.5,.05,0,20],
-  zoom:[1,.7,7,.05,.1,80],panX:[0,-30,30,.1,-150,150],panY:[0,-10,10,.1,-150,150],
+  zoom:[1,.15,7,.05,.1,80],panX:[0,-30,30,.1,-150,150],panY:[0,-10,10,.1,-150,150],
+  boneBlend:[0,0,1,.01,0,1.5],
   distance:[56,49,66,.5,1,180],asymmetry:[1,0,1,.01,0,3],
-  width:[28.3,18,37,.1,4,70],opening:[1,.55,1.19,.01,0,4],tilt:[.65,-.7,2,.05,-12,12],
+  width:[28.3,18,37,.1,4,70],opening:[1,.55,1.3,.01,0,4],tilt:[.65,-.7,2,.05,-12,12],
   level:[0,-3,3,.05,-15,15], cornerY:[-.58,-3,3,.05,-12,12],
   upperArc:[8.91,5,13,.05,.01,26],lowerArc:[2.24,1,6,.05,.01,20],
   seam:[2.85,0,6,.05,-10,18],peak:[1.16,-3,3,.05,-10,10],
   nasal:[.59,.48,1.16,.01,.22,3],temporal:[.93,.48,1.16,.01,.22,3],notch:[.14,0,.8,.01,-3,4],
+  cornerPad:[1,0,2,.01,0,3],cornerMotion:[1,0,2,.01,0,3],
   lidThickness:[.85,.35,1.5,.05,.05,4],foldHeight:[3.6,1.7,6.5,.1,-1,18],
   foldDepth:[1,0,1.8,.05,0,5],pouch:[1,0,2,.05,0,6],
   lowerGap:[4.95,1.8,8.5,.05,.3,18],lowerDepth:[1,0,2,.05,0,5],lowerShadow:[1,0,2,.05,0,6],
@@ -22,12 +24,18 @@ const nums={
   browKnit:[0,0,1.2,.01,0,1.8],browBias:[0,-1,1,.01],glabellaGain:[1,0,1.5,.01,0,2],
   browHair:[.78,0,2,.01,0,5],socketShade:[1,0,2,.05,0,5],
   elasticity:[.54,0,1,.01],skinTension:[.72,0,1,.01],
+  orbicularis:[0,0,1,.01],corrugator:[0,0,1,.01],frontalis:[0,0,1,.01],
   browLift:[0,-1.2,1.4,.01,-1.5,1.8],cheekLift:[0,0,.28,.01,0,.42],
   skinGravity:[1,0,2,.01,0,4],skinViscosity:[.52,0,1,.01],
   volumeRigidity:[.82,0,1,.01],tissueDepth:[1,.4,2.4,.01],
   upperSoftness:[1,0,1,.01],closedDome:[1,0,1.6,.01,0,2.4],
   wrapGlobe:[1,0,1.4,.05,0,4],browPad:[1,0,2,.05,0,5],noseBridge:[1,0,2,.05,0,5],
   faceReveal:[.8,0,1,.01],faceCurve:[1,0,2,.01,0,3],templeDepth:[1,0,2,.01,0,3],cheekVolume:[1,0,2,.01,0,3],
+  cranialWidth:[1,.8,1.22,.01,.58,1.75],vaultHeight:[1,.78,1.32,.01,.55,2],vaultDepth:[1,.78,1.24,.01,.58,1.8],
+  foreheadSlope:[0,-14,12,.1,-30,28],browProjection:[0,-3,4,.1,-6,9],
+  jawWidth:[1,.8,1.25,.01,.58,1.65],chinHeight:[0,-12,14,.1,-22,35],chinDepth:[0,-12,12,.1,-24,24],
+  orbitScale:[1,.85,1.16,.01,.72,1.38],
+  templeStart:[15,10,23,.1,8,28],orbitalRim:[1,0,2,.01,0,3],cheekHeight:[1,-4,5,.1,-7,7],
   noseWidth:[6.75,4,12,.1,1,24],noseReveal:[.78,0,1,.01],
   temporalFolds:[.55,0,1.5,.01,0,3],nasalFolds:[.35,0,1.5,.01,0,3],lowerFolds:[.45,0,1.5,.01,0,3],
   upperFolds:[.48,0,1.5,.01,0,3],foreheadFolds:[.28,0,1.5,.01,0,3],cheekFolds:[.35,0,1.5,.01,0,3],
@@ -36,12 +44,12 @@ const nums={
   skinGain:[1,.05,1.65,.01,0,20],pores:[1,0,2,.01,0,8],
   tear:[1,0,2,.01,0,10],tearWidth:[1,.2,2,.01,0,7],tearSpec:[1,0,2,.01,0,8],
   filmGain:[1,0,2,.01,0,10],caruncle:[1,.25,1.5,.01,0,3],
-  length:[1,.2,1.55,.01,0,7],curl:[1,0,2,.01,-4,5],spread:[1,0,2,.01,-3,6],
+  length:[1,.2,1.85,.01,0,7],curl:[1,0,2,.01,-4,5],spread:[1,0,2,.01,-3,6],
   lashWidth:[1,.2,2,.01,0,10],lowerLength:[1,.2,1.8,.01,.01,5],
   upperCount:[154,0,220,1,0,1500],lowerCount:[83,0,150,1,0,1500],
-  globeDepth:[0,-2.5,3.5,.05,-6,8],globeRadius:[12,10,14,.01,3,40],corneaRadius:[7.8,6,9,.01,1,24],apex:[1.11,.6,1.8,.01,.01,6],
+  globeDepth:[0,-2.5,3.5,.05,-6,8],globeRadius:[12,10,14,.01,3,40],corneaRadius:[7.8,6,9.6,.01,1,24],apex:[1.11,.6,1.8,.01,.01,6],
   ior:[1.376,1,1.6,.001,1,3],roughness:[0,0,.12,.001,0,1],
-  radius:[5.54,4.6,5.95,.01,.2,16],irisDepth:[3.37,1.8,5,.01,0,14],
+  melanin:[0,0,1,.01],radius:[5.54,4.6,7.5,.01,.2,16],irisDepth:[3.37,1.8,5,.01,0,14],
   iris:[0,-1,1,.01],relief:[1,0,1.5,.01,0,5],limbus:[.52,0,.95,.01,0,1],saturation:[.74,0,1.5,.01,0,6],
   veins:[.77,0,1.8,.01,0,6],sclera:[1,.25,1.5,.01,0,8],scleraTone:[0,-1,1,.01,-2,2],shadowGain:[1,0,1,.01],
   glints:[1,0,2,.01,0,25],angle:[-32,-78,78,1,-179,179],elevation:[26,-20,66,1,-89,89],
@@ -71,7 +79,7 @@ export const browKeys=['browHeight','browPeak','browArch','browHead','browTail',
 const periocularKeys=['temporalFolds','nasalFolds','lowerFolds']
 const facialKeys=['upperFolds','foreheadFolds','cheekFolds']
 export const wrinkleKeys=[...periocularKeys,...facialKeys]
-export const localKeys=[...browKeys,...wrinkleKeys,'browLift','cheekLift','globeDepth','width','opening','tilt','level','cornerY','upperArc','lowerArc','seam','peak','nasal','temporal','notch','lidThickness','foldHeight','foldDepth','pouch','lowerGap','lowerDepth','lowerShadow','lowerBlend','lowerHollow']
+export const localKeys=[...browKeys,...wrinkleKeys,'cornerPad','cornerMotion','orbicularis','corrugator','frontalis','browLift','cheekLift','globeDepth','width','opening','tilt','level','cornerY','upperArc','lowerArc','seam','peak','nasal','temporal','notch','lidThickness','foldHeight','foldDepth','pouch','lowerGap','lowerDepth','lowerShadow','lowerBlend','lowerHollow']
 // Six independent knots. Each stores its offset and both handle offsets in mm.
 // Natural mode keeps independent sculpted contours and brows.
 export const pointKeys=Array.from({length:6},(_,i)=>
@@ -82,20 +90,33 @@ for(const k of localKeys)nums[k+'R']=nums[k]
 const values=fn=>Object.fromEntries(Object.entries(nums).map(([k,a])=>[k,fn(a)]))
 export const ranges=values(a=>a.slice(1,4))
 export const bounds=values(a=>a.length===6?a.slice(4):a.slice(1,3))
-export const defaults={...values(a=>a[0]),focus:0,browResponse:false,showNose:true,skin:true,skinContact:true,volumetric:true,refraction:true,shadows:true,lashes:true,grain:true,
+export const defaults={...values(a=>a[0]),focus:0,baseId:'female',donorId:'male',boneZone:'brow',muscles:false,bareSkull:false,browResponse:false,showNose:true,skin:true,skinContact:true,volumetric:true,refraction:true,shadows:true,lashes:true,grain:true,
   reflection:false,tracking:true,videoMirror:true,videoResolution:'320',environment:'window',
   quality:'auto',mode:'interactive',personality:'neutral',reduced:false,legacy:false,
   symmetry:'natural',syncLids:false,diagnostic:'beauty',drawing:'',pupilShape:'human',pupilOther:'linked',pupilReact:'off'}
 export const choices={
+  boneZone:{brow:'Arcades',orbit:'Orbites',cheek:'Pommettes',nose:'Racine du nez',mask:'Ensemble du regard'},
   focus:{0:'Paire','-1':'Gauche',1:'Droite'},
   mode:{interactive:'Visiteur',auto:'Autonome',manual:'Manuel'},
   personality:{neutral:'Neutre',uncanny:'Troublant',charming:'Chaleureux',curious:'Curieux'},
   symmetry:{natural:'Naturelle',mirror:'Miroir',free:'Indépendante'},
   environment:{window:'Fenêtre',sky:'Ciel voilé',spot:'Poursuite'},
   quality:{auto:'Adaptative',eco:'Éco',high:'Haute',max:'Maximale'},
-  diagnostic:{beauty:'Rendu',clay:'Argile',normal:'Normales',height:'Profondeur',curve:'Courbure',spec:'Spéculaire',rough:'Rugosité',albedo:'Albédo'},
+  diagnostic:{beauty:'Rendu',clay:'Argile',normal:'Normales',height:'Profondeur',curve:'Courbure',spec:'Spéculaire',rough:'Rugosité',albedo:'Albédo',fibres:'Fibres actives'},
   videoResolution:{160:'160 × 120',320:'320 × 240',640:'640 × 480'},
   pupilShape:pupilChoices,pupilOther:{linked:'Liée',...pupilChoices},pupilReact:pupilReactions
+}
+// The spacing of the orbits belongs to the face, independent of the look.
+// Keep locks and unsaved personal edits outside these shared axes.
+export const skullKeys=['distance','faceCurve','templeDepth','cheekVolume','templeStart','orbitalRim','cheekHeight','noseWidth','noseBridge',
+  'cranialWidth','vaultHeight','vaultDepth','foreheadSlope','browProjection','jawWidth','chinHeight','chinDepth','orbitScale']
+const skull=(...values)=>Object.fromEntries(skullKeys.map((k,i)=>[k,values[i]??defaults[k]]))
+export const skulls={
+  ovale:['Ovale',skull()],
+  scan:['Étude CT',skull(58.56)],
+  fin:['Fuselé',skull(51.5,1.2,1.36,.81,11.8,.66,1.82,5.55,.93,.95,1.05,1,-1.2,.3,.92,3.8,1.2,1.065)],
+  large:['Large',skull(60,.61,.58,.9,21,.63,-2.5,8.35,1.1,1.09,.94,1.02,-4.2,1.5,1.07,-3.6,2,.97)],
+  marque:['Anguleux',skull(54,1.05,1.39,1.46,15.3,1.46,2.7,6.12,1.19,1.05,1.02,1.06,-6.5,2.4,1.12,4,4.2,.96)]
 }
 export const lights={
   soft:{angle:-32,elevation:26,ev:0,warmth:.14},
@@ -140,6 +161,7 @@ export function normalize(raw) {
     if(!Object.hasOwn(raw,k))continue
     const x=raw[k]
     if(typeof x!==typeof v || (choices[k]&&!Object.hasOwn(choices[k],x))) throw Error('Paramètre incorrect · '+k)
+    if((k==='baseId'||k==='donorId')&&!/^(female|male|neanderthal|erectus|local-[\da-f-]{36})$/.test(x))throw Error('Base incorrecte')
     if(k==='drawing'&&!validDrawing(x))throw Error('Dessin invalide')
     if(bounds[k]){
       if(!Number.isFinite(x))throw Error('Nombre incorrect · '+k)
@@ -176,6 +198,7 @@ export function bySide(c,s){
     shape:[get('width')/2+d*.12,get('opening'),get('tilt')+.11*d,get('cornerY')],
     arch:['upperArc','lowerArc','seam','peak'].map(get),
     fold:['lidThickness','foldHeight','foldDepth','pouch'].map(get),
+    canthus:['cornerPad','cornerMotion'].map(get),
     wrinkles:periocularKeys.map(get),facial:facialKeys.map(get),
     under:['lowerHollow','lowerDepth','lowerShadow','lowerBlend'].map(get),
     lowerGap:get('lowerGap'),globeDepth:get('globeDepth'),

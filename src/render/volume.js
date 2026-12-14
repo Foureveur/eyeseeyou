@@ -1,5 +1,6 @@
 // Four material volumes. X is positive towards the temple in EACH eye,
 // Y points to the brow and Z points towards the camera. Units are mm.
+import {stamp} from '../cranial.js'
 import {bySide,keyFor,pointKeys,browKeys} from '../config.js'
 import {HZ} from '../presence/math.js'
 import {outerSupport} from './face.js'
@@ -8,6 +9,7 @@ import {contour} from './contour.js'
 import {solid,nx,ny,nz,row,layer,crest,flank} from './solid.js'
 import {project,volumeRows,volumeColumns} from './project.js'
 import {browProfile} from './brow.js'
+import {driveFibres} from './fibres.js'
 import {readStrain} from './strain.js'
 export {nx,ny,nz,crest}
 
@@ -61,6 +63,7 @@ function prepare(lid,shape,anatomy,c,profile){
     const flankBlend=ramp(outside/4.5)
     const lateral=mix(ramp((Math.abs(t)-.58)/.89),1,t<0?ramp(outside/6.4):flankBlend)
     const bone=profile.column(x)
+
     const medial=t<0?bone.root:0
     const seam=mix(mix(line,0,ramp(outside/9)),-shape.cy,medial)
     const y0=seam+(upper?.88*U:-.92*L)
@@ -72,7 +75,11 @@ function prepare(lid,shape,anatomy,c,profile){
     // Keep room for a moving margin even if an extreme brow passes through it.
     const span=upper?Math.max(4,bone.y-y0):width
     const front=upper?Math.max(10,26-y0-span-shape.cy*medial):0
-    lid.columns[i]={x,t,seam,U,L,arc,bow,width,gate,y0,bone,span,lateral,flankBlend}
+    // The tarsal attachment stays on the contour. A wider fan of soft
+    // tissue transmits the squeeze on both sides of that attachment.
+    const tip=shape.mid+(t<0?-shape.half:shape.half)
+    const fan=bell((x-tip)/(t<0?3.65:4.65))*ramp(Math.min(i,nx-1-i)/4)
+    lid.columns[i]={x,t,fan,seam,U,L,arc,bow,width,gate,y0,bone,span,lateral,flankBlend}
     for(let j=0;j<ny;j++){
       const v=upper?Math.min(j/crest,1):j/(ny-1)
       const distance=span*v+front*Math.max(0,j-crest)/(ny-1-crest)
@@ -87,12 +94,16 @@ function prepare(lid,shape,anatomy,c,profile){
       // still use the same nodes all the way up from the eyelash roots.
       const sheet=mix(rim,bulk,ramp(u/.19))
       const support=mix(shellZ(x*x+Y*Y,c.globeRadius),.395*c.globeRadius,medial)+outerSupport(x,c)
-      const space=Math.max(0,bone.depth(Y)-support)
+      const envelope=bone.depth(Y)
+      const space=Math.max(0,envelope-support)
+      // Only soft tissue belongs in a material cell. Subtract the fixed
+      // part of the arch before computing the reference tetrahedra.
+      const clearance=bone.clearance(Y)
       const arch=upper?ramp((v-.27)/.68):0
       // Past the aperture there is no thin lid margin. Both sides of the
       // closed seam share the same unstretched cheek-to-forehead section.
       const tissue=mix(mix(sheet,1.3*depth,flankBlend),1.42,medial)
-      const thickness=tissue+Math.max(0,space-tissue)*mix(.26*flankBlend,.74,arch)
+      const thickness=Math.min(clearance,tissue+Math.max(0,space-tissue)*mix(.26*flankBlend,.74,arch))
       for(let k=0;k<nz;k++){
         const d=k*layer+j*row+i*3
         base[d]=x
@@ -101,8 +112,22 @@ function prepare(lid,shape,anatomy,c,profile){
       }
     }
   }
+  // Column X and the scan stay fixed until prepare() runs again.
+  // Cache exact samples at stationary rows, including the medial seam.
+  lid.seat??=new Float64Array(nx*ny)
+  lid.envelope??=new Float64Array(nx*ny)
+  lid.sampleY??=new Float64Array(nx*ny)
+  lid.sampleY.fill(NaN)
   lid.reference(base)
   lid.limit=Math.min(.39,shape.half/(nx-1-2*flank)*.52)
+}
+
+// Millimetres at the two attachments. The inner corner has less freedom.
+// Both lids, their lashes and the skin chart share this displacement.
+export function cornerDrive(g,gain){
+  const squeeze=sat(((.92-.12*g.y)*(1-g.blink)-(1-g.lower))/.27)
+  const blink=g.blink*(1-.18*squeeze)
+  return [gain*(.065*g.y-.116*blink+.047*squeeze),gain*(.128*g.y+.245*blink+.32*squeeze)]
 }
 
 // The edge follows the blink exactly. A graded meridional stretch
@@ -111,11 +136,15 @@ function prepare(lid,shape,anatomy,c,profile){
 // respond to inertia, shear, pressure and unilateral contact.
 function move(lid,g,c,floor,load,reset,dt,deform){
   const {guide:q,material:base,dir}=lid
+  // Sample the fixed support once per through-thickness fibre per
+  // substep, in material coordinates. The globe moves independently.
+  const {seat,sampleY,envelope:surface}=lid
   const upper=dir>0
   for(let i=0;i<nx;i++){
-    const {x,t,seam,U,L,arc,bow,width,gate,y0,bone,span,lateral}=lid.columns[i]
+    const {x,t,fan,seam,U,L,arc,bow,width,gate,y0,bone,span,lateral}=lid.columns[i]
     const pull=g.x*.43*t*arc
-    const line=seam-bow*ramp((g.blink-.2)/.8)
+    const tip=(t<0?g.nasal:g.temporal)*ramp((Math.abs(t)-.54)/.46)*(1-lid.columns[i].flankBlend)
+    const line=seam-bow*ramp((g.blink-.2)/.8)+tip
     const y=upper?line+Math.max(0,U+pull)*(1-g.upper):
       line-Math.max(0,L-pull-.45*g.y*arc)*(1-g.lower)
     const extend=Math.max(.82,Math.min(1.23,1+.21*(y-y0)/width))
@@ -123,6 +152,12 @@ function move(lid,g,c,floor,load,reset,dt,deform){
     // During an active squint the malar pad rises into the lower lid.
     // Subtract the travel expected from tracking and passive blinks.
     const lift=(.92-.12*g.y)*(1-g.blink)-(1-g.lower)
+    const effort=sat(.94*g.blink+1.92*Math.max(0,lift)+.39*(g.orbicularis??0))
+    // Reserve room between rows on a closing lower lid. A hard pull
+    // saturates progressively as the thin lateral cells lose slack.
+    const action=effort*g.mobility
+    const excess=Math.max(0,action-1)
+    const pullTip=fan*(action-excess+excess/(1+.91*excess))
     const cheek=upper?0:ramp(lift/.38)*ramp((1-t*t)/.48)*(.77+.21*t)
     // Grade the displacement over the mobile band. Reserve material at
     // the lash line as it crosses the cornea. Velocity and its derivative
@@ -157,8 +192,16 @@ function move(lid,g,c,floor,load,reset,dt,deform){
         Y+=pad
         stretch=extend*(1+gather*Math.cos(angle))-cheek*Math.PI/width*Math.sin(2*angle)
       }
+      // Slide the whole fibre towards the slit. No shear of the wet edge,
+      // brow insertion or far cheek. Limit the strain on very short spans.
+      const reach=upper?crest:ny-1
+      const v=j/reach
+      const sweep=j&&v<1&&pullTip>.00001?
+        pullTip*Math.min(1,span/10)*ramp(v/.25)*(1-ramp((v-.25)/.75)):0
+      const X=x+(t<0?.29:-.51)*sweep
+      Y+=(upper?-.23:.36)*sweep
       const scale=j===0?1:1+(1/stretch-1)*(.46+.54*c.volumeRigidity)
-      let contact=floor(x,Y)
+      let contact=floor(X,Y)
       // The tarsal edge follows the tear film. The more distant rows
       // hang from the orbit and can lift off a receding globe. With a
       // protruding globe the hard constraint below always wins.
@@ -167,12 +210,19 @@ function move(lid,g,c,floor,load,reset,dt,deform){
         const suspension=ramp(u*1.35)*ramp(q2/(c.globeRadius*c.globeRadius))
         contact-=socketOffset(q2,c.globeRadius,g.depth)*suspension*(.34+.63*c.skinTension)
       }
+      const point=index/3
+      if(sampleY[point]!==Y){
+        sampleY[point]=Y
+        surface[point]=bone.depth(Y)
+        seat[point]=bone.bone(Y)??-Infinity
+      }
+      const envelope=surface[point],stop=seat[point]
       if(j||lateral){
         // Fit one continuous envelope to the moving globe and stationary
         // skull. The cubic shoulder has zero first and second derivatives
         // at either end. Neither surface is an additional rendered shell.
         const h=base[(nz-1)*layer+index+2]*scale
-        const face=bone.depth(Y)-.56*(1-bone.root)*Math.max(0,g.depth)*bell(Y/8.5)*bell(x/9.3)*(1-ramp(j/crest))
+        const face=envelope-.56*(1-bone.root)*Math.max(0,g.depth)*bell(Y/8.5)*bell(x/9.3)*(1-ramp(j/crest))
         const gap=face-contact-h
         const radius=5.1+1.35*c.skinTension
         const overlap=Math.max(0,1-Math.abs(gap)/radius)
@@ -183,9 +233,10 @@ function move(lid,g,c,floor,load,reset,dt,deform){
         const weight=mix(lateral,1,upper?ramp((j/crest)/.44):mix(ramp(2*u)*ramp((Math.abs(t)-.45)/.55),1,cheekSeat))
         contact+=(Math.max(0,gap)+shoulder*(1-lateral))*weight
       }
+      contact=Math.max(contact,stop)
       for(let k=0;k<nz;k++){
-        const a=k*layer+j*row+i*3
-        q[a]=x
+        const a=k*layer+index
+        q[a]=X
         q[a+1]=Y
         q[a+2]=contact+base[a+2]*scale
       }
@@ -193,21 +244,28 @@ function move(lid,g,c,floor,load,reset,dt,deform){
   }
   softenGuide(lid,floor,c.skinTension)
   if(deform)deform(lid,g,floor)
+  // A smoothing or brow step can pull the guide back behind the rim.
+  // Lift all layers together so even the inversion fallback is admissible.
+  for(let i=0;i<layer;i+=3){
+    const shift=seat[i/3]-q[i+2]
+    if(shift>0)for(let k=0;k<nz;k++)q[i+k*layer+2]+=shift
+  }
   // Project the internal surface on the actual moving obstacle. Enforce
   // ordering of the other layers without clamping their lateral motion.
   function constrain(p){
     for(let i=0;i<layer;i+=3){
-      p[i+2]=Math.max(p[i+2],floor(p[i],p[i+1]))
+      p[i+2]=Math.max(p[i+2],seat[i/3],floor(p[i],p[i+1]))
       for(let k=1;k<nz;k++){
         const a=i+k*layer
         p[a+2]=Math.max(p[a+2],floor(p[a],p[a+1])+.015*k,p[a+2-layer]+.015)
       }
     }
   }
-  lid.reductions=lid.solve(c,dt,constrain,reset,lid.limit,lid.inertia)
+  const contract=c.muscles?driveFibres(lid,g,dt,reset):null
+  lid.reductions=lid.solve(c,dt,constrain,reset,lid.limit,lid.inertia,false,contract)
   // Cold-start relaxation keeps a still pose close to the moving solution.
   if(reset)for(let it=0;it<3;it++){
-    lid.reductions+=lid.solve(c,dt,constrain,false,lid.limit,lid.inertia,true)
+    lid.reductions+=lid.solve(c,dt,constrain,false,lid.limit,lid.inertia,true,contract)
   }
 }
 
@@ -240,15 +298,15 @@ function makeLid(dir){
   return {...solid(dir>0?crest:ny-1),columns:[],material:new Float64Array(layer*nz),dir}
 }
 function key(c,s,a){
-  return [c.symmetry,c.asymmetry,c.distance,c.upperSoftness,c.globeRadius,c.corneaRadius,
+  return [stamp(c),c.muscles,c.symmetry,c.asymmetry,c.distance,c.upperSoftness,c.globeRadius,c.corneaRadius,
     c.apex,c.closedDome,c.tissueDepth,c.volumeRigidity,c.elasticity,c.skinTension,c.skinGravity,...a.shape,
-    ...a.fold,...a.arch,...a.join,c.noseBridge,c.noseWidth,c.faceCurve,c.templeDepth,c.cheekVolume,...geometryKeys.map(k=>c[keyFor(c,k,s)])].join('/')
+    ...a.fold,...a.arch,...a.join,c.noseBridge,c.noseWidth,c.faceCurve,c.templeDepth,c.cheekVolume,c.templeStart,c.orbitalRim,c.cheekHeight,c.cranialWidth,c.vaultHeight,c.vaultDepth,c.foreheadSlope,c.browProjection,c.orbitScale,...geometryKeys.map(k=>c[keyFor(c,k,s)])].join('/')
 }
 
 export function createVolume(deform=null){
   const lids=[makeLid(1),makeLid(-1),makeLid(1),makeLid(-1)]
   const data=new Float32Array(volumeColumns*volumeRows*2*4),drag=new Float32Array(2)
-  const previous=[],keys=[],quiet=[0,0]
+  const previous=[],keys=[],quiet=[0,0],tips=new Float32Array(4)
   let last
   function update(frame,c){
     const tick=Math.round(frame.time*HZ),ticks=tick-last
@@ -261,6 +319,11 @@ export function createVolume(deform=null){
       // Changing insertion moves the obstacle during the same substeps
       // as gaze. The rest mass and the velocity history stay intact.
       current.depth=a.globeDepth
+      current.mobility=a.canthus[1]
+      const shift=cornerDrive(current,current.mobility)
+      tips.set(shift,eye*2)
+      current.nasal=shift[0]
+      current.temporal=shift[1]
       // Optional study. Interpolate the drive in time, never rebuild the rest shape.
       if(deform){
         const b=(eye?frame.right:frame.left).brow
@@ -269,6 +332,13 @@ export function createVolume(deform=null){
         current.tail=b?.tail??0
         current.knit=b?.knit??0
       }
+      if(c.muscles){
+        const read=k=>frame.state==='sculpture'?0:c[keyFor(c,k,side)]
+        const tight=frame.state==='sculpture'?0:Math.max(0,(.915-.12*current.y)*(1-current.blink)-(1-current.lower))
+        current.orbicularis=sat(read('orbicularis')+.63*current.blink+2.35*tight)
+        current.corrugator=sat(read('corrugator')+.65*(current.knit??0))
+        current.frontalis=sat(read('frontalis')+.67*Math.max(0,current.body??0))
+      }
       const signature=key(c,side,a),edited=keys[eye]!==signature
       const still=!edited&&Object.keys(current).every(k=>current[k]===old[k])
       if(still&&(ticks===0||ticks>0&&ticks<=HZ*.12&&quiet[eye]>=HZ/2))continue
@@ -276,6 +346,8 @@ export function createVolume(deform=null){
       if(edited){
         const shape=contour(c,side)
         const profile=browProfile(c,side)
+        top.releaseBrow(c.muscles)
+        if(!c.muscles)top.fibres=bottom.fibres=null
         prepare(top,shape,a,c,profile)
         prepare(bottom,shape,a,c,profile)
         keys[eye]=signature
@@ -300,5 +372,5 @@ export function createVolume(deform=null){
     }
     return changed
   }
-  return {update,data,drag,lids}
+  return {update,data,drag,lids,tips}
 }
