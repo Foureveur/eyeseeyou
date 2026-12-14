@@ -2,11 +2,13 @@
 // Y points to the brow and Z points towards the camera. Units are mm.
 import {bySide,keyFor,pointKeys,browKeys} from '../config.js'
 import {HZ} from '../presence/math.js'
+import {outerSupport} from './face.js'
 import {shellZ,socketOffset} from './membrane.js'
 import {contour} from './contour.js'
 import {solid,nx,ny,nz,row,layer,crest,flank} from './solid.js'
 import {project,volumeRows,volumeColumns} from './project.js'
 import {browProfile} from './brow.js'
+import {readStrain} from './strain.js'
 export {nx,ny,nz,crest}
 
 const sat=x=>Math.max(0,Math.min(1,x))
@@ -23,7 +25,7 @@ export function obstacle(g,c,depth){
   return (x,y)=>{
     const d=x*x+y*y,h=shellZ(d,R)
     const q=r*r-(x-nx*b)**2-(y-ny*b)**2
-    const offset=socketOffset(d,R,depth)
+    const offset=socketOffset(d,R,depth)+outerSupport(x,c)
     if(q<=0)return h+offset
     const cap=b*nz+Math.sqrt(Math.max(.001,q))
     const facing=(nx*x+ny*y+nz*h)/Math.sqrt(d+h*h)
@@ -84,7 +86,7 @@ function prepare(lid,shape,anatomy,c,profile){
       // Ramp it up only near the fixed insertion. The core and the skin
       // still use the same nodes all the way up from the eyelash roots.
       const sheet=mix(rim,bulk,ramp(u/.19))
-      const support=mix(shellZ(x*x+Y*Y,c.globeRadius),.395*c.globeRadius,medial)
+      const support=mix(shellZ(x*x+Y*Y,c.globeRadius),.395*c.globeRadius,medial)+outerSupport(x,c)
       const space=Math.max(0,bone.depth(Y)-support)
       const arch=upper?ramp((v-.27)/.68):0
       // Past the aperture there is no thin lid margin. Both sides of the
@@ -118,6 +120,10 @@ function move(lid,g,c,floor,load,reset,dt,deform){
       line-Math.max(0,L-pull-.45*g.y*arc)*(1-g.lower)
     const extend=Math.max(.82,Math.min(1.23,1+.21*(y-y0)/width))
     const gather=-.065*gate*g.blink
+    // During an active squint the malar pad rises into the lower lid.
+    // Subtract the travel expected from tracking and passive blinks.
+    const lift=(.92-.12*g.y)*(1-g.blink)-(1-g.lower)
+    const cheek=upper?0:ramp(lift/.38)*ramp((1-t*t)/.48)*(.77+.21*t)
     // Grade the displacement over the mobile band. Reserve material at
     // the lash line as it crosses the cornea. Velocity and its derivative
     // both die away by the time the tissue reaches the forehead.
@@ -145,7 +151,11 @@ function move(lid,g,c,floor,load,reset,dt,deform){
         u=j/(ny-1)
         const angle=u*Math.PI
         Y=y-width*extend*(u+gather*Math.sin(angle)/Math.PI)
-        stretch=extend*(1+gather*Math.cos(angle))
+        // Sine-squared displacement with fixed endpoints. Its derivative
+        // changes the thickness predictor, preserving the reference mass.
+        const pad=cheek*Math.sin(angle)**2
+        Y+=pad
+        stretch=extend*(1+gather*Math.cos(angle))-cheek*Math.PI/width*Math.sin(2*angle)
       }
       const scale=j===0?1:1+(1/stretch-1)*(.46+.54*c.volumeRigidity)
       let contact=floor(x,Y)
@@ -167,7 +177,10 @@ function move(lid,g,c,floor,load,reset,dt,deform){
         const radius=5.1+1.35*c.skinTension
         const overlap=Math.max(0,1-Math.abs(gap)/radius)
         const shoulder=radius*overlap**3/6*(1-ramp((j/crest-.68)/.32))
-        const weight=mix(lateral,1,upper?ramp((j/crest)/.44):ramp(2*u)*ramp((Math.abs(t)-.45)/.55))
+        // The lower strip comes to rest on a broad cheek, even directly
+        // below the pupil. Keep the driven tear margin free of this lift.
+        const cheekSeat=ramp((u-.09)/.73)*sat(c.cheekVolume)
+        const weight=mix(lateral,1,upper?ramp((j/crest)/.44):mix(ramp(2*u)*ramp((Math.abs(t)-.45)/.55),1,cheekSeat))
         contact+=(Math.max(0,gap)+shoulder*(1-lateral))*weight
       }
       for(let k=0;k<nz;k++){
@@ -228,8 +241,8 @@ function makeLid(dir){
 }
 function key(c,s,a){
   return [c.symmetry,c.asymmetry,c.distance,c.upperSoftness,c.globeRadius,c.corneaRadius,
-    c.apex,c.closedDome,c.tissueDepth,c.volumeRigidity,c.elasticity,c.skinTension,...a.shape,
-    ...a.fold,...a.arch,...a.join,c.noseBridge,c.noseWidth,...geometryKeys.map(k=>c[keyFor(c,k,s)])].join('/')
+    c.apex,c.closedDome,c.tissueDepth,c.volumeRigidity,c.elasticity,c.skinTension,c.skinGravity,...a.shape,
+    ...a.fold,...a.arch,...a.join,c.noseBridge,c.noseWidth,c.faceCurve,c.templeDepth,c.cheekVolume,...geometryKeys.map(k=>c[keyFor(c,k,s)])].join('/')
 }
 
 export function createVolume(deform=null){
@@ -258,7 +271,7 @@ export function createVolume(deform=null){
       }
       const signature=key(c,side,a),edited=keys[eye]!==signature
       const still=!edited&&Object.keys(current).every(k=>current[k]===old[k])
-      if(still&&(ticks===0||quiet[eye]>=HZ/2))continue
+      if(still&&(ticks===0||ticks>0&&ticks<=HZ*.12&&quiet[eye]>=HZ/2))continue
       const top=lids[2*eye],bottom=lids[2*eye+1]
       if(edited){
         const shape=contour(c,side)
@@ -277,6 +290,7 @@ export function createVolume(deform=null){
         const load=ramp((1-(1-g.blink)*ramp(a.shape[1]/.48)-.37)/.63)
         move(top,g,c,floor,load,reset,dt,deform)
         move(bottom,g,c,floor,load,reset,dt)
+        readStrain(top,bottom,g,c,reset,dt)
       }
       const mid=2*layer+Math.round(crest/3)*row+3*((nx-1)/2)+1
       drag[eye]=top.positions[mid]-top.guide[mid]

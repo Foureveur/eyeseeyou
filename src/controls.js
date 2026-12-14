@@ -1,4 +1,4 @@
-import {choices,ranges,defaults,bounds,keyFor,softLower,localKeys,browKeys} from './config.js'
+import {choices,ranges,defaults,bounds,keyFor,softLower,localKeys,browKeys,wrinkleKeys} from './config.js'
 
 const el=id=>document.getElementById(id)
 function create(parent,tag,cls,label){
@@ -115,12 +115,46 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
   fields('formMode',[['symmetry','Symétrie'],['distance','Écart','mm']])
   fields('anatomy',[['opening','Ouverture','×'],['tilt','Inclinaison','mm'],['radius','Rayon iris','mm'],
     ['skinWrinkles','Rides','×']])
+  fields('anatomy',[['temporalFolds','Coin externe','%'],['nasalFolds','Coin interne','%'],
+    ['lowerFolds','Sous l’œil','%'],['upperFolds','Sous l’arcade','%'],
+    ['foreheadFolds','Front','%'],['cheekFolds','Pommette','%']],'Plis du visage',true)
+  fields('anatomy',[['browLift','Lever le sourcil','mm'],['cheekLift','Plisser l’œil','%']],'Mise en tension',true)
+  const poseTools=create(el('set-browLift').closest('.groupBody'),'div','browTools')
+  const poseHelp=create(poseTools,'p')
+  updates.push(()=>{
+    poseHelp.textContent=el('sculpt').getAttribute('aria-pressed')==='true'?'Pose neutre pendant la sculpture.':
+      !c.volumetric||!c.skinContact?'Active le contact et les tissus en volume pour voir le geste.':
+      'Lève le sourcil pour comprimer le front, abaisse-le pour charger le pli supérieur. Le plissement soulève la pommette. À zéro, le regard reprend son mouvement habituel.'
+  })
+  const foldTools=create(el('set-temporalFolds').closest('.groupBody'),'div','browTools')
+  const foldNote=create(foldTools,'p')
+  updates.push(()=>{
+    foldNote.textContent=!c.skinContact||!c.volumetric?'Active le contact et les tissus en volume pour voir les plis locaux.':
+      c.skinWrinkles===0?'Rides est à zéro. Augmente ce réglage pour voir les plis.':
+      'Rides règle les six zones. À 0 %, les plis de la zone disparaissent. Le pli principal reste réglable dans Relief des paupières.'
+  })
+  const foldStudy=create(foldTools,'button','applyLower','Comparer les plis en mouvement ↗')
+  foldStudy.id='foldStudy'
+  foldStudy.onclick=()=>compareFolds('tempe')
+  function compareFolds(coins){
+    const args=new URLSearchParams({coins})
+    for(const k of [...wrinkleKeys,'skinTension','skinGravity','skinViscosity'])args.set(k,c[keyFor(c,k,side())])
+    const page=location.protocol==='file:'?'./Mimique.html':'./bench/mimique.html'
+    window.open(page+'?'+args,'_blank','noopener')
+  }
   fields('anatomy',[['asymmetry','Asymétries','×'],['syncLids','Synchroniser les paupières'],['width','Largeur','mm'],
     ['level','Hauteur','mm'],['cornerY','Axe des coins','mm'],['upperArc','Arc supérieur','mm'],
     ['lowerArc','Arc inférieur','mm'],['peak','Décalage arc'],['seam','Fermeture','mm'],
     ['nasal','Arrondi nasal'],['temporal','Arrondi externe'],['notch','Creux interne','mm']],'Courbes et commissures',true)
   fields('anatomy',[['lidThickness','Marge','mm'],['foldHeight','Hauteur du pli','mm'],['foldDepth','Profondeur pli'],
     ['upperSoftness','Douceur du haut','%'],['wrapGlobe','Sur le globe'],['closedDome','Galbe œil fermé','×']],'Relief des paupières',true)
+  fields('anatomy',[['faceCurve','Courbure du visage','×'],['templeDepth','Recul des tempes','×'],
+    ['cheekVolume','Pommettes','×'],['faceReveal','Étendue visible','%']],'Galbe du visage',true)
+  const faceTools=create(el('set-faceCurve').closest('.groupBody'),'div','browTools')
+  create(faceTools,'p','','Le galbe relie les deux orbites. L’étendue visible règle le fondu vers le noir sans déplacer la peau.')
+  const faceSection=create(faceTools,'button','applyLower','Voir le visage en coupe ↗')
+  faceSection.id='faceSection'
+  faceSection.onclick=()=>openSection(side(),'face')
   fields('anatomy',[['showNose','Afficher le nez'],['noseReveal','Visibilité du nez','%'],
     ['noseBridge','Saillie','×'],['noseWidth','Largeur','mm']],'Racine du nez',true)
   el('cutout').append(el('set-showNose').closest('.field'),el('set-noseReveal').closest('.field'))
@@ -185,14 +219,21 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
     note.textContent=!c.volumetric||!c.skinContact?'Active le contact et les tissus en volume pour voir le geste.':
       !c.showNose||!c.noseReveal?'Active le nez et sa visibilité dans Scène pour voir les plis.':
       c.browResponse&&(c.mode==='manual'||c.reduced||!c.motion)?'La réaction automatique est suspendue dans ce mode.':
-      'Le resserrement rapproche les sourcils. La réaction au contact ajoute un froncement discret pendant une fixation.'
+      'Les plis se forment quand la peau se comprime. La tension et l’épaisseur se règlent dans Élasticité et contact.'
   })
-  const study=create(glabellaTools,'button','applyLower','Voir le mouvement en gros plan ↗')
+  const study=create(glabellaTools,'button','applyLower','Voir le geste et le maillage ↗')
   study.id='glabellaStudy'
   study.onclick=()=>window.open(location.protocol==='file:'?'./Mimique.html?glabelle':'./bench/mimique.html?glabelle','_blank','noopener')
   fields('anatomy',[['skinContact','Contact avec le globe'],['volumetric','Tissus en volume'],
     ['tissueDepth','Épaisseur','×'],['volumeRigidity','Tenue du volume','%'],
-    ['elasticity','Élasticité','%'],['skinTension','Tension de la peau','%']],'Élasticité et contact',true)
+    ['elasticity','Élasticité','%'],['skinTension','Tension de la peau','%'],
+    ['skinGravity','Gravité','%'],['skinViscosity','Viscosité','%']],'Élasticité et contact',true)
+  const matter=create(el('set-skinGravity').closest('.groupBody'),'div','browTools')
+  updates.push(()=>{matter.hidden=!c.skinContact||!c.volumetric})
+  create(matter,'p','','La gravité attire les tissus vers le bas. Observe la viscosité en mouvement, surtout au relâchement.')
+  const movement=create(matter,'button','applyLower','Voir le mouvement sous l’arcade ↗')
+  movement.id='matterStudy'
+  movement.onclick=()=>compareFolds('haut')
   const view=create(el('set-volumetric').closest('details'),'button','resetGroup advanced','Voir la coupe 3D ↗')
   view.onclick=()=>openSection(c.symmetry==='free'?side():1,'')
   section.onclick=()=>openSection(side(),'brow')
@@ -200,7 +241,7 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
     // No camera data or other settings are shared. The cut is a snapshot.
     const params={symmetry:c.symmetry,eye:s}
     for(const k of ['asymmetry','distance','globeRadius','corneaRadius','apex','upperSoftness',
-      'closedDome','elasticity','skinTension','volumeRigidity','tissueDepth','noseBridge','noseWidth',...localKeys]){
+      'closedDome','elasticity','skinTension','skinGravity','skinViscosity','volumeRigidity','tissueDepth','noseBridge','noseWidth','faceCurve','templeDepth','cheekVolume',...localKeys]){
       // The horizontal section needs the complete pair, also when the
       // user switches to it after opening a single-eye section.
       for(const eye of [-1,1]){
@@ -220,7 +261,7 @@ export function controls({c,change,ws,side,sync,save,notify,selectSide,focusBrow
         // behind the user's back after a symmetry switch.
         if(c.symmetry!==params.symmetry)return port.postMessage('symmetry')
         const patch={}
-        for(const k of [...browKeys,'globeDepth','noseBridge','noseWidth'])if(Number.isFinite(data[k])){
+        for(const k of [...browKeys,'globeDepth','noseBridge','noseWidth','faceCurve','templeDepth','cheekVolume'])if(Number.isFinite(data[k])){
           const target=keyFor(c,k,s)
           if(c[target]!==data[k])patch[target]=data[k]
         }

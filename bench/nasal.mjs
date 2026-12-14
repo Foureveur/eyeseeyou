@@ -1,3 +1,5 @@
+import {keyFor} from '../src/config.js'
+import {obstacle} from '../src/render/volume.js'
 import {contour} from '../src/render/contour.js'
 import {tets,row,layer,nz} from '../src/render/solid.js'
 
@@ -69,17 +71,55 @@ function section(sim,c,y){
   return {patches,traces,dots,fibres,ridge}
 }
 
+// Keep the rear hemisphere spherical. On the anterior surface sample the
+// same moving corneal contact field as in the sagittal globe section.
+function globeSection(ctx,X,Y,scale,frame,c,y,s){
+  const {cx,cy}=contour(c,s)
+  const plane=y-cy,R=c.globeRadius
+  if(Math.abs(plane)>=R)return
+  const depth=c[keyFor(c,'globeDepth',s)]
+  const eye=s<0?frame.left:frame.right
+  const floor=obstacle({x:s*eye.x,y:eye.y},c,depth)
+  const r=Math.sqrt(R*R-plane*plane),radius=r*scale
+  const u=X(cx),v=Y(-depth)
+  const shade=ctx.createRadialGradient(u-.36*radius,v-.42*radius,0,u,v,1.13*radius)
+  shade.addColorStop(0,'#2d666f98');shade.addColorStop(.8,'#1c404ab8');shade.addColorStop(1,'#0e242ce0')
+  ctx.beginPath()
+  for(let i=0;i<200;i++){
+    const angle=Math.PI*i/100,x=r*Math.sin(angle),dz=r*Math.cos(angle)
+    const front=dz>0&&x*x+plane*plane<R*R*.70139
+    ctx.lineTo(X(cx+s*x),Y(front?floor(x,plane):dz-depth))
+  }
+  ctx.closePath()
+  ctx.fillStyle=shade;ctx.fill()
+  ctx.strokeStyle='#91d3d9';ctx.lineWidth=1.35;ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(u-radius*.65,v);ctx.lineTo(u+radius*.65,v)
+  ctx.strokeStyle='#9acfd653';ctx.lineWidth=1;ctx.stroke()
+}
+
 // Horizontal X/Z section in the face frame, with identical X and Z scales.
-export function nasalCut(ctx,w,h,sim,c,y){
-  if(w<=0||h<=0)return
+export function nasalCut(ctx,w,h,sim,c,y,face=null){
+  if(w<=0||h<=0)return {outer:[],inner:[]}
   const {patches,traces,dots,fibres,ridge}=section(sim,c,y)
-  const reach=Math.max(15,c.distance/2-7)
+  const baseline=face?.reference?section(face.reference,c,y).traces[nz-1]:null
+  let reach=face?c.distance/2+29:Math.max(15,c.distance/2-7)
   let front=21,back=3
-  for(const bands of patches)for(const patch of bands)for(const {x,z} of patch){
-    if(Math.abs(x)>reach+2)continue
+  // Keep the frame stable while the cut traverses the eyes. Also fit
+  // the extreme profiles allowed by the laboratory's numeric inputs.
+  if(face)for(const s of [-1,1]){
+    const depth=c[keyFor(c,'globeDepth',s)]
+    front=Math.max(front,c.globeRadius+c.apex-depth+1)
+    back=Math.min(back,-depth-c.globeRadius-1)
+  }
+  function fit({x,z}){
+    if(face)reach=Math.max(reach,Math.abs(x)+3)
+    else if(Math.abs(x)>reach+2)return
     front=Math.max(front,z+1)
     back=Math.min(back,z-1)
   }
+  for(const bands of patches)for(const patch of bands)for(const point of patch)fit(point)
+  if(baseline)for(const [a,b] of baseline){fit(a);fit(b)}
   const scale=Math.max(.01,Math.min(w/(2*reach),(h-68)/(front-back)))
   const zMid=(front+back)/2
   const X=x=>w*.5+x*scale,Y=z=>h*.5-(z-zMid)*scale
@@ -104,6 +144,7 @@ export function nasalCut(ctx,w,h,sim,c,y){
   ctx.setLineDash([3,5])
   ctx.beginPath();line(mid,25,mid,h-23);stroke('#9acfd67a')
   ctx.setLineDash([])
+  if(face)for(const s of [-1,1])globeSection(ctx,X,Y,scale,face.frame,c,y,s)
   for(const [k,band] of patches.entries()){
     ctx.beginPath()
     for(const face of band){
@@ -119,14 +160,27 @@ export function nasalCut(ctx,w,h,sim,c,y){
     for(const [a,b] of edges)line(X(a.x),Y(a.z),X(b.x),Y(b.z))
     stroke(color,width)
   }
-  segments(fibres,'#542914',.9)
+  if(!face||scale>=4)segments(fibres,'#542914',face?.6:.9)
   for(const [k,edges] of traces.entries()){
     const color=k===nz-1?'#fbd093':k?'#f58b64':'#d99e83'
-    segments(edges,color,k===nz-1?1.9:1.2)
+    segments(edges,color,face?(k===nz-1?1.6:.8):(k===nz-1?1.9:1.2))
+    if(face)continue
     for(const {x,z} of dots[k]){
       ctx.beginPath();ctx.arc(X(x),Y(z),k===nz-1?2.45:1.65,0,Math.PI*2)
       ctx.fillStyle=color;ctx.fill();stroke('#6b3f2a',.8)
     }
+  }
+  if(baseline){
+    // Anchor the dashes to screen X so the phase survives the many short
+    // segments from the tetrahedra without joining opposite lash edges.
+    ctx.setLineDash([4,4])
+    for(const [a,b] of baseline){
+      const start=a.x<b.x?a:b,end=start===a?b:a
+      ctx.lineDashOffset=X(start.x)
+      ctx.beginPath();line(X(start.x),Y(start.z),X(end.x),Y(end.z));stroke('#f3ffffdf',1.25)
+    }
+    ctx.lineDashOffset=0
+    ctx.setLineDash([])
   }
   ctx.textAlign='center'
   if(ridge!==null){
@@ -141,13 +195,13 @@ export function nasalCut(ctx,w,h,sim,c,y){
   ctx.fillStyle='#aaaeb0'
   ctx.fillText('X = 0',mid,h-10)
   ctx.textAlign='left'
-  ctx.fillText('G',9,16)
+  ctx.fillText(face?'Tempe G':'G',9,16)
   ctx.fillText('5 mm',9,h-22)
   ctx.beginPath()
   line(9,h-17,9,h-13);line(9,h-13,9+5*scale,h-13);line(9+5*scale,h-13,9+5*scale,h-17)
   stroke('#aaaeb0')
   ctx.textAlign='right'
-  ctx.fillText('D',w-9,16)
+  ctx.fillText(face?'Tempe D':'D',w-9,16)
   ctx.fillText('Avant ↑',w-9,h-10)
   ctx.restore()
   return {outer:traces[nz-1],inner:traces[0]}

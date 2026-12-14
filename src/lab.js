@@ -4,7 +4,7 @@ import {Workspace} from './workspace.js'
 import {gallery} from './gallery.js'
 import {handles} from './handles.js'
 import {pupilAmount} from './pupils.js'
-import { ranges, defaults, presets, encode, decode, lights, copyShape, localKeys, browKeys, keyFor, normalize } from './config.js'
+import { ranges, defaults, presets, encode, decode, lights, copyShape, localKeys, browKeys, wrinkleKeys, keyFor, normalize } from './config.js'
 
 const el=id=>document.getElementById(id)
 const selectAll=s=>[...document.querySelectorAll(s)]
@@ -73,11 +73,11 @@ export function laboratory(app){
     el('drawPanel').hidden=!(c.pupilShape==='custom'||c.pupilOther==='custom')
     if(!el('drawPanel').hidden)syncDrawing(c.drawing)
     el('originalNotice').hidden=!c.legacy||app.sculpting
-    el('compareLegacy').textContent=c.legacy?'Revenir au rendu V5.9.0':'Voir le rendu V5 à pose identique'
+    el('compareLegacy').textContent=c.legacy?'Revenir au rendu V5.13.0':'Voir le rendu V5 à pose identique'
     el('sides').hidden=c.symmetry!=='free'
     el('leftEye').setAttribute('aria-pressed',String(side===-1))
     el('rightEye').setAttribute('aria-pressed',String(side===1))
-    for(const k of ['tissueDepth','volumeRigidity']){
+    for(const k of ['tissueDepth','volumeRigidity','skinGravity','skinViscosity']){
       el('set-'+k).closest('.field').hidden=!c.skinContact||!c.volumetric
     }
     el('set-volumetric').disabled=!c.skinContact
@@ -112,7 +112,8 @@ export function laboratory(app){
     if(params.symmetry==='free'&&c.symmetry!=='free'&&Object.keys(params).length===1){
       // A paired edit never overwrites an existing independent right eye.
       // In Natural mode point edits already belong to their own eye.
-      const fields=localKeys.filter(k=>!k.startsWith('knot')&&!browKeys.includes(k))
+      const fields=localKeys.filter(k=>!k.startsWith('knot')&&!browKeys.includes(k)&&!wrinkleKeys.includes(k))
+      if(wrinkleKeys.every(k=>c[k+'R']===defaults[k]))for(const k of wrinkleKeys)params[k+'R']=c[k]
       if(c.symmetry==='mirror'&&browKeys.every(k=>c[k+'R']===defaults[k]))for(const k of browKeys)params[k+'R']=c[k]
       if(fields.every(k=>c[k+'R']===defaults[k+'R']))for(const k of fields)params[k+'R']=c[k]
     }
@@ -238,7 +239,7 @@ export function laboratory(app){
   })
   el('name').onkeydown=e=>{if(e.key==='Enter')el('store').click()}
   click('reset',()=>{endTool();change({...defaults,reduced:app.reduced},'atelier');app.restart()})
-  click('save',()=>download(new Blob([encode(c)],{type:'application/json'}),'eyeseeyou-v5.9.0.json'))
+  click('save',()=>download(new Blob([encode(c)],{type:'application/json'}),'eyeseeyou-v5.13.0.json'))
   click('load',()=>el('file').click())
   el('file').onchange=async e=>{
     const f=e.target.files[0];if(!f)return
@@ -347,7 +348,8 @@ export function laboratory(app){
     el('status').textContent=app.sculpting?'Sculpture · pose neutre':(app.paused?'Pause':stats.source)+' · '+frame.time.toFixed(2)+' s'
     el('perf').textContent=(stats.fps&&!app.paused?stats.fps+' i/s · ':'')+stats.width+' × '+stats.height
     el('glabellaReading').textContent=app.sculpting?'Sculpture · pose neutre':
-      'Rapprochement '+(stats.convergence??0).toFixed(2).replace('.',',')+' mm · Compression '+(100*(stats.compression??0)).toFixed(1).replace('.',',')+' %'
+      'Rapprochement '+(stats.convergence??0).toFixed(2).replace('.',',')+' mm · Compression '+(100*(stats.compression??0)).toFixed(1).replace('.',',')+' %'+
+      ' · Creux '+(stats.furrow??0).toFixed(2).replace('.',',')+' mm · Saillie '+(stats.bulge??0).toFixed(2).replace('.',',')+' mm'
     el('metrics').textContent=stats.draws+' appels GPU · '+stats.textureMiB+' Mio de textures fixes · '+stats.cpu+' ms de calcul et soumission CPU'
     el('mech').innerHTML='EyeMech '+['TL','TR','BL','BR'].map(k=>'<span>'+k+' '+fixed(m[k])+'</span>').join('')
     const live=cam.status.state==='live',mtr=cam.metrics
@@ -371,7 +373,7 @@ export function laboratory(app){
   showTab('mind')
   sync()
   return {show,refresh,sync,openTab(tab,expert){
-    if(expert||['shadows','lower','closed','upper','contact','volume','brow','depth','nose','glabella'].includes(tab))ws.expert=true
+    if(expert||['shadows','lower','closed','upper','contact','volume','brow','depth','nose','glabella','wrinkles','strain','face'].includes(tab))ws.expert=true
     show(true)
     if(tab==='cut'){
       showTab('view')
@@ -379,12 +381,12 @@ export function laboratory(app){
     }else if(tab==='video'){
       showTab('light')
       el('videoPanel').scrollIntoView({block:'nearest'})
-    }else if(['lower','closed','upper','contact','volume','brow','depth','nose','glabella'].includes(tab)){
+    }else if(['lower','closed','upper','contact','volume','brow','depth','nose','glabella','wrinkles','strain','face'].includes(tab)){
       showTab('body')
-      const field={lower:'lowerGap',closed:'closedDome',upper:'upperSoftness',contact:'elasticity',volume:'volumetric',brow:'browHeight',depth:'globeDepth',nose:'noseBridge',glabella:'browKnit'}[tab]
+      const field={lower:'lowerGap',closed:'closedDome',upper:'upperSoftness',contact:'elasticity',volume:'volumetric',brow:'browHeight',depth:'globeDepth',nose:'noseBridge',glabella:'browKnit',wrinkles:'temporalFolds',strain:'browLift',face:'faceCurve'}[tab]
       const details=el('set-'+field).closest('details')
       details.open=true
-      details.scrollIntoView({block:'nearest'})
+      details.scrollIntoView({block:tab==='face'?'start':'nearest'})
     }else if(tab==='shadows'){
       showTab('light')
       el('upperShadows').querySelector('details').open=true

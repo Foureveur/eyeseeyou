@@ -1,3 +1,4 @@
+import {createPeriocular,foldWidth,foldHeight} from './periocular.js'
 import {createVolume} from './volume.js'
 import {createGlabella,cols as browCols,rows as browRows} from './glabella.js'
 import {volumeRows,volumeColumns} from './project.js'
@@ -127,6 +128,13 @@ export async function makeRenderer(canvas,deformBrow=null) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
   textureBytes+=fibres.width*fibres.height*4/3
+  const folds=createPeriocular()
+  gl.activeTexture(gl.TEXTURE10)
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,foldWidth,foldHeight,0,gl.RGBA,gl.FLOAT,folds.data)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  textureBytes+=folds.data.byteLength
   const glabella=deformBrow?createGlabella():null
   if(glabella){
     gl.activeTexture(gl.TEXTURE9)
@@ -198,7 +206,11 @@ export async function makeRenderer(canvas,deformBrow=null) {
         uploaded=membrane
       }
     }else live=preview=uploaded=null
-    if(glabella&&volumetric&&glabella.update(membrane.lids,c.distance)&&glabella.active){
+    if(volumetric&&folds.update(membrane.lids,c,L,R)){
+      gl.activeTexture(gl.TEXTURE10)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,foldWidth,foldHeight,gl.RGBA,gl.FLOAT,folds.data)
+    }
+    if(glabella&&volumetric&&glabella.update(membrane.lids,c.distance,c)&&glabella.active){
       gl.activeTexture(gl.TEXTURE9)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,browCols,browRows,gl.RGBA,gl.FLOAT,glabella.data)
     }
@@ -207,14 +219,16 @@ export async function makeRenderer(canvas,deformBrow=null) {
       stats.compression=volumetric?glabella.strain:0
       stats.convergence=volumetric?glabella.shortening:0
       stats.furrow=glabella.depth*relief
+      stats.bulge=glabella.peak*relief
     }
     const diagnostic=Object.keys(choices.diagnostic).indexOf(c.diagnostic)
     const macro=viewport(W,H,c)[0]<65||diagnostic>0
     const field=c.legacy?classic.field:macro?(macroField??=pipeline(gl,shape+vs,source)):current.field
     const showLashes=c.lashes&&(diagnostic===0||c.legacy)&&data.length>0&&c.length>0
     const params={
-      ...pupilUniforms(c,frame),diagnostic,softness:c.softness,asym:c.symmetry==='natural'?c.asymmetry:0,
+      ...pupilUniforms(c,frame),diagnostic,inspectSkin:+!!c.inspectSkin,softness:c.softness,asym:c.symmetry==='natural'?c.asymmetry:0,
       skinContact:+contact,skinTension:c.skinTension,volumetric:+volumetric,membraneMap:volumetric?7:6,foldDrag:membrane?.drag??[0,0],
+      faceForm:[c.faceCurve,c.templeDepth,c.cheekVolume,c.faceReveal],
       profileMap:5,axisL:profile.left,axisR:profile.right,socketShade:c.socketShade,
       globeDepth:[L.globeDepth,R.globeDepth],
       browMap:8,browArcL:browL.arc,browArcR:browR.arc,browEndsL:browL.ends,browEndsR:browR.ends,
@@ -227,6 +241,7 @@ export async function makeRenderer(canvas,deformBrow=null) {
       lashParams:[c.curl,c.spread,c.lowerLength,c.lashWidth],
       nose:[c.noseWidth,c.showNose?c.noseReveal:0],
       browMotion:[l.brow?.weight??0,r.brow?.weight??0],glabellaMap:9,glabellaGain:relief,
+      foldMap:10,wrinklesL:L.wrinkles,wrinklesR:R.wrinkles,facialL:L.facial,facialR:R.facial,
       orbit:[c.wrapGlobe,c.noseBridge,c.skinWrinkles],
       complexion:[c.skinRough,c.skinSpec,c.skinFlush,c.skinScatter],
       upperShade:[c.creaseOcclusion,c.foldCast,c.lidCast,c.penumbra],
@@ -262,5 +277,5 @@ export async function makeRenderer(canvas,deformBrow=null) {
     Object.assign(stats,{width:w,height:h,scale:ratio,draws:1+Number(showLashes)+Number(showLashes&&c.shadows&&!low),strands:showLashes?data.length/8:0,steps})
     return stats
   }
-  return {render,stats}
+  return {render,stats,glabella}
 }

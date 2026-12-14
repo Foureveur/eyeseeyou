@@ -11,7 +11,7 @@ void main() {
     float s=xy.x<0.?-1.:1.;
     vec2 p=xy-center(s);
     float t=lidT(p.x,s);
-    if(abs(p.y)>max(26.,shapeFor(s).y*16.) || t>1.73 || (t< -1.73 && (nose.y<=0.||abs(xy.x)>24.))){frag=vec4(0.,0.,0.,1.);return;}
+    if(abs(p.y)>max(26.,shapeFor(s).y*16.) || (t>1.73 && (faceForm.w<=0.||p.x*s>27.)) || (t< -1.73 && (nose.y<=0.||abs(xy.x)>24.))){frag=vec4(0.,0.,0.,1.);return;}
     vec4 g=eye(s);
     vec2 lid=margin(t,s,g);
     vec2 edge=(lid-p.y)*vec2(1.,-1.);

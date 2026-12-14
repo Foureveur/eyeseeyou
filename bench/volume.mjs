@@ -27,10 +27,10 @@ const motor=new Presence({seed:431})
 const sim=createVolume()
 const pair=(body=sim)=>side===1?body.lids.slice(2,4):body.lids.slice(0,2)
 const zero={...c,globeDepth:0,globeDepthR:0}
-let reference,showZero=true
+let reference,showZero=true,showFlat=true
 const key=k=>keyFor(c,k,side)
 el('side').textContent=side<0?'Œil gauche':'Œil droit'
-let browTab=false,depthTab=false,noseTab=false,sectionView
+let browTab=false,depthTab=false,noseTab=false,faceTab=false,paired=false,sectionView
 const globeHandle=el('globeHandle'),inset=el('globeDepth')
 const insertion=()=>c[key('globeDepth')]
 const gaze=()=>{
@@ -96,26 +96,28 @@ function drawMesh(slices,profile,trace){
   const {ctx,w,h}=area(mesh)
   const a=Math.sin(camera.yaw),b=Math.cos(camera.yaw)
   const d=Math.sin(camera.pitch),e=Math.cos(camera.pitch)
-  if(!noseTab&&side<0){ctx.translate(w,0);ctx.scale(-1,1)}
+  if(!paired&&side<0){ctx.translate(w,0);ctx.scale(-1,1)}
   const extent=Math.max(50,profile.arc[1]+profile.arc[3]+23)
-  const scale=Math.min(w/(noseTab?c.distance+61:Math.max(61,c.distance/2+33)),h/extent)
-  const focal=Math.max(noseTab?178:88,profile.ends[2]*28)
+  // Reserve vertical room for the farther temple in the oblique face view.
+  const scale=faceTab?Math.min(w/(c.distance+66),h/(extent+12)):
+    Math.min(w/(paired?c.distance+61:Math.max(61,c.distance/2+33)),h/extent)
+  const focal=Math.max(paired?178:88,profile.ends[2]*28)
   function project(x,y,z){
     z-=9
-    y-=extent*.5-20
+    y-=extent*.5-(faceTab?18:20)
     const D=b*z-a*x,depth=d*y+e*D
     const s=scale*focal/(focal-depth)
     return [w/2+s*(b*x+a*z),h/2-s*(e*y-d*D),depth]
   }
   const faces=[]
-  const views=(noseTab?[-1,1]:[side]).map(s=>{
+  const views=(paired?[-1,1]:[side]).map(s=>{
     const body=s<0?sim.lids.slice(0,2):sim.lids.slice(2)
-    const {cx,cy}=noseTab?contour(c,s):{cx:0,cy:0}
-    const sign=noseTab?s:1
+    const {cx,cy}=paired?contour(c,s):{cx:0,cy:0}
+    const sign=paired?s:1
     const toView=(x,y,z)=>project(cx+sign*x,cy+y,z)
     const g=s<0?frame.left:frame.right
     const look={x:s*g.x,y:g.y},depth=c[keyFor(c,'globeDepth',s)]
-    if(depthTab||noseTab){
+    if(depthTab||paired){
       // Keep sphere winding independent of the mirrored material axes.
       globeFaces(faces,(x,y,z)=>project(cx+x,cy+y,z),{x:sign*look.x,y:look.y},c,depth)
       cornerFaces(faces,toView,look,c,depth,body)
@@ -127,7 +129,7 @@ function drawMesh(slices,profile,trace){
     const vertices=Array.from({length:data.length/3},(_,i)=>toView(data[3*i],data[3*i+1],data[3*i+2]))
     for(const [i,j,k,l,layer,winding] of quads){
       // In paired mode the medial end caps are internal.
-      if(noseTab&&layer===1&&i%nx===0&&j%nx===0)continue
+      if(paired&&layer===1&&i%nx===0&&j%nx===0)continue
       const p=vertices[i],q=vertices[j],r=vertices[k],s=vertices[l]
       // Lighting in camera space. Average the two diagonals to keep a
       // continuous shade across the pair of triangles in each cell.
@@ -160,7 +162,7 @@ function drawMesh(slices,profile,trace){
     line(ctx,ridge,'#36233a',3)
     line(ctx,ridge,'#e3d6ff',1.65)
   }
-  if(noseTab){
+  if(paired){
     const y=+el('planeY').value
     ctx.beginPath()
     for(const [a0,b0] of b>=0?trace.outer:trace.inner){
@@ -319,11 +321,11 @@ function drawCut(slices,x,profile){
 function render(){
   compare()
   const profile=browProfile(c,side)
-  if(noseTab){
+  if(paired){
     const {ctx,w,h}=area(cut)
     const y=+el('planeY').value
     el('section').textContent='Y '+number(y,1)+' mm'
-    drawMesh(null,profile,nasalCut(ctx,w,h,sim,c,y))
+    drawMesh(null,profile,nasalCut(ctx,w,h,sim,c,y,faceTab?{frame,reference}:null))
   }else{
     const x=+el('slice').value
     const slices=pair().map(lid=>intersect(lid,x))
@@ -362,11 +364,11 @@ function animate(time){
 function output(id){
   const input=el(id),x=+input.value
   const mm=(x>0?'+':'')+number(x,1)+' mm'
-  const value=Object.hasOwn(controls,id)?number(c[key(id)],2)+(id==='browPad'||id==='noseBridge'?' ×':' mm'):
+  const value=Object.hasOwn(controls,id)?number(c[key(id)],2)+(id==='browPad'||id==='noseBridge'||faceControls.includes(id)?' ×':' mm'):
     id==='globeDepth'?((x>0?'＋':x<0?'−':'')+number(Math.abs(x),2)+' mm'):id==='slice'||id==='planeY'?mm:id==='depth'?number(x,2)+' ×':
     id==='yaw'||id==='pitch'?number(x)+'°':number(x)+' %'
   input.parentElement.querySelector('output').value=value
-  if(id==='slice'&&!noseTab)el('section').textContent=x===0?'Centre':(x<0?'Nez · ':'Tempe · ')+mm
+  if(id==='slice'&&!paired)el('section').textContent=x===0?'Centre':(x<0?'Nez · ':'Tempe · ')+mm
 }
 function change({id,value}){
   const x=+value
@@ -383,12 +385,14 @@ function change({id,value}){
   dirty=true
 }
 const controls={
+  faceCurve:'Courbure',templeDepth:'Tempes',cheekVolume:'Pommettes',
   noseBridge:'Saillie',noseWidth:'Largeur',
   browHeight:'Hauteur',browPeak:'Sommet · X',browArch:'Courbure',
   browHead:'Tête · nez',browTail:'Queue · tempe',browPad:'Saillie',browBreadth:'Épaisseur'
 }
+const faceControls=['faceCurve','templeDepth','cheekVolume']
 const nasalControls=['noseBridge','noseWidth']
-const archControls=Object.keys(controls).filter(id=>!nasalControls.includes(id))
+const archControls=Object.keys(controls).filter(id=>!nasalControls.includes(id)&&!faceControls.includes(id))
 const panel=el('sliders')
 for(const [id,title] of Object.entries(controls)){
   const label=document.createElement('label')
@@ -406,60 +410,81 @@ inset.defaultValue=insertion()
 const sliders=[...panel.querySelectorAll('input')]
 let connected=false
 let tab
+const modes=['brow','depth','lids','nose','face']
+// Remember a separate cutting plane for the nasal close-up. The initial
+// face section passes just below the aperture, through both cheek pads.
+const planes={nose:{min:-6,max:13,defaultValue:3,value:3},face:{min:-9,max:19,defaultValue:-8,value:-8}}
 function compare(){
-  if(!depthTab||!showZero||insertion()===0)reference=null
-  else{
-    reference??=createVolume()
-    Object.assign(zero,c,{globeDepth:0,globeDepthR:0})
-    reference.update(frame,zero)
-  }
+  const flat=faceTab&&showFlat
+  if(!flat&&!(depthTab&&showZero&&insertion()!==0)){reference=null;return}
+  reference??=createVolume()
+  Object.assign(zero,c,flat?{faceCurve:0,templeDepth:0,cheekVolume:0}:{globeDepth:0,globeDepthR:0})
+  reference.update(frame,zero)
 }
 function tabs(name){
-  const changed=noseTab!==(name==='nose')
+  const plane=el('planeY')
+  if(tab!==name){
+    if(paired)planes[tab].value=+plane.value
+    if(planes[name])Object.assign(plane,planes[name])
+    reference=null
+  }
+  const changed=tab!==name&&(paired||!!planes[name])
   tab=name
   noseTab=name==='nose'
+  faceTab=name==='face'
+  el('labLink').href='../?lab='+(name==='lids'?'volume':name)
+  paired=noseTab||faceTab
   if(changed)recenter()
-  for(const node of document.querySelectorAll('.legend .support,.legend .ridge'))node.parentElement.hidden=noseTab
-  el('cutTitle').textContent=noseTab?'Coupe horizontale':'Coupe verticale'
-  el('side').textContent=noseTab?'Paire':side<0?'Œil gauche':'Œil droit'
-  readout.hidden=noseTab
+  document.querySelector('.study').classList.toggle('face',faceTab)
+  document.querySelector('.legend .support').parentElement.hidden=noseTab
+  document.querySelector('.legend .ridge').parentElement.hidden=paired
+  el('cutTitle').textContent=faceTab?'Coupe du visage':noseTab?'Coupe horizontale':'Coupe verticale'
+  el('side').textContent=paired?'Paire':side<0?'Œil gauche':'Œil droit'
+  readout.hidden=paired
   el('applyNose').hidden=!connected||!noseTab
+  el('applyFace').hidden=!connected||!faceTab
+  el('showFlat').hidden=!faceTab
   panel.classList.toggle('nose',noseTab)
-  if(!noseTab)output('slice')
-  mesh.setAttribute('aria-label',noseTab?'Paire en perspective. Glisser pour tourner.':'Paupières en perspective. Glisser pour tourner.')
-  cut.setAttribute('aria-label',noseTab?'Section horizontale à travers la racine nasale':'Section verticale des paupières et du globe')
+  panel.classList.toggle('face',faceTab)
+  output(paired?'planeY':'slice')
+  mesh.setAttribute('aria-label',paired?'Paire en perspective. Glisser pour tourner.':'Paupières en perspective. Glisser pour tourner.')
+  cut.setAttribute('aria-label',faceTab?'Section horizontale du visage de tempe à tempe, avant en haut':noseTab?'Section horizontale à travers la racine nasale':'Section verticale des paupières et du globe')
   browTab=tab==='brow'
   depthTab=tab==='depth'
-  for(const id of ['brow','depth','lids','nose']){
-    el(id+'Tab').setAttribute('aria-pressed',String(tab===id))
-  }
-  for(const input of sliders){
-    const id=input.id
-    input.parentElement.hidden=noseTab?!['planeY','closure','yaw','pitch',...nasalControls].includes(id):
-      id==='planeY'||nasalControls.includes(id)?true:depthTab?!['slice','globeDepth','closure','yaw','pitch'].includes(id):
-      id==='globeDepth'||(id!=='slice'&&browTab!==Object.hasOwn(controls,id))
-  }
+  for(const id of modes)el(id+'Tab').setAttribute('aria-pressed',String(tab===id))
+  const visible=paired?['planeY','closure','yaw','pitch',...(faceTab?faceControls:nasalControls)]:
+    browTab?['slice',...archControls]:
+    depthTab?['slice','globeDepth','closure','yaw','pitch']:
+    ['slice','closure','yaw','pitch','depth','stiffness']
+  for(const input of sliders)input.parentElement.hidden=!visible.includes(input.id)
   panel.classList.toggle('brow',browTab)
   panel.classList.toggle('depth',depthTab)
   readout.classList.toggle('depth',depthTab)
   el('applyBrow').hidden=!connected||!browTab
   el('applyDepth').hidden=!connected||!depthTab
-  el('nodes').hidden=browTab||depthTab||noseTab
-  el('cue').hidden=!browTab&&!depthTab&&!noseTab
-  el('cue').textContent=noseTab?'De gauche à droite':depthTab?'Glisser le centre bleu en coupe':'Glisser le point violet en coupe'
+  el('nodes').hidden=browTab||depthTab||paired
+  el('cue').hidden=!browTab&&!depthTab&&!paired
+  el('cue').textContent=faceTab?'Arcade':noseTab?'De gauche à droite':depthTab?'Glisser le centre bleu en coupe':'Glisser le point violet en coupe'
   handle.hidden=!browTab
   globeHandle.hidden=el('showZero').hidden=!depthTab
   updateCaption()
   dirty=true
 }
 function updateCaption(){
-  cut.parentElement.title=noseTab?'Plan horizontal dans le repère du visage. L’avant est en haut.':depthTab&&showZero?
+  el('flatLegend').hidden=!faceTab||!showFlat
+  cut.parentElement.title=paired?'Plan horizontal dans le repère du visage. L’avant est en haut.':depthTab&&showZero?
     'ΔZ mesure le déplacement de la surface au quatrième rang de points depuis les cils, par rapport à la pose à 0 mm. Le signe positif indique une avancée.':
     'Les cotes mesurent la traversée des trois couches au quatrième rang de points depuis le bord des cils.'
 }
-for(const id of ['brow','depth','lids','nose'])el(id+'Tab').onclick=()=>tabs(id)
+for(const id of modes)el(id+'Tab').onclick=()=>tabs(id)
 const query=new URLSearchParams(location.search)
-tabs(query.has('nose')?'nose':query.has('depth')?'depth':query.has('brow')?'brow':'lids')
+tabs(query.has('face')?'face':query.has('nose')?'nose':query.has('depth')?'depth':query.has('brow')?'brow':'lids')
+el('showFlat').onclick=()=>{
+  showFlat=!showFlat
+  el('showFlat').setAttribute('aria-pressed',String(showFlat))
+  updateCaption()
+  dirty=true
+}
 el('showZero').onclick=()=>{
   showZero=!showZero
   el('showZero').setAttribute('aria-pressed',String(showZero))
@@ -489,8 +514,8 @@ if(typeof token==='string'&&'BroadcastChannel' in window){
     }
   }
   port.postMessage('ready')
-  el('applyNose').onclick=el('applyDepth').onclick=el('applyBrow').onclick=()=>{
-    sent=values(noseTab?nasalControls:depthTab?['globeDepth']:archControls)
+  el('applyFace').onclick=el('applyNose').onclick=el('applyDepth').onclick=el('applyBrow').onclick=()=>{
+    sent=values(faceTab?faceControls:noseTab?nasalControls:depthTab?['globeDepth']:archControls)
     port.postMessage(Object.fromEntries(Object.entries(sent).filter(([id,x])=>x!==original[id])))
     clearTimeout(pending)
     pending=setTimeout(()=>{status.textContent='Labo déconnecté. Rouvre la coupe depuis le labo.'},2400)
@@ -568,7 +593,7 @@ el('reset').onclick=()=>{
   if(!browTab)setSpeed(.25)
   recenter()
 }
-function recenter(){Object.assign(camera,noseTab?{yaw:0,pitch:.10}:neutral);dirty=true}
+function recenter(){Object.assign(camera,faceTab?{yaw:.20,pitch:.42}:noseTab?{yaw:0,pitch:.10}:neutral);dirty=true}
 el('recenter').onclick=recenter
 
 let drag
@@ -579,7 +604,7 @@ mesh.onpointerdown=e=>{
 mesh.onlostpointercapture=()=>{drag=null}
 mesh.onpointermove=e=>{
   if(!drag||!mesh.hasPointerCapture(e.pointerId))return
-  camera.yaw=drag.yaw+(noseTab?1:side)*(e.clientX-drag.x)*.009
+  camera.yaw=drag.yaw+(paired?1:side)*(e.clientX-drag.x)*.009
   camera.pitch=clamp(drag.pitch+(e.clientY-drag.y)*.009,-1.4,1.4)
   dirty=true
 }

@@ -22,10 +22,15 @@ const nums={
   browKnit:[0,0,1.2,.01,0,1.8],browBias:[0,-1,1,.01],glabellaGain:[1,0,1.5,.01,0,2],
   browHair:[.78,0,2,.01,0,5],socketShade:[1,0,2,.05,0,5],
   elasticity:[.54,0,1,.01],skinTension:[.72,0,1,.01],
+  browLift:[0,-1.2,1.4,.01,-1.5,1.8],cheekLift:[0,0,.28,.01,0,.42],
+  skinGravity:[1,0,2,.01,0,4],skinViscosity:[.52,0,1,.01],
   volumeRigidity:[.82,0,1,.01],tissueDepth:[1,.4,2.4,.01],
   upperSoftness:[1,0,1,.01],closedDome:[1,0,1.6,.01,0,2.4],
   wrapGlobe:[1,0,1.4,.05,0,4],browPad:[1,0,2,.05,0,5],noseBridge:[1,0,2,.05,0,5],
+  faceReveal:[.8,0,1,.01],faceCurve:[1,0,2,.01,0,3],templeDepth:[1,0,2,.01,0,3],cheekVolume:[1,0,2,.01,0,3],
   noseWidth:[6.75,4,12,.1,1,24],noseReveal:[.78,0,1,.01],
+  temporalFolds:[.55,0,1.5,.01,0,3],nasalFolds:[.35,0,1.5,.01,0,3],lowerFolds:[.45,0,1.5,.01,0,3],
+  upperFolds:[.48,0,1.5,.01,0,3],foreheadFolds:[.28,0,1.5,.01,0,3],cheekFolds:[.35,0,1.5,.01,0,3],
   skinWrinkles:[1,0,3,.01,0,6], skinRough:[.58,.28,.88,.01,.05,1],skinSpec:[1,0,2,.05,0,12],
   skinFlush:[1,0,1.8,.05,0,4], skinScatter:[1,0,1.8,.05,0,5],
   skinGain:[1,.05,1.65,.01,0,20],pores:[1,0,2,.01,0,8],
@@ -63,7 +68,10 @@ const nums={
   pupilDelay:[3,0,15,.1,0,120]
 }
 export const browKeys=['browHeight','browPeak','browArch','browHead','browTail','browPad','browBreadth','browHair']
-export const localKeys=[...browKeys,'globeDepth','width','opening','tilt','level','cornerY','upperArc','lowerArc','seam','peak','nasal','temporal','notch','lidThickness','foldHeight','foldDepth','pouch','lowerGap','lowerDepth','lowerShadow','lowerBlend','lowerHollow']
+const periocularKeys=['temporalFolds','nasalFolds','lowerFolds']
+const facialKeys=['upperFolds','foreheadFolds','cheekFolds']
+export const wrinkleKeys=[...periocularKeys,...facialKeys]
+export const localKeys=[...browKeys,...wrinkleKeys,'browLift','cheekLift','globeDepth','width','opening','tilt','level','cornerY','upperArc','lowerArc','seam','peak','nasal','temporal','notch','lidThickness','foldHeight','foldDepth','pouch','lowerGap','lowerDepth','lowerShadow','lowerBlend','lowerHollow']
 // Six independent knots. Each stores its offset and both handle offsets in mm.
 // Natural mode keeps independent sculpted contours and brows.
 export const pointKeys=Array.from({length:6},(_,i)=>
@@ -140,8 +148,8 @@ export function normalize(raw) {
       if(['upperCount','lowerCount','videoFps'].includes(k))result[k]=Math.round(result[k])
     }else result[k]=x
   }
-  // V5.4 had one shared ridge. Missing R keys inherit the saved values.
-  for(const k of browKeys)if(!Object.hasOwn(raw,k+'R'))result[k+'R']=result[k]
+  // Older profiles may store only one brow or one set of fold gains.
+  for(const k of [...browKeys,...wrinkleKeys])if(!Object.hasOwn(raw,k+'R'))result[k+'R']=result[k]
   return result
 }
 export function decode(text){
@@ -168,6 +176,7 @@ export function bySide(c,s){
     shape:[get('width')/2+d*.12,get('opening'),get('tilt')+.11*d,get('cornerY')],
     arch:['upperArc','lowerArc','seam','peak'].map(get),
     fold:['lidThickness','foldHeight','foldDepth','pouch'].map(get),
+    wrinkles:periocularKeys.map(get),facial:facialKeys.map(get),
     under:['lowerHollow','lowerDepth','lowerShadow','lowerBlend'].map(get),
     lowerGap:get('lowerGap'),globeDepth:get('globeDepth'),
     join:['nasal','temporal','level','notch'].map(get)

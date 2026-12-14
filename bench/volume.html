@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:,">
-  <title>EyeSeeYou · Globe, paupières et arcade</title>
+  <title>EyeSeeYou · Anatomie du regard</title>
   <style>
     @font-face { font-family:Space; src:url(../assets/fonts/space-mono-latin-400-normal.woff2) format('woff2'); font-display:swap }
     :root {
@@ -28,6 +28,7 @@
     a:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
     main { flex:1; display:flex; flex-direction:column; width:100%; max-width:1920px; margin:auto }
     .study { flex:1; display:grid; grid-template-columns:1.28fr 1fr; background:#0b0c0e; border-bottom:1px solid var(--line) }
+    @media (min-width:741px) { .study.face { grid-template-columns:1fr 1.28fr } }
     figure { position:relative; min-width:0; display:flex; flex-direction:column; padding:16px var(--edge); gap:8px }
     figure+figure { border-left:1px solid var(--line) }
     figcaption { min-height:33px; gap:12px }
@@ -44,6 +45,8 @@
     .legend .ridge { background:#c9b3ff }
     .legend .inner { background:#e78565 }
     .legend .plane { background:none; border-top:2px dashed #fff }
+    .study.face figure:first-child .plane { border-top-style:solid }
+    .study.face #cue:before { content:""; width:13px; height:2px; background:#e3d6ff }
     .hint,.reading { margin-left:auto; color:var(--quiet); font-size:11px; line-height:1.4 }
     .reading { color:var(--gold) }
     button { font:inherit; color:var(--text); cursor:pointer; padding:0 14px; height:38px; border:1px solid var(--line); background:none; border-radius:4px }
@@ -64,6 +67,10 @@
     .toolbar { flex-wrap:wrap }
     .toolbar .action:first-child { margin-right:auto }
     #tabs #lidsTab[aria-pressed=true] { background:var(--gold); color:#211733 }
+    #tabs { max-width:100%; flex-wrap:wrap }
+    #tabs #faceTab[aria-pressed=true],#applyFace { background:var(--gold); color:#1e1611 }
+    .sliders.face label:has(#faceCurve,#templeDepth,#cheekVolume) { order:-2 }
+    .sliders.face label:has(#planeY) { order:-1 }
     #tabs #noseTab[aria-pressed=true],#applyNose { background:#e9a687; color:#241815 }
     .sliders.nose output { color:#e9a687 }
     .sliders.nose input { accent-color:#e9a687 }
@@ -74,13 +81,15 @@
     .sliders.depth label:has(#globeDepth) { order:-2 }
     .sliders.depth label:has(#slice) { order:-1 }
     .sliders.depth label:has(#closure) { order:-1 }
-    #showZero { color:var(--blue); font-size:11px; height:40px; align-self:center }
-    #showZero[aria-pressed=true] { border-color:#83c1cd77; background:#192c31 }
-    #showZero:before { content:""; display:inline-block; width:17px; margin:0 10px 3px 0; border-top:1px dashed currentColor }
+    #showFlat,#showZero { color:var(--blue); font-size:11px; height:40px; align-self:center }
+    #showFlat[aria-pressed=true],#showZero[aria-pressed=true] { border-color:#83c1cd77; background:#192c31 }
+    #showFlat:before,#showZero:before { content:""; display:inline-block; width:17px; margin:0 10px 3px 0; border-top:1px dashed currentColor }
+    #showFlat { color:#e7edf1; padding-inline:5px }
+    #showFlat[aria-pressed=true] { border-color:#cddde88c; background:#24272c }
     #globeHandle { position:absolute; width:42px; height:32px; border:0; transform:translate(-50%,-50%); touch-action:none; cursor:ew-resize; padding:0; background:none; color:var(--blue); display:grid; place-items:center }
     #globeHandle svg { overflow:visible; filter:drop-shadow(0 1px 3px #0e171c) }
     #globeHandle:hover,#globeHandle:active { color:white }
-    .sliders.brow { grid-template-columns:repeat(4,minmax(0,1fr)); gap:17px 3vw }
+    .sliders.face,.sliders.brow { grid-template-columns:repeat(4,minmax(0,1fr)); gap:17px 3vw }
     .sliders.brow output,#read { color:#ccbaff }
     .sliders.brow input { accent-color:#c9b3ff }
     #handle { position:absolute; width:30px; height:30px; padding:0; transform:translate(-50%,-50%); cursor:move; touch-action:none; border:none; background:none }
@@ -103,7 +112,7 @@
       button.icon { margin-left:auto }
     }
     @media (max-width:900px) {
-      .sliders.brow { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .sliders.face,.sliders.brow { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .toolbar { gap:8px }
       .toolbar button { padding-inline:9px }
     }
@@ -112,6 +121,11 @@
       figure { padding:10px var(--edge); gap:4px }
       figure+figure { border:0; border-top:1px solid var(--line) }
       .visual { min-height:clamp(230px,32svh,360px) }
+      .study.face .visual { min-height:clamp(175px,25svh,280px) }
+      .study.face .legend { gap:3px 11px }
+      .study.face + .toolbar #reset { order:-1 }
+      .study.face + .toolbar #tabs { width:100% }
+      .study.face + .toolbar #tabs button { flex:1 }
       .legend { min-height:22px }
       header { gap:8px; padding-block:15px }
       .toolbar { padding:17px var(--edge) }
@@ -119,7 +133,7 @@
       footer { flex-wrap:wrap; gap:5px }
       #tabs { order:-1 }
       .toolbar .action:first-child { width:100%; justify-content:space-between }
-      #applyBrow,#applyDepth,#applyNose { order:-1 }
+      #applyBrow,#applyDepth,#applyNose,#applyFace { order:-1 }
       .toolbar { justify-content:flex-start }
       #reset { margin-left:auto }
       #read { font-size:10px }
@@ -130,7 +144,7 @@
       .hint { display:block }
       button.icon { margin-left:6px }
       label,button { font-size:11px }
-      input { height:24px }
+      input { height:28px; min-width:0 }
     }
     @media (max-width:400px) {
       .sliders { gap:12px }
@@ -139,6 +153,10 @@
       .action,.toolbar { gap:6px }
       .speed button,button,#blink { padding:0 7px }
       .brand { gap:7px }
+      .brand small { display:none }
+      #tabs button { font-size:10px; padding-inline:5px }
+      #showFlat { font-size:10px }
+      #showFlat:before { margin-right:6px; width:12px }
     }
   </style>
 </head>
@@ -146,11 +164,11 @@
   <header>
     <div class="brand">
       <svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="7" stroke="currentColor" fill="none"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>
-      EyeSeeYou <small>V5.8</small>
+      EyeSeeYou <small>V5.13</small>
     </div>
-    <h1>Globe, paupières et arcade</h1>
+    <h1>Anatomie du regard</h1>
     <a href="../films.html#paupiere">Film ↗</a>
-    <a href="../?lab=volume">Labo ↗</a>
+    <a id="labLink" href="../?lab=volume">Labo ↗</a>
   </header>
   <div id="error" role="status">Chargement de la coupe… <a href="../?lab=volume">Retour au laboratoire ↗</a></div>
   <main hidden>
@@ -180,6 +198,7 @@
           <button id="handle" hidden aria-label="Régler la saillie et la hauteur du sourcil avec les flèches" title="Glisser pour ajuster hauteur et saillie"></button></div>
         <div class="legend">
           <span><i></i>Surface</span><span><i class="inner"></i>Cœur</span><span><i class="support"></i>Globe et cornée</span><span><i class="ridge"></i>Repère du sourcil</span>
+          <span id="flatLegend" hidden><i class="plane"></i>Courbure, tempes et pommettes à zéro</span>
         </div>
       </figure>
     </div>
@@ -197,15 +216,18 @@
         <button id="depthTab" aria-pressed="false">Globe</button>
         <button id="browTab" aria-pressed="false">Sourcil</button>
         <button id="noseTab" aria-pressed="false">Nez</button>
+        <button id="faceTab" aria-pressed="false">Visage</button>
       </div>
+      <button id="applyFace" hidden>Appliquer au labo</button>
       <button id="applyNose" hidden>Appliquer au labo</button>
       <button id="applyDepth" hidden>Appliquer au labo</button>
       <button id="applyBrow" hidden>Appliquer au labo</button>
       <button id="reset">Réinitialiser</button>
     </div>
     <div class="sliders" id="sliders">
-      <label hidden>Hauteur de coupe <output for="planeY"></output><input type="range" id="planeY" min="-6" max="13" step=".1" value="3"></label>
+      <label hidden>Hauteur Y <output for="planeY"></output><input type="range" id="planeY" min="-6" max="13" step=".1" value="3"></label>
       <label hidden>Enfoncement <output for="globeDepth"></output><input type="range" id="globeDepth" step="any"></label>
+      <button id="showFlat" hidden aria-pressed="true" title="Profil en pointillés à la même pose, courbure, tempes et pommettes à zéro">Comparer à zéro</button>
       <button id="showZero" hidden aria-pressed="true" title="Comparer le relief des paupières à la même pose sans enfoncement">Peau à 0 mm</button>
       <label>Fermeture <output for="closure"></output><input type="range" id="closure" min="0" max="100" step="1" value="0"></label>
       <label>Regard horizontal <output for="yaw"></output><input type="range" id="yaw" min="-28" max="28" value="0"></label>

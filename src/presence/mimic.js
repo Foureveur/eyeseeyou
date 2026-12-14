@@ -23,13 +23,24 @@ export function frown(frame,c){
     const release=.38+.62*Math.exp(-Math.max(0,t-1.08)/2.3)
     drive+=attention*release*(.55+.45*frame.tension)*Math.min(c.motion,1)
   }
-  if(!(drive>0))return frame
+  // Hand-set muscle drives are independent of brow shape. Only couple
+  // the lower margin to the fraction of travel left after the blink.
+  const free=c.symmetry==='free'
+  if(!(drive>0)&&!c.browLift&&!c.cheekLift&&!(free&&(c.browLiftR||c.cheekLiftR)))return frame
   const bias=c.symmetry==='mirror'?0:c.browBias
   function pose(eye,side){
     const knit=Math.min(1.8,drive)*(1-Math.max(0,-side*bias))
-    return {...eye,brow:{inner:0,body:-.13*knit,tail:0,knit,weight:ramp(knit/.16)}}
+    const right=free&&side===1
+    const lift=(right?c.browLiftR:c.browLift)??0
+    const tight=(right?c.cheekLiftR:c.cheekLift)??0
+    if(!knit&&!lift&&!tight)return eye
+    return {...eye,lower:eye.lower+(1-eye.lower)*tight,brow:{
+      inner:.86*lift,body:lift-.13*knit,tail:.52*lift,knit,weight:ramp((knit+Math.abs(lift))/.16)}}
   }
-  return {...frame,left:pose(frame.left,-1),right:pose(frame.right,1)}
+  const left=pose(frame.left,-1),right=pose(frame.right,1)
+  const mech=left.lower===frame.left.lower&&right.lower===frame.right.lower?frame.mech:
+    {...frame.mech,BL:1-left.lower,BR:1-right.lower}
+  return {...frame,left,right,mech}
 }
 export const peak=p=>p.onset+p.rise+p.hold*.5
 const ramp=x=>ease(clamp(x))

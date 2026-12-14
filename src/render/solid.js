@@ -52,12 +52,17 @@ function pressure(p,mass,rest,lambda,alpha,reverse){
 export function solid(attachment=ny-1){
   const positions=new Float64Array(count),guide=new Float64Array(count)
   const rest=new Float64Array(tets.length/4),lambda=new Float64Array(rest.length)
+  const hanging=new Float64Array(count)
   const offset=new Float64Array(count),velocity=new Float64Array(count)
   const oldGuide=new Float64Array(count),invMass=new Float64Array(count)
   // The margin is driven by the very same curve as the roots of the lashes.
   // Canthi and distant insertions form the remaining fixed boundaries.
   for(let k=0;k<nz;k++)for(let j=1;j<attachment;j++)for(let i=1;i<nx-1;i++){
-    invMass[k*layer+j*row+i*3]=k===0?.68:1
+    const d=k*layer+j*row+i*3
+    invMass[d]=k===0?.68:1
+    // Through-thickness support and distance to both insertions.
+    // Fade the body load at the fixed temple and the nasal bridge too.
+    hanging[d]=(.4+.3*k)*Math.sin(Math.PI*j/attachment)*Math.min(1,i/5,(nx-1-i)/5)
   }
   function reference(p){
     for(let i=0;i<rest.length;i++)rest[i]=det(p,tets[4*i],tets[4*i+1],tets[4*i+2],tets[4*i+3])
@@ -94,8 +99,16 @@ export function solid(attachment=ny-1){
   function solve(c,dt,contact,reset,limitXY,inertia,settling=false){
     const p=positions,q=guide,o=offset
     const drag=c.elasticity
-    const spring=.37,loss=.23+.37*drag
-    const shear=.028+.054*c.skinTension
+    // The muscle frame runs at 120 Hz. Gravity is a vertical body load
+    // in mm/s². Most of it is supported by the deeper connective tissue.
+    // Scale gravity and the restoring force together for shorter substeps.
+    const viscosity=c.skinViscosity??.52
+    const time=120*dt
+    const weight=9810*dt*dt*(c.skinGravity??1)*.094*(1.22-.38*c.skinTension)
+    const spring=.37*time*time
+    const loss=Math.pow((.48+.21*drag)*Math.exp(-1.5*viscosity),time)
+    const traction=drag*(.62+1.25*viscosity)
+    const shear=(.028+.054*c.skinTension)*time*time
     if(reset){
       o.fill(0);velocity.fill(0);oldGuide.set(q)
     }
@@ -108,9 +121,9 @@ export function solid(attachment=ny-1){
         let lap=o[d-3]+o[d+3]+o[d-row]+o[d+row]-4*o[d]
         if(d>=layer)lap+=o[d-layer]-o[d]
         if(d<count-layer)lap+=o[d+layer]-o[d]
-        const pull=(oldGuide[d]-q[d])*drag*(d===a+2?.16:.23)
+        const pull=(oldGuide[d]-q[d])*traction*(d===a+2?.16:.23)
         const drift=loss*velocity[d]+shear*lap-spring*o[d]+inertia*Math.max(-.18,Math.min(.18,pull))
-        p[d]=q[d]+o[d]+drift
+        p[d]=q[d]+o[d]+drift-(d===a+1?weight*hanging[a]:0)
       }
     }
     oldGuide.set(q)

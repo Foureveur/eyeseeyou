@@ -20,9 +20,11 @@ export function browShift(x,root,g){
 // Work from the unmodified guide so the two sides of each finite difference
 // see the same surface. Leave the anatomical reference and the deep layer alone.
 export function deformBrow(lid,g,floor){
+  lid.beforeBrow=lid.guide
   if(!(g.inner||g.body||g.tail||g.knit))return
   const p=lid.guide
-  const rest=lid.beforeBrow??=new Float64Array(p.length)
+  const rest=lid.restGuide??=new Float64Array(p.length)
+  lid.beforeBrow=rest
   rest.set(p)
   for(let i=1;i<nx-1;i++){
     const {x,bone,span}=lid.columns[i]

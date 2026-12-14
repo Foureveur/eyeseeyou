@@ -205,6 +205,11 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
     vec3 P=vec3(p,shell);
     vec3 n=normalize(P);
     vec3 surfaceN=normalize(vec3(p*roll,shoulder));
+    if(abs(p.x)>sphere.x){
+        float x=p.x*s;
+        float slope=(outerSupport(x+.05)-outerSupport(x-.05))/.10;
+        surfaceN=normalize(vec3(p*roll-vec2(s*slope*shoulder,0.),shoulder));
+    }
     vec3 C=axis*(sphere.x+sphere.z-sphere.y);
     vec2 delta=p-C.xy;
     float radial=sq(sphere.y)-dot(delta,delta);
@@ -310,7 +315,7 @@ vec3 globe(vec2 p,float t,float s,vec4 g,vec2 edge) {
         vec3 NN=normalize(mix(N,tissue.n,lac));
         if(diagnostic<1.5)return vec3(.38)*(.22+.78*sat((dot(NN,sun)+.26)/1.26))*shadows;
         if(diagnostic<2.5)return pow(.5+.5*NN,vec3(2.));
-        if(diagnostic<3.5)return vec3(sq(sat((mix(shell,cap,zone)+insertion+lac*tissue.height-sphere.x+9.)/17.)));
+        if(diagnostic<3.5)return vec3(sq(faceDepth(mix(shell,cap,zone)+insertion+lac*tissue.height)));
         if(diagnostic<4.5)return vec3(.33+.34*zone);
         if(diagnostic<5.5)return studio(R,tearRoughness,N,s)*glintOcclusion*mix(.087,1.,zone)*grade.z*(1.-lac)+wet;
         if(diagnostic<6.5)return vec3(sq(.06+tearRoughness));

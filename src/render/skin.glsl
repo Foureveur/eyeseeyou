@@ -3,6 +3,15 @@
 uniform float upperSoftness, skinTension;
 uniform highp sampler2D membraneMap;
 uniform vec2 foldDrag;
+uniform vec3 orbit;
+uniform highp sampler2D foldMap;
+uniform vec3 wrinklesL,wrinklesR,facialL,facialR;
+vec3 localGains(vec3 zones){
+    vec3 gain=zones*orbit.z;
+    // Keep the manual range usable even with a very high master setting.
+    vec3 excess=max(gain-1.,vec3(0.));
+    return min(gain,vec3(1.))+excess/(1.+.62*excess);
+}
 uniform bool volumetric;
 
 // Spline cubique tensorielle au pas de 1 mm. Calculer les dérivées à
@@ -48,8 +57,20 @@ float membraneZ(vec2 p,float s,float h,out vec4 taps,out vec3 material){
 #endif
     return z;
 }
+// Skin motion sampled on the material columns of each eye. Reconstruct
+// height, load, lower slip and cheek compression with continuous slope.
+vec4 attachment(float t,float s) {
+    if(!volumetric)return vec4(0.,1.,0.,0.);
+    float x=clamp(8.+9.*t,0.,16.);
+    vec4 w=weights(fract(x)),a=vec4(0.);
+    for(int i=0;i<4;i++){
+        ivec2 ij=ivec2(clamp(int(x)+i-1,0,16),s<0.?300:301);
+        a+=texelFetch(foldMap,ij,0)*w[i];
+    }
+    return a;
+}
 uniform vec4 upperShade;  // creux, portée sur la peau, portée sur l’œil, pénombre
-uniform vec3 orbit;       // enveloppement, racine du nez, ridules
+
 uniform vec4 browArcL,browArcR,browEndsL,browEndsR;
 uniform sampler2D browMap;
 #ifdef BROW_MOTION
@@ -99,12 +120,15 @@ float faceBase(float skull,float y,vec4 arc,float s){
     float cheek=bell((y+14.2-1.6*skull)/6.9)*bell((skull-.19)/1.26);
     float eye=sphere.x-4.34-1.16*skull-.41*skull*skull+9.05*arc.z*brow+3.16*cheek;
     float x=abs(anatomy.x+14.15*skull),root=medialWeight(x);
-    if(x>=18.)return eye;
+    float localX=14.15*skull;
+    float malar=3.2*faceForm.z*(1.-root)*bell((localX-4.8)/14.8)*bell((y+12.8-.17*localX)/6.7);
+    float profile=headCurve(localX)+malar;
+    if(x>=18.)return eye+profile;
     float h=worldY(y,s),shaft=smoothstep(0.,17.,5.75-h),forehead=smoothstep(1.,15.,h);
     float z=sphere.x-3.63+5.68*forehead;
     float rise=6.2+5.2*shaft-3.65*forehead-1.02*bell((h-4.4)/3.7);
     float width=nose.x*(.94+.09*shaft+.45*forehead);
-    return mix(eye,z,root)+orbit.y*rise*bell(x/width)*(1.-smoothstep(8.,18.,x));
+    return profile+mix(eye,z,root)+orbit.y*rise*bell(x/width)*(1.-smoothstep(8.,18.,x));
 }
 uniform vec4 lowerL,lowerR;  // creux nasal, profondeur du pli, occlusion, fondu
 uniform vec4 complexion;  // rugosité, spéculaire, rougeur, diffusion
@@ -151,7 +175,7 @@ struct SkinField {
 
 // Une coupe distingue la lèvre, le tarse, le pli et l'arcade.
 // Le relief commun aux deux versants existe même en fermeture complète.
-SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float membrane) {
+SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float membrane,vec4 drive) {
     vec4 shape=shapeFor(s), f=foldsFor(s);
     float v=variation(s), u=abs(t);
     vec4 boundary=lidAxis(s);
@@ -198,7 +222,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
         support=mix(shell,dome,corneaWeight(dome,shell,facing,radial))+insertion;
         float region=(1.-blendTissue(14.,17.8,abs(p.x)))*blendTissue(-10.8,-7.,p.y)*(1.-blendTissue(11.,14.7,p.y));
         if(volumetric)region*=1.-blendTissue(1.,6.,p.y);
-        mantle=mix(mantle,membrane,region);
+        mantle=mix(mantle,membrane+(volumetric?0.:outerSupport(p.x*s)),region);
         lag=s<0.?foldDrag.x:foldDrag.y;
     }
 
@@ -225,8 +249,13 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
         z=mix(z,mix(receptacle,membrane,orbit.x),solidRegion);
     }
     float anchor=bell((p.y-axis)/(volumetric?4.25:3.45))*blendTissue(.65-.08*taut,1.055+.105*taut,u)*(1.-(volumetric?.37:.2)*taut);
-    z=mix(z,sphere.x-6.46+.33*(1.-t),anchor);
-    z-=.46*corner+.32*lateral;
+    // Follow the physical support past the canthus instead of
+    // interpolating towards a fixed frontal plane on each side.
+    float surroundZ=outerSupport(p.x*s);
+    float bend=sat(faceForm.x+faceForm.y);
+    float flankRelease=smoothstep(.86,1.45,u)*bend;
+    z=mix(z,sphere.x-6.46+.33*(1.-t)+surroundZ,anchor*(1.-.85*flankRelease));
+    z-=volumetric?.29*corner+.17*lateral:.46*corner+.32*lateral;
 
     // Le pli se déroule pendant la descente du tarse. Une partie reste
     // ancrée à l'arcade. La courbe se détache du bord avant la commissure.
@@ -234,7 +263,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     vec4 section=sectionAt(t,s);
     float travel=lid.x-section.x-.88*section.y;
     float foldY=section.w+(1.-blendTissue(.27,.98,u))*
-        ((.54-.25*g.w)*travel-.22*g.y+.18*g.w+lag);
+        ((.54-.25*g.w)*travel-.22*g.y+.18*g.w+(volumetric?drive.x:lag));
     float fold=p.y-foldY;
     float weight=bell((t-.04)/1.4)*(1.-blendTissue(.79,skinContact?1.:1.13,u));
     // The crease fades out beyond the tarsus before reaching the corners.
@@ -247,8 +276,10 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     float taper=1.-soften*.49*endFade;
     float tension=1.-smoothstep(.0,1.,g.w);
     float flex=f.z*weight*(.15+.85*tension)*(.92+.08*cos(6.7*t+.94*v))*(1.-soften*.14*endFade);
-    float core=fold+(1.-.72*soften)*(.057*sin(7.*t+v)+.03*sin(14.8*t-.5*v));
-    float furrow=taper*bell(core/(.26+.21*g.w+.22*sq(t)+soften*(.126+.15*u)));
+    if(volumetric)flex*=mix(.45+.55*drive.y,.72,g.w);
+    float core=fold+(volumetric?0.:1.-.72*soften)*(.057*sin(7.*t+v)+.03*sin(14.8*t-.5*v));
+    float softnessMm=volumetric?.13*(1.46-drive.y)+.08:0.;
+    float furrow=taper*bell(core/(.26+.21*g.w+.22*sq(t)+soften*(.126+.15*u)+softnessMm));
     // The tarsal plate rolls over the dome between the lash line and
     // the anchored crease. It flattens under the fold as the eye closes.
     float spacing=max(.78,foldY-lid.x);
@@ -256,7 +287,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     float cushion=bell((phase-.49-.045*soften)/(.49+.112*soften+.06*taut))*smoothstep(.62,3.35,spacing);
     float roll=bell((fold-2.23-.39*soften)/(2.72+.85*soften));
     z+=flex*(volumetric?.64:1.-.21*taut)*(1.14*roll-(.24-.092*soften)*furrow+(1.27-.09*soften)*cushion);
-    z-=(.44-.115*soften)*flex*bell((fold+.11)/(.93+.41*soften));
+    z-=(volumetric?.31-.105*soften:.44-.115*soften)*flex*bell((fold+.11)/(.93+.41*soften));
 
     // Le tarse se déroule sur le globe. Sa courbure suit une partie du
     // déplacement de la cornée. Le creux reste attaché à l'arcade.
@@ -284,6 +315,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
         // lisible sous l’arcade. Éviter deux traits à mi-fermeture.
         float relief=smoothstep(.48,.93,closeAmount)*(.80-.14*cos(8.7*t+.82*v));
         float spanFold=bell((upperSeat+.12)/(.28+.23*u+.123*soften))*orbitalWeight*f.z*relief*creaseGain*taper;
+        if(volumetric)spanFold*=.28;
         float hoodRoll=bell((upperSeat-1.11)/1.44)*orbitalWeight*f.z;
         // Le solveur porte déjà la calotte. Le profil de pression
         // ne sert plus qu'à la réponse de la matière à la lumière.
@@ -300,7 +332,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     float below=lid.y-p.y;
     float gap=lowerGap(t,s);
     float along=below/gap;
-    float under=gap-below;
+    float under=gap-below+drive.z-.22*drive.w;
     float rise=min(1.82,.38*gap);
     float blend=skinContact?blendTissue(-.04,rise,below):smoothstep(-.04,rise,below);
     float rollMask=blend*blendTissue(-1.01,-.51,t)*(1.-blendTissue(.66,skinContact?1.:1.10,t))
@@ -313,9 +345,10 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     float templeMix=smoothstep(-.65,.85,t);
     float lowerRoll=bell((along-.475+soft*(.061+.12*templeMix))/(.53+.15*soft));
     float volume=f.w*rollMask*(1.+.11*g.w+.045*sin(8.*t+v));
-    float lowCore=under+.064*sin(7.*t+.9*v)+.03*cos(14.*t+v);
+    float lowCore=volumetric?under:under+.064*sin(7.*t+.9*v)+.03*cos(14.*t+v);
     float breaks=.86+.102*cos(t*12.-v)+.068*sin(t*21.+2.*v);
     float grooveMask=rollMask*params.y*(.59+.47*bell((t-.23)/.51))*breaks*(1.-.19*g.w);
+    if(volumetric)grooveMask*=.62+.72*min(1.,drive.w);
     grooveMask*=1.-soft*(.57+.25*templeMix);
     float groove=bell(lowCore/(.38+.10*t*t+.08*g.w+.21*soft));
     // The thin mobile strip swells above the groove. A second broad
@@ -346,27 +379,21 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     float rim=.25*bell((lip-1.31)/1.34)-.36*bell(lip/.66);
     z+=(volumetric?.72:1.)*span*thickness*(rim+.31*bell((lip-2.11)/2.0)*upper);
 
-    // Ridules interrompues : les branches extérieures restent attachées
-    // à la tempe. Les petites rides tarsales sont advectées par le pli.
-    float temple=p.y-axis-.16+.13*sin(t*9.+v);
-    // Folds of skin continue past the outer canthus. The corner of the
-    // opening sits slightly underneath the raised upper lip.
-    float crease=temple+.50*dx-.074*dx*dx+.065*sin(dx*2.+v);
-    float tail=creaseGain*blendTissue(.86,1.035,t)*bell((t-1.06)/.265);
-    z+=tail*(.26*bell((crease-.62)/.79)-.21*bell(crease/.26));
-    float fan=bell((t-1.08)/.21)*(bell((temple-3.9*(t-1.))/.17)
-        +.70*bell((temple+1.17+5.25*(t-1.))/.21));
-    float fine=bell((fold+.84+.21*sin(4.4*t+v))/.18)*flex*.53
-        +.49*bell((under-.92+.51*t+.19*cos(8.*t+v))/.23)*rollMask*bell((t-.34)/.52)
-        +.38*bell((under+.98+.31*sin(t*6.+.77*v))/.29)*rollMask*bell((t+.2)/.48);
-    fine+=fineFold;
-    float wrinkles=orbit.z*(fan+.76*fine);
+    // The short junction of the two lid margins stays anatomical. The
+    // longer lines on the temple come from the compressed sheet.
+    float seatEnd=blendTissue(-1.3,-.08,dx)*bell(dx/1.26)*step(0.,t);
+    z+=seatEnd*(.085*bell((dy-.48)/.68)-.064*bell(dy/.33));
+    float fine=bell((fold+.84+.21*sin(4.4*t+v))/.18)*flex*.53+fineFold;
+    float wrinkles=volumetric?0.:.76*orbit.z*fine;
     z-=.046*wrinkles;
     // The tarsal roll can stretch below the ridge, but must not lift
     // the bony crest during a blink. Keep globe contact authoritative.
     float seat=blendTissue(8.4,13.8,p.y)*blendTissue(-5.4,-.23,p.y-arc.x);
     // The projected eyelids meet an analytic, stationary midline.
     float noseSeat=1.-smoothstep(3.,12.,abs(anatomy.x+p.x*s));
+    // The projected surface includes the moving brow pad. Blend back
+    // to the stationary forehead only ABOVE the insertion.
+    if(volumetric)seat*=smoothstep(-2.,4.,p.y-arc.x);
     z=mix(z,base,seat+noseSeat*(1.-seat));
     // Réimposer la butée après l'interpolation, le pli et les ridules.
     // Les marges peuvent s'amincir, sans rentrer dans le globe.
@@ -389,7 +416,7 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     k.lowerWeight=grooveMask*params.z;
     k.tearTrough=trough;
     k.cheekBlend=soft;
-    k.orbitalShade=.83*lateral+2.4*tail*bell(crease/.35);
+    k.orbitalShade=(volumetric?.44:.83)*lateral+.31*seatEnd*bell(dy/.46);
     k.load=load;
     k.vault=vault;
     k.socketHollow=socketHollow;
@@ -397,6 +424,103 @@ SkinField tissueAt(vec2 p,float t,float s,vec4 g,vec2 lid,vec3 capCenter,float m
     k.inner=corner;
     k.wrinkle=wrinkles;
     return k;
+}
+
+// All tiles use the same material law, with Y along the compressed
+// fibres. Explicit derivatives keep the feature width in model space.
+vec3 patchAt(vec2 grid,int tile,float amount,vec2 pitch,inout float lap){
+    if(amount<=0.||any(lessThan(grid,vec2(0.)))||any(greaterThan(grid,vec2(16.,24.))))return vec3(0.);
+    vec2 a=fract(grid);
+    ivec2 start=ivec2(floor(grid))-1;
+    vec4 wx=weights(a.x),wy=weights(a.y);
+    tile*=25;
+    vec3 field=vec3(0.);
+    mat4 z;
+    for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+        ivec2 ij=clamp(start+ivec2(x,y),ivec2(0),ivec2(16,24));
+        vec3 cell=texelFetch(foldMap,ij+ivec2(0,tile),0).rgb;
+        field+=cell*wx[x]*wy[y];
+        z[y][x]=cell.r;
+    }
+    lap+=amount*(sq(pitch.x)*dot(curvatureWeights(a.x),z*wy)+sq(pitch.y)*dot(curvatureWeights(a.y),wx*z));
+    return amount*field;
+}
+
+vec3 localSkin(vec2 p,float t,float s,float below,float fold,float above,vec4 drive,out vec3 surface){
+    surface=vec3(0.);
+    if(!volumetric||orbit.z<=0.)return vec3(0.);
+    vec3 gain=localGains(s<0.?wrinklesL:wrinklesR);
+    vec3 facial=localGains(s<0.?facialL:facialR);
+    vec4 axis=lidAxis(s);
+    int base=s>0.?3:0;
+    vec3 field=vec3(0.);
+    float x=(abs(t)-1.)*axis.y;
+    if(abs(t)>.86){
+        float amount=smoothstep(-.8,.72,x)*smoothstep(.86,.99,abs(t));
+        if(t>0.){
+            float spread=1.+.085*max(x,0.);
+            float angle=clamp((axis.w-axis.z)/max(1.,2.*axis.y),-.18,.18);
+            vec2 pitch=vec2(1./.55,24./(7.7*spread));
+            vec2 grid=vec2(0.,12.)+pitch*vec2(x+1.4,p.y-axis.w+(.21-angle)*x);
+            field+=patchAt(grid,base,gain.x*amount,pitch,surface.z);
+        }else{
+            vec2 pitch=vec2(1./.39,24./6.6);
+            vec2 grid=vec2(0.,12.)+pitch*vec2(x+1.1,p.y-axis.z-.36*x);
+            field+=patchAt(grid,base+1,gain.y*amount,pitch,surface.z);
+        }
+    }
+    if(abs(t)<.94){
+        float u=abs(t);
+        if(below>.35){
+            float center=clamp(.72*lowerGap(t,s),2.6,5.4);
+            vec2 pitch=vec2(8./(.86*axis.y),24./7.2);
+            vec2 grid=vec2(8.+t*(8./.86),12.+(center-below)*pitch.y);
+            float amount=gain.z*smoothstep(.35,1.48,below)*(1.-smoothstep(.68,.86,u));
+            field+=patchAt(grid,base+2,amount,pitch,surface.z);
+
+            // The broad malar attachment overlaps the lower lid. Neither
+            // chart is cut off abruptly at the roll or the inner corner.
+            pitch=vec2(9./axis.y,24./7.8);
+            float low=clamp(lowerGap(t,s)+.75,3.8,7.8)-drive.z-.31*drive.w;
+            grid=vec2(8.+9.*t,12.+(low-below)*pitch.y);
+            amount=facial.z*smoothstep(1.7,3.6,below)*(1.-smoothstep(.70,.885,u));
+            field+=patchAt(grid,base+8,amount,pitch,surface.z);
+        }
+        if(above>.3){
+            float gate=1.-smoothstep(.69,.885,u);
+            vec2 pitch=vec2(9./axis.y,24./6.2);
+            vec2 grid=vec2(8.+9.*t,12.+(fold-.09)*pitch.y);
+            float amount=facial.x*smoothstep(.3,1.45,above)*gate;
+            field+=patchAt(grid,base+6,amount,pitch,surface.z);
+            pitch.y=24./9.;
+            grid.y=12.+(p.y-ridge(p,s).x-3.05)*pitch.y;
+            field+=patchAt(grid,base+7,facial.y*gate,pitch,surface.z);
+        }
+    }
+    return field;
+}
+
+// Sample the deformed orbital surface towards the key. Approximate
+// an area light by smoothing the largest slope along a short ray.
+float solidHeight(vec2 p,float s){
+    ivec2 size=textureSize(membraneMap,0);
+    int h=size.y/2;
+    vec2 ij=clamp(p+vec2(.5*float(size.x-1),11.),vec2(0.),vec2(size.x-2,h-2));
+    ivec2 a=ivec2(ij)+ivec2(0,s<0.?0:h);
+    vec2 f=fract(ij);
+    vec2 z=vec2(texelFetch(membraneMap,a,0).r,texelFetch(membraneMap,a+ivec2(0,1),0).r);
+    vec2 w=vec2(texelFetch(membraneMap,a+ivec2(1,0),0).r,texelFetch(membraneMap,a+ivec2(1),0).r);
+    return dot(mix(z,w,f.x),vec2(1.-f.y,f.y));
+}
+float blockedSky(vec2 p,float s,float height,float penumbra){
+    float r=max(length(sun.xy),.04);
+    vec2 direction=sun.xy/r;
+    float horizon=-2.;
+    for(int j=0;j<4;j++){
+        float d=1.6+float(j)*(1.05+.47*float(j));
+        horizon=max(horizon,(solidHeight(p+d*direction,s)-height)/d);
+    }
+    return smoothstep(-.46*penumbra,.53*penumbra,r*horizon-sun.z);
 }
 
 vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
@@ -407,7 +531,12 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     float membrane=0.;
     vec3 material=vec3(0.);
     if(skinContact)membrane=membraneZ(p,s,h,taps,material);
-    SkinField k=tissueAt(p,t,s,g,lid,C,membrane);
+    vec4 attachmentState=attachment(t,s);
+    SkinField k=tissueAt(p,t,s,g,lid,C,membrane,attachmentState);
+    vec3 foldSlope;
+    vec3 local=localSkin(p,t,s,-edge.y,k.fold,-edge.x,attachmentState,foldSlope);
+    // Include the changing tangent of the lower lid in both axes.
+    foldSlope.xy=vec2(dFdx(local.r),dFdy(local.r))/pixel();
     // Wide shots can reuse the quad gradients. Take them while every lane
     // is still active. The close-up and curvature views retain the four
     // finite differences, in model space, even with a supersampled buffer.
@@ -456,6 +585,8 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     vec4 crease=compressionAt(face,bridgeSlope);
     centerUv+=crease.gb/vec2(38.,-33.);
 #endif
+    uv.y-=local.g/32.;
+    centerUv.y-=local.g/33.;
     vec2 ux=dFdx(uv), uy=dFdy(uv),cx=dFdx(centerUv),cy=dFdy(centerUv);
     if(fade<.0001 || (diagnostic<.5 && finish.x<=0.)) return vec3(0.);
     if(min(edge.x,edge.y)>max(.15,pixel())) return vec3(0.);
@@ -467,10 +598,10 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     {
         vec2 ex=vec2(h,0.);
         float dt=h*s/widthOf(s);
-        float xl=tissueAt(p-ex,t-dt,s,g,margin(t-dt,s,g),C,taps.x).z;
-        float xr=tissueAt(p+ex,t+dt,s,g,margin(t+dt,s,g),C,taps.y).z;
-        float yd=tissueAt(p-ex.yx,t,s,g,lid,C,taps.z).z;
-        float yu=tissueAt(p+ex.yx,t,s,g,lid,C,taps.w).z;
+        float xl=tissueAt(p-ex,t-dt,s,g,margin(t-dt,s,g),C,taps.x,attachment(t-dt,s)).z;
+        float xr=tissueAt(p+ex,t+dt,s,g,margin(t+dt,s,g),C,taps.y,attachment(t+dt,s)).z;
+        float yd=tissueAt(p-ex.yx,t,s,g,lid,C,taps.z,attachmentState).z;
+        float yu=tissueAt(p+ex.yx,t,s,g,lid,C,taps.w,attachmentState).z;
         slope=.5*vec2(xr-xl,yu-yd)/h;
         lap=(xl+xr+yd+yu-4.*k.z)/(h*h);
     }
@@ -480,6 +611,9 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     slope+=bridgeSlope.xy;
     lap+=bridgeSlope.z;
 #endif
+    k.z+=local.r;
+    slope+=foldSlope.xy;
+    lap+=foldSlope.z;
     vec3 cleanN=normalize(vec3(-slope,1.));
 
     vec3 map=textureGrad(skinMap,uv,ux,uy).rgb;
@@ -550,6 +684,13 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     float section=k.fold*foldNormal.y;
     float shade=bell((section+shift)/radius)*(1.-smoothstep(-.21,.47,section));
     float foldLight=exp(-layers.w*upperShade.y*rollDepth*(.14+1.23*elevation)*shade*(1.-.25*upperSoftness));
+    if(volumetric){
+        float overlap=smoothstep(.15,2.4,p.y-lid.x)*(1.-smoothstep(.72,1.08,abs(t)));
+        float shelter=0.;
+        if(overlap>0.&&p.y<24.&&layers.w>0.)shelter=blockedSky(p,s,k.z,blur);
+        float micro=.62*rollDepth*(.12+.78*elevation)*shade;
+        foldLight=exp(-layers.w*upperShade.y*(micro+.69*overlap*shelter));
+    }
     // A soft short shadow on the cheek, directed away from the source.
     float offset=k.lowerFold*lowerNormal.y;
     float lift=dot(lowerNormal,sun.xy);
@@ -558,11 +699,11 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
         .39*bell(offset/1.72),k.cheekBlend);
     float loDim=k.lowerWeight*layers.w;
     foldLight*=exp(-loDim*(.116+.54*abs(lift))*loCast);
-    // Area light visibility from the brow ridge. Use a broad penumbra
-    // over the upper orbit. None of the attenuation travels with the lid.
+    // The broad ambient shelter under the orbital ridge remains when
+    // the lid unfolds. Direct shadowing follows the mobile surface.
     float skull=p.x*s/14.15;
     vec4 arc=ridge(p,s);
-    float browY=arc.x;
+    float browY=arc.x+(volumetric?.35*attachmentState.x:0.);
     float widthRatio=arc.y/6.35;
     float slopeY=max(0.,sun.y)/max(.47,sun.z);
     float recess=max(0.,faceBase(skull,browY,arc,s)-k.z);
@@ -572,7 +713,11 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     float orbitLight=exp(-socketShade*layers.w*coverSky*min(arc.z,2.)*
         (.36+.9*shadeBrow)*smoothstep(.0,4.2,toRidge));
     float cavity=(.96-.29*upperSoftness)*k.crease+.28*k.flex*bell((section+.15)/(1.23+.68*upperSoftness));
-    float folds=exp(-upperShade.x*cavity-loDim*loCavity-.34*k.orbitalShade-.21*k.wrinkle-.63*k.inner);
+    if(volumetric){
+        orbitLight=mix(orbitLight,1.,.34*(1.-smoothstep(8.,14.,toRidge)));
+        cavity*=.72+.16*sat(attachmentState.y-1.);
+    }
+    float folds=exp(-upperShade.x*cavity-loDim*loCavity-.34*k.orbitalShade-.21*k.wrinkle-(volumetric?.35:.63)*k.inner);
     float ao=mix(1.,folds*(1.-rootShade)*(1.-edgeShade),layers.w)*orbitLight;
     float noseShade=.15+.57*smoothstep(-.42,.84,s*sun.x+.42*sun.y);
     ao*=exp(-layers.w*k.tearTrough*noseShade);
@@ -587,16 +732,36 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
     ao=mix(ao,1.,medial)*exp(-layers.w*min(orbit.y,1.6)*sidewall*
         (.44+.42*sat(-s*smoothstep(0.,3.,abs(face.x))*sun.x+.12*sun.y)));
 #ifdef BROW_MOTION
-    ao*=exp(-1.04*layers.w*crease.a);
+    ao*=exp(-.78*layers.w*crease.a);
 #endif
+    // The local concavity shadows the recessed side only. Retain the
+    // independent contact control at the upper insertion.
+    float upperSeat=k.upper*bell(k.fold/1.76);
+    ao*=exp(-layers.w*local.b*mix(1.3,1.94*upperShade.x,upperSeat));
     foldLight=mix(foldLight,1.,medial);
     float nl=dot(N,sun);
-    float wrap=complexion.w*(.24+.14*softness);
+    // Broader than a pore or a fold, the cheek, bridge and outer wall
+    // receive the key according to their orientation in skull space.
+    float broadForm=sat(faceForm.x+faceForm.y+faceForm.z)*smoothstep(.4,4.6,d);
+    float wrap=complexion.w*(.24+.14*softness)*(1.-.62*broadForm);
     float diffuse=sat((nl+wrap)/(1.+wrap));
     vec3 scatter=vec3(.126,.038,.019)*complexion.w*bell((nl+.14)/(.32+.17*softness));
     float broad=clamp(1.+.49*sun.x*p.x/14.+.19*sun.y*p.y/8.,.47,1.32);
     broad=mix(broad,.90+.1*sun.y,medial);
-    vec3 skin=base*(vec3(.144,.151,.166)+(.77*diffuse*foldLight+scatter*mix(.56,1.,foldLight))*broad)*ao;
+    // One illumination gradient in face space. Both orbits see the same
+    // source. The large change in incidence comes from the actual normal.
+    float keyFalloff=clamp(1.02+.46*sun.x*face.x/46.+.12*sun.y*face.y/13.,.48,1.48);
+    broad=mix(broad,keyFalloff,sat(.78*faceForm.x));
+    // Approximate a nearby softbox. The inverse-square falloff is driven
+    // by the rendered surface, including moving brow and cheek volumes.
+    float range=clamp((k.z-sphere.x)/34.,-.51,.20);
+    broad*=mix(1.,1./sq(1.-range),broadForm);
+    // The nasal root and upper orbit obscure part of the overhead light.
+    float skyFill=1.+broadForm*(.39*cleanN.y+.30*cleanN.z-.41);
+    float oblique=pow(max(0.,dot(cleanN,sun)),2.);
+    float shelter=smoothstep(.4,4.,recess)*bell((p.y+1.)/8.4);
+    broad*=1.+broadForm*(.36*(oblique-.46)-.24*shelter*layers.w);
+    vec3 skin=base*(vec3(.144,.151,.166)*skyFill+(.77*diffuse*foldLight+scatter*mix(.56,1.,foldLight))*broad)*ao;
     // La peau tendue reçoit moins de lumière indirecte sous le bombé.
     if(closing>0.){
         float lambert=sat((nl+.14*wrap)/(1.+.14*wrap));
@@ -638,7 +803,7 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
         float show=smoothstep(.0,.32,fade);
         if(diagnostic<1.5) return vec3(.38)*(.22+.78*foldLight*sat((dot(cleanN,sun)+.26)/1.26))*ao*show;
         if(diagnostic<2.5) return pow(.5+.5*N,vec3(2.))*show;
-        if(diagnostic<3.5) return vec3(sq(sat((k.z-sphere.x+9.)/17.)))*show;
+        if(diagnostic<3.5) return vec3(sq(faceDepth(k.z)))*show;
         if(diagnostic<4.5) return vec3(sq(.5-.5*lap/(abs(lap)+.65)))*show;
         if(diagnostic<5.5) return spec*show;
         if(diagnostic<6.5) return vec3(sq(rough))*show;
@@ -660,8 +825,15 @@ vec3 dermis(vec2 p,float t,float s,vec4 g,vec2 edge) {
         skin=skin*trans+vec3(.011,.006,.003)*(1.-trans)*(.4+.6*diffuse)*ao;
         spec*=trans;
     }
+    // Broad broken sheen over the malar eminence and frontal bone.
+    float cheekLight=bell((p.y+11.-.17*p.x*s)/5.8)*bell((p.x*s-4.8)/13.);
+    float convex=faceForm.z*cheekLight+.42*faceForm.x*bell((toRidge+1.)/4.6);
+    spec+=vec3(.126,.097,.079)*min(1.5,convex)*broadForm*pow(sat(dot(cleanN,H)),14.)*
+        ao*complexion.y*(.83+.58*roughSignal+min(.6,abs(pore)*4.));
     float lining=wet*bell((d-.29)/.42)*(1.-k.upper)*k.span*finish.z;
     skin+=vec3(.079,.039,.028)*lining*sat(1.-.47*abs(t))*(.9+.3*roughSignal);
     surround=mix(surround,.80,medial);
+    float envelope=.96-.08*smoothstep(5.,21.,abs(face.y))-.17*smoothstep(32.,53.,abs(face.x));
+    surround=mix(surround,envelope,.64*faceForm.w);
     return (skin+spec)*sq(fade)*surround*finish.x;
 }

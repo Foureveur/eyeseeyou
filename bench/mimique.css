@@ -13,7 +13,17 @@ section{display:flex;flex-direction:column;min-width:0;background:#050505}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 #tools,#legend,#status{position:absolute;left:24px;right:24px}
 #tools{display:flex;flex-wrap:wrap;gap:5px;top:17px}
-#smooth[aria-pressed=true]{color:var(--gold);background:none;text-decoration:underline}
+#photoTools,#meshTools{display:contents}
+#sheet{touch-action:none;cursor:grab;background:var(--deep)}
+#sheet:active{cursor:grabbing}
+#sheet:focus-visible{outline-offset:-3px}
+#stressScale{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:11px;color:var(--soft)}
+#stressScale i{width:clamp(60px,10vw,140px);height:7px;background:linear-gradient(to right,#294055,#418884,#edc796,#ed7251)}
+#meshHint{color:var(--gold);font-size:13px}
+#regions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
+#regions button{padding-inline:2px;white-space:nowrap;font-size:10px}
+#cornerSliders .active{color:var(--gold)}
+#noCorner[aria-pressed=true],#smooth[aria-pressed=true]{color:var(--gold);background:none;text-decoration:underline}
 #legend{bottom:15px;color:var(--soft);font-size:11px;pointer-events:none}
 #measure{color:var(--gold)}
 #status{top:48%;text-align:center}
@@ -54,11 +64,14 @@ h1{font:500 30px/1.12 system-ui,sans-serif;letter-spacing:-.04em;margin:8px 0 22
  section{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--line)}
  #stage{min-height:0;flex:none;height:clamp(195px,37svh,445px)}
  .deck,aside{padding:12px 15px}
+ #cornerSliders .param:not(.active){display:none}
+ #cornerSliders .param.active{min-height:40px}
  aside{overflow:visible;border:none}
  #tools,#legend{left:12px;right:12px;font-size:10px}#tools{top:8px}#legend{bottom:6px}
  .timeline,.compare{gap:6px}button,select{font-size:10px;padding:9px 6px}
  #play{min-width:60px}.compare{margin-top:8px}#help{display:none}
  #tools button{padding:6px 4px;font-size:9px}#modes{gap:3px}#modes button{padding-inline:3px}
+ #stressScale{font-size:10px;gap:4px}#stressScale i{width:clamp(42px,16vw,100px)}
  .label{font-size:10px}h1{font-size:25px;margin:4px 0 13px}
 }
 @media(max-width:375px){header b,header i{display:none}.compare{flex-wrap:wrap}#modes{min-width:100%}#blind{width:100%}}
