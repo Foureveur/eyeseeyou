@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0c0d">
+  <title>EyeSeeYou · Micro-inflexions</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="mimique.css">
+</head>
+<body>
+  <header><span><svg width="32" height="19" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z" fill="none" stroke="currentColor"/><circle cx="21" cy="12" r="6" fill="currentColor"/></svg> EYESEEYOU <i> / </i> <b>Étude 02</b></span>
+    <span><a href="../films.html#glabelle">Films ↗</a><a id="lab" href="../?lab=glabella">Labo V5.9.0 ↗</a></span></header>
+  <main>
+    <section>
+      <div id="stage">
+        <canvas aria-label="Rendu animé des tissus et des paupières"></canvas>
+        <div id="tools">
+          <button id="bridge" aria-pressed="false">Glabelle</button>
+          <button id="zoom" aria-pressed="false">Gros plan</button>
+          <button id="clay" aria-pressed="false">Argile</button>
+          <button id="raking" aria-pressed="false">Lumière rasante</button>
+          <button id="hair" aria-pressed="false">Sans poils</button>
+        </div>
+        <p id="status" role="status">Préparation des tissus…</p>
+        <div id="legend"><span id="event"></span><span id="measure"></span></div>
+      </div>
+      <div class="deck">
+        <div class="timeline"><button id="play">Lecture</button><button id="again" aria-label="Rejouer depuis le début" title="Rejouer depuis le début">↺</button>
+          <input type="range" min="0" max="2600" step="1" id="time" aria-label="Position en millisecondes">
+          <output for="time" id="clock"></output>
+          <select id="rate" aria-label="Vitesse de lecture"><option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option></select>
+        </div>
+        <div class="compare">
+          <div class="group" id="modes" aria-label="Contribution au geste">
+            <button data-mode="base">Regard seul</button><button data-mode="brows">+ Sourcils</button><button data-mode="full">+ Paupières</button>
+          </div>
+          <button id="blind" aria-pressed="false">Essai à l’aveugle</button>
+        </div>
+        <p id="help">À l’arrêt, alterne les trois versions. La fixation et la lumière restent identiques.</p>
+      </div>
+    </section>
+    <aside>
+      <p class="label">Partiqle Studio · R&amp;D</p>
+      <h1>Micro-inflexions</h1>
+      <div id="editor">
+        <div id="gestures" class="group" aria-label="Séquence"></div>
+        <p id="about"></p>
+        <div class="line"><h2>Interprétation</h2><button class="link" id="reset">Rétablir</button></div>
+        <div id="mix"></div>
+        <div class="line"><h2>Entre les sourcils</h2><button class="link" id="smooth" aria-pressed="false">Sans plis</button></div>
+        <div id="folds"></div>
+        <div class="line"><h2>Déplacement visé</h2><button class="link" id="peak">Voir le sommet</button></div>
+        <div id="zones"></div>
+        <div class="line"><h2>Temps du geste</h2></div>
+        <div id="speed"></div>
+        <p>Les amplitudes sont des choix de sculpture. Cet essai ne modifie pas les réglages de la pièce.</p>
+      </div>
+      <div id="trial" hidden>
+        <h2>Trois lectures</h2>
+        <p>Regarde les trois versions dans l’ordre que tu veux. Laquelle te donne le plus l’impression que le regard te répond ?</p>
+        <div class="group" id="letters"></div>
+        <button id="reveal">Révéler les variantes</button>
+        <p id="result" aria-live="polite"></p>
+        <p>Aucune réponse n’est collectée. Tu peux aussi ne percevoir aucune différence.</p>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="mimique.mjs"></script>
+</body></html>

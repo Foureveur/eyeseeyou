@@ -1,0 +1,154 @@
+import {contour} from '../src/render/contour.js'
+import {tets,row,layer,nz} from '../src/render/solid.js'
+
+// Section the actual tetrahedra, including those cut by the lash boundary.
+// Never fill between separate facets across the palpebral opening.
+function section(sim,c,y){
+  const patches=Array.from({length:nz-1},()=>[])
+  const traces=Array.from({length:nz},()=>[])
+  const dots=Array.from({length:nz},()=>[])
+  const fibres=[]
+  let ridge=null
+  for(const s of [-1,1]){
+    const {cx,cy}=contour(c,s)
+    const plane=y-cy
+    for(const lid of s<0?sim.lids.slice(0,2):sim.lids.slice(2,4)){
+      const p=lid.positions
+      const below=[],above=[],cache=new Map()
+      function edge(a,b){
+        const id=a*p.length+b
+        if(cache.has(id))return cache.get(id)
+        const t=(plane-p[a+1])/(p[b+1]-p[a+1])
+        const x=cx+s*(p[a]+t*(p[b]-p[a]))
+        const z=p[a+2]+t*(p[b+2]-p[a+2])
+        const k=Math.floor(a/layer)
+        const surface=k===Math.floor(b/layer)?k:-1
+        const column=a%row===b%row?a%row:-1
+        const hit={x,z,surface,column}
+        if(surface>=0&&column>=0)dots[surface].push(hit)
+        cache.set(id,hit)
+        return hit
+      }
+      // Most cells sit wholly above or below the plane.
+      for(let i=0;i<tets.length;i+=4){
+        const lower=p[tets[i]+1]<plane
+        if(lower===(p[tets[i+1]+1]<plane)&&lower===(p[tets[i+2]+1]<plane)&&
+           lower===(p[tets[i+3]+1]<plane))continue
+        below.length=above.length=0
+        for(let j=i;j<i+4;j++){
+          const a=tets[j]
+          // Count coplanar vertices on only one side of the cut.
+          if(p[a+1]<plane)below.push(a)
+          else above.push(a)
+        }
+        const [a,b]=below,[u,v]=above
+        const face=below.length===1?above.map(n=>edge(a,n)):
+          above.length===1?below.map(n=>edge(n,u)):
+          [edge(a,u),edge(a,v),edge(b,v),edge(b,u)]
+        // Common winding lets the canvas fill adjacent patches in one pass
+        // without dark antialiasing seams along internal tetrahedron edges.
+        let area=0
+        for(let j=0;j<face.length;j++){
+          const A=face[j],B=face[(j+1)%face.length]
+          area+=A.x*B.z-B.x*A.z
+          if(A.surface>=0&&A.surface===B.surface){
+            traces[A.surface].push([A,B])
+            if(A.surface===nz-1&&A.x*B.x<=0){
+              const z=A.x===B.x?Math.max(A.z,B.z):A.z-A.x*(B.z-A.z)/(B.x-A.x)
+              if(ridge===null||z>ridge)ridge=z
+            }
+          }
+          if(A.column>=0&&A.column===B.column)fibres.push([A,B])
+        }
+        if(Math.abs(area)<1e-10)continue
+        const first=Math.min(tets[i],tets[i+1],tets[i+2],tets[i+3])
+        patches[Math.floor(first/layer)].push(area<0?face.reverse():face)
+      }
+    }
+  }
+  return {patches,traces,dots,fibres,ridge}
+}
+
+// Horizontal X/Z section in the face frame, with identical X and Z scales.
+export function nasalCut(ctx,w,h,sim,c,y){
+  if(w<=0||h<=0)return
+  const {patches,traces,dots,fibres,ridge}=section(sim,c,y)
+  const reach=Math.max(15,c.distance/2-7)
+  let front=21,back=3
+  for(const bands of patches)for(const patch of bands)for(const {x,z} of patch){
+    if(Math.abs(x)>reach+2)continue
+    front=Math.max(front,z+1)
+    back=Math.min(back,z-1)
+  }
+  const scale=Math.max(.01,Math.min(w/(2*reach),(h-68)/(front-back)))
+  const zMid=(front+back)/2
+  const X=x=>w*.5+x*scale,Y=z=>h*.5-(z-zMid)*scale
+  const line=(x,y,u,v)=>{ctx.moveTo(x,y);ctx.lineTo(u,v)}
+  function stroke(color,width=1){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
+  }
+  ctx.save()
+  ctx.lineJoin='round'
+  ctx.font=(w<420?'10px':'11px')+' Space, monospace'
+  const step=scale<5?5:1
+  const halfX=Math.ceil(w/(2*scale*step)),halfZ=Math.ceil(h/(2*scale*step))
+  for(let i=-halfX;i<=halfX;i++){
+    const u=Math.round(X(i*step))+.5
+    ctx.beginPath();line(u,0,u,h);stroke(i*step%5?'#16181a':'#222529',.8)
+  }
+  for(let j=-halfZ;j<=halfZ;j++){
+    const z=(Math.round(zMid/step)+j)*step,v=Math.round(Y(z))+.5
+    ctx.beginPath();line(0,v,w,v);stroke(z%5?'#16181a':'#222529',.8)
+  }
+  const mid=X(0)
+  ctx.setLineDash([3,5])
+  ctx.beginPath();line(mid,25,mid,h-23);stroke('#9acfd67a')
+  ctx.setLineDash([])
+  for(const [k,band] of patches.entries()){
+    ctx.beginPath()
+    for(const face of band){
+      ctx.moveTo(X(face[0].x),Y(face[0].z))
+      for(let i=1;i<face.length;i++)ctx.lineTo(X(face[i].x),Y(face[i].z))
+      ctx.closePath()
+    }
+    ctx.fillStyle=k===nz-2?'#cc8d62':'#8c4336'
+    ctx.fill()
+  }
+  function segments(edges,color,width){
+    ctx.beginPath()
+    for(const [a,b] of edges)line(X(a.x),Y(a.z),X(b.x),Y(b.z))
+    stroke(color,width)
+  }
+  segments(fibres,'#542914',.9)
+  for(const [k,edges] of traces.entries()){
+    const color=k===nz-1?'#fbd093':k?'#f58b64':'#d99e83'
+    segments(edges,color,k===nz-1?1.9:1.2)
+    for(const {x,z} of dots[k]){
+      ctx.beginPath();ctx.arc(X(x),Y(z),k===nz-1?2.45:1.65,0,Math.PI*2)
+      ctx.fillStyle=color;ctx.fill();stroke('#6b3f2a',.8)
+    }
+  }
+  ctx.textAlign='center'
+  if(ridge!==null){
+    const v=Y(ridge)
+    ctx.beginPath();line(mid,25,mid,v-5);stroke('#efbb82',1)
+    ctx.beginPath();ctx.arc(mid,v,3,0,Math.PI*2)
+    ctx.fillStyle='#ffdaa8';ctx.fill();stroke('#6b3f2a')
+    ctx.fillText('Arête · Z '+ridge.toFixed(2).replace('.',',')+' mm',mid,16)
+  }else{
+    ctx.fillStyle='#aaaeb0';ctx.fillText('Axe médian',mid,16)
+  }
+  ctx.fillStyle='#aaaeb0'
+  ctx.fillText('X = 0',mid,h-10)
+  ctx.textAlign='left'
+  ctx.fillText('G',9,16)
+  ctx.fillText('5 mm',9,h-22)
+  ctx.beginPath()
+  line(9,h-17,9,h-13);line(9,h-13,9+5*scale,h-13);line(9+5*scale,h-13,9+5*scale,h-17)
+  stroke('#aaaeb0')
+  ctx.textAlign='right'
+  ctx.fillText('D',w-9,16)
+  ctx.fillText('Avant ↑',w-9,h-10)
+  ctx.restore()
+  return {outer:traces[nz-1],inner:traces[0]}
+}
