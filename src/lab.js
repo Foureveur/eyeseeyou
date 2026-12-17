@@ -1,3 +1,4 @@
+import {mountStage} from './home.js?v=1'
 import {resetMissing} from './cranial.js'
 import {installDrawing} from './drawing.js'
 import {controls} from './controls.js'
@@ -38,9 +39,10 @@ export function laboratory(app){
   let captured=null, cut=.5, focusTab='mind', lastTap=-Infinity
   const history=[],ws=new Workspace(app.bench)
   let side=-1,syncDrawing,tool
-  const draft=ws.restore()
+  const draft=app.compare?null:ws.restore()
   if(draft&&resetMissing(draft))notify('Base locale absente · retour au scanner de référence')
   if(draft)app.configure({...draft,reduced:app.reduced||draft.reduced})
+  if(app.home&&c.mode!=='interactive')app.configure({mode:'interactive'},app.preset)
   function selectSide(s){side=s;sync()}
   function focusBrow(s){
     if(tool.mode==='shape')return tool.brow(s)
@@ -98,6 +100,13 @@ export function laboratory(app){
     el('hold').textContent=captured?'Libérer A':'Figer A'
     el('hold').setAttribute('aria-pressed',String(!!captured))
     const {state,message}=cam.status
+    const cameraOn=['live','starting'].includes(state)
+    el('pointerMode').setAttribute('aria-pressed',String(app.followPointer&&!app.paused))
+    el('pointerMode').lastChild.textContent=app.paused?'Reprendre':'Pointeur'
+    el('autoMode').setAttribute('aria-pressed',String(c.mode==='auto'))
+    el('cameraMode').setAttribute('aria-pressed',String(cameraOn))
+    el('cameraMode').querySelector('span').textContent=cameraOn?'Couper':'Caméra'
+    document.body.classList.toggle('using-pointer',app.followPointer)
     el('cam').textContent=['live','starting'].includes(state)?'Couper la caméra':'Activer la caméra'
     el('cameraNote').textContent=state==='off'?'Sans caméra, le regard suit le pointeur puis retrouve son autonomie.':message
     el('optical').hidden=state!=='live'
@@ -337,14 +346,19 @@ export function laboratory(app){
   }
 
   function show(value){
-    el('hint').hidden=true
+    app.stage?.closeMenu()
+    app.editing=value
+    el('quick').hidden=value||!app.home
     el('hud').hidden=el('lab').hidden=!value
     document.body.classList.toggle('editing',value)
     if(!value){endTool();clearComparison()}
     app.invalidate()
     sync()
   }
-  function toggle(){show(!visible('lab'))}
+  function toggle(){
+    if(app.stage?.six){el('openSix').click();return}
+    show(!visible('lab'))
+  }
   function pause(){if(app.sculpting)return;if(tool.mode)endTool();else app.pause(!app.paused);sync()}
   function step(){if(app.sculpting)return;app.pause(true);app.advance();sync()}
   function blink(){if(!app.sculpting&&c.mode!=='manual'){app.blink();if(app.paused)app.advance()}}
@@ -390,7 +404,24 @@ export function laboratory(app){
     out.toBlob(blob=>download(blob,name))
   }
   click('play',pause);click('step',step);click('blink',blink);click('full',fullscreen)
-  click('hold',hold);click('snap',snap); click('hint',toggle);click('close',toggle)
+  click('hold',hold);click('snap',snap); click('close',toggle)
+  function choose(mode,camera=false){
+    if(!camera&&['live','starting'].includes(cam.status.state))cam.stop()
+    app.pause(false)
+    app.configure(camera?{mode,tracking:true}:{mode},app.preset)
+    sync()
+  }
+  click('pointerMode',()=>choose('interactive'))
+  click('autoMode',()=>choose('auto'))
+  click('cameraMode',()=>{
+    if(['live','starting'].includes(cam.status.state))choose('interactive')
+    else{choose('interactive',true);cam.start()}
+  })
+  click('advanced',()=>{
+    ws.expert=true
+    show(true)
+    el('close').focus({preventScroll:true})
+  })
   click('cam',()=>{
     if(['live','starting'].includes(cam.status.state))cam.stop()
     else cam.start()
@@ -401,6 +432,7 @@ export function laboratory(app){
       e.preventDefault();goBack(!e.shiftKey);return
     }
     if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(app.stage&&!app.editing&&app.stage.shortcut(e.key)){e.preventDefault();return}
     // Space must not re-activate a still-focused sculpture button either.
     if(app.sculpting&&e.key===' '&&e.target===el('sculpt')){e.preventDefault();return}
     if(e.repeat)return
@@ -413,7 +445,10 @@ export function laboratory(app){
     if(captured){if(e.buttons||e.type==='pointerdown')split(x);return}
     if(tool.move(e)||app.sculpting)return
     if(c.mode==='manual'&&e.buttons)change({x:2*x-1,y:1-2*y},null,'pointer')
-    else if(c.mode==='interactive')app.point(2*x-1,1-2*y)
+    else if(c.mode==='interactive'){
+      if(app.compare&&app.paused&&e.type==='pointerdown'){app.pause(false);sync()}
+      app.point(2*x-1,1-2*y)
+    }
   }
   canvas.addEventListener('pointermove',point)
   canvas.addEventListener('pointerdown',e=>{
@@ -450,6 +485,7 @@ export function laboratory(app){
     selectAll('#scope polyline').forEach((line,i)=>line.setAttribute('points',history.map((f,j)=>
       (300-3.75*(history.length-j-1))+','+(24-23*f[i?'x':'y'])).join(' ')))
   }
+  if(app.home)app.stage=mountStage(app,notify)
   showTab('mind')
   sync()
   return {show,refresh,sync,openTab(tab,expert){
@@ -473,10 +509,5 @@ export function laboratory(app){
       showTab('light')
       el('upperShadows').querySelector('details').open=true
     }else if(['body','pupil','light','mind','view'].includes(tab))showTab(tab)
-  },hint(){
-    if(matchMedia('(pointer:coarse)').matches)el('hint').textContent='Touchez deux fois pour ouvrir le laboratoire'
-    el('hint').hidden=false
-    setTimeout(()=>el('hint').style.opacity=0,4200)
-    setTimeout(()=>el('hint').hidden=true,5300)
   }}
 }

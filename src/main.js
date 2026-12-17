@@ -6,13 +6,17 @@ import { frown } from './presence/mimic.js'
 import { deformBrow } from './render/brow-motion.js'
 import { VisitorCamera } from './vision/index.js'
 import { defaults, lights, normalize } from './config.js'
-import { laboratory, notify } from './lab.js'
+import { laboratory, notify } from './lab.js?home=1'
 import { sculptureConfig, sculptureFrame } from './workspace.js'
 import { Rhythm } from './rhythm.js'
 import { visitorTarget } from './calibration.js'
 
 const query=new URLSearchParams(location.search)
 const bench=query.has('bench')
+const home=!bench&&!query.has('lab')&&!query.has('installation')
+const compare=home&&query.has('compare')
+const center={x:0,y:0,kind:'pointer',near:.15}
+let aimX=0,aimY=0
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const canvas=document.getElementById('scene')
 const rhythm=new Rhythm(devicePixelRatio)
@@ -23,7 +27,8 @@ let paused=false, sculpting=false
 let dirty=true, lost=false, last=0, updated=0, pointer=null
 let source='Autonome', cpu=0, submissions=0
 let seed=bench?431:crypto.getRandomValues(new Uint32Array(1))[0]
-const cam=new VisitorCamera({random:stream(seed ^ 0x9e3779b9),mind:()=>frame,onStatus:({state})=>{
+const cam=new VisitorCamera({random:stream(seed ^ 0x9e3779b9),mind:()=>frame,onStatus:({state,message})=>{
+  if(home&&state==='error')notify(message)
   if(state!=='live'){
     cam.setReflection(false)
     c.reflection=false
@@ -34,7 +39,7 @@ const cam=new VisitorCamera({random:stream(seed ^ 0x9e3779b9),mind:()=>frame,onS
 function observation(){
   const active=c.mode==='interactive'
   const visitor=active?cam.sample():null
-  const mouse=active&&pointer&&performance.now()-pointer.at<4500?pointer:null
+  const mouse=app.followPointer?(pointer??center):active&&pointer&&performance.now()-pointer.at<4500?pointer:null
   const target=visitor?visitorTarget(visitor,c):mouse
   source=c.mode==='manual'?'Manuel':visitor?'Visiteur':mouse?'Pointeur':'Autonome'
   const light=cam.metrics.brightness??Math.min(1,.45*2**c.ev)
@@ -42,12 +47,33 @@ function observation(){
 }
 function advance(dt=1/60){
   if(sculpting)return
-  frame=frown(engine.step(dt,observation(),{...c,manual:c.mode==='manual'?c:null}),c)
+  const input=observation()
+  let pose=engine.step(dt,input,{...c,manual:c.mode==='manual'?c:null})
+  if(compare&&paused&&!app.editing)pose=engine.snapshot({x:0,y:0,near:0,blink:0,pupil:c.pupil},c)
+  else if(app.followPointer){
+    // Pin only the binocular target. The regular snapshot keeps convergence,
+    // blinks, lid motion, tremor and the pupillary response alive.
+    const gain=-Math.expm1(-dt/.055)
+    aimX+=(input.target.x-aimX)*gain
+    aimY+=(input.target.y-aimY)*gain
+    const motor=engine.motor
+    motor.commonX=aimX
+    motor.commonY=motor.lidY=aimY
+    motor.near=center.near
+    pose=engine.snapshot(null,c)
+  }else{
+    aimX=pose.x
+    aimY=pose.y
+  }
+  frame=frown(pose,c)
   dirty=true
 }
 function draw(){
   if(lost||!renderer)return
-  renderer.render(app.frame,sculpting?sculptureConfig(c):c,bench?1:rhythm.ratio(c.quality),sculpting?null:cam)
+  const renderConfig=sculpting?sculptureConfig(c):c
+  if(!app.stage?.render(app.frame)){
+    renderer.render(app.frame,app.stage?.framed(renderConfig)??renderConfig,bench?1:rhythm.ratio(c.quality),sculpting?null:cam)
+  }
   submissions++
   dirty=false
 }
@@ -63,7 +89,10 @@ function syncCamera(){
   cam.setReflection(!sculpting&&c.reflection&&cam.status.state==='live')
 }
 const app={
-  config:c,cam,draw,advance,bench,preset:'atelier',
+  config:c,cam,draw,advance,bench,home,compare,preset:'atelier',
+  get followPointer(){
+    return home&&!this.editing&&c.mode==='interactive'&&!['live','starting'].includes(cam.status.state)
+  },
   get frame(){return sculpting?sculptureFrame:frame},
   get paused(){return sculpting||paused},
   get sculpting(){return sculpting},
@@ -133,7 +162,7 @@ async function start(){
   app.restart()
   if(bench)attachBench()
   else if(query.has('lab'))lab.openTab(query.get('lab'),query.has('advanced'))
-  else if(!query.has('installation'))lab.hint()
+  else if(home)lab.show(false)
   if(!bench&&query.has('max'))app.configure({quality:'max'})
   reduced.addEventListener('change',()=>{app.configure({reduced:reduced.matches});lab.sync()})
   new ResizeObserver(()=>app.invalidate()).observe(canvas)

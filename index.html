@@ -7,6 +7,7 @@
   <title>EyeSeeYou V5.15.0 · Partiqle Studio</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="src/lab.css">
+  <link rel="stylesheet" href="src/home.css?v=1">
 </head>
 <body>
   <main>
@@ -15,7 +16,17 @@
     <div id="toolNote" hidden></div>
     <img id="baseline" alt="Capture A de la scène" hidden>
     <div id="divider" hidden></div>
-    <button id="hint" hidden>Déplacez le pointeur <b>·</b> <kbd>L</kbd> Laboratoire</button>
+    <div id="quick" hidden role="group" aria-label="Modes du regard et réglages">
+      <button id="pointerMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 6 18 2.7-7.8L21 10Z"/></svg>Pointeur</button>
+      <button id="autoMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12Q12-3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Autonome</button>
+      <button id="cameraMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3Z"/></svg><span>Caméra</span></button>
+      <i aria-hidden="true"></i>
+      <button id="framing" aria-expanded="false" aria-controls="shots" title="Cadrage · touches 1 à 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg><span>Regard</span></button>
+      <button id="version" aria-pressed="false" title="Comparer avec le visage V6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span><b>V5.15</b><em>V6</em></span></button>
+      <button id="advanced" aria-controls="lab" title="Réglages avancés · L"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Réglages</button>
+      <a id="openSix" hidden href="/v6/?profile=Nova" aria-label="Ouvrir les réglages du visage en V6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg><span>Atelier</span></a>
+      <div id="shots" hidden role="group" aria-label="Cadrages"></div>
+    </div>
     <div id="hud" hidden>
       <header>
         <span><svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z"/><circle cx="21" cy="12" r="7"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>EyeSeeYou <em>V5.15.0</em></span>
@@ -164,6 +175,6 @@
     </div>
   </aside>
   <noscript>Activez JavaScript pour lancer EyeSeeYou.</noscript>
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/main.js?home=1"></script>
 </body>
 </html>
