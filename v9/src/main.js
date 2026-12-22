@@ -276,8 +276,8 @@ function draw(){
     eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],...aperture(side===2?1:-1,pupil)}}),
     mane:styled&&{
       blunt:lerp(.93,.42,c.hairLayers),lagM:rotation(...state.lag,face.joints[1],shift).m4,hairColor:hc,tipColor:hc.map(x=>c.hairTips>0?lerp(x,Math.min(.8,x*3.2+.03),c.hairTips):x*(1+c.hairTips*.7)),grey:c.hairGrey,gloss:c.hairGloss*1.6,
-      flexGain:clamp(c.hairSway,0,1.6)*(c.hairTie===2?.05:1)*(1-.8*c.hairLift),wind:c.hairWind,curl:[mane.shape?.wave||1,mane.shape?.amp??0,c.hairClump,c.hairFrizz],segments:hairSegments(),
-      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth,1.5],kept:lod,wisps:Math.round((state.light?1200:3500)*lod*Math.min(1.4,.75+c.hairFrizz)*c.hairDensity)
+      flexGain:clamp(c.hairSway,0,1.6)*(c.hairTie===2?.05:1)*(1-.8*c.hairLift),wind:c.hairWind,curl:[mane.shape?.wave||1,mane.shape?.amp??0,c.hairClump,c.hairFrizz],segments:hairSegments(),fine:wispSegments(),
+      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth,1.5],kept:lod,under:.62,loose:Math.round((state.light?500:1400)*lod*(.35+c.hairFrizz)*c.hairDensity),wisps:Math.round(strandCount()*lod*c.hairDensity)
     },
     hair:{
       scalp:{density:styled?c.scalp*(1-step(.02,.06,c.hairLength**1.35*.5)):c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
@@ -292,7 +292,11 @@ function draw(){
 }
 // Demi-largeur d'une mèche : étroite pour les coupes courtes et les boucles serrées.
 const lockWidth=()=>{const {wave=0,amp=0,long=.1}=mane.shape??{};return lerp(.0016,.0058,step(.02,.24,long))*lerp(1,.78,amp?step(.13,.20,amp/wave):0)*c.hairWidth/Math.sqrt(lod*(state.light?.6:1))}
-const hairSegments=()=>{const {wave=0,long=.1}=mane.shape??{};return Math.round(clamp(Math.max(10+long*40,wave?long/wave*8:0),10,state.light?40:72)/2)*2}
+// Budget fixe de triangles : plus les cheveux demandent de segments, moins on en dessine.
+const strandCount=()=>Math.min(state.light?9000:34000,(state.light?90000:480000)/wispSegments())
+const hairSegments=()=>{const {wave=0,long=.1}=mane.shape??{};return Math.round(clamp(Math.max(10+long*40,wave?long*1.35/wave*(c.hairCurl>.5?11:8):0),10,state.light?48:96)/2)*2}
+// Droit, un cheveu se contente de moitié moins de points ; bouclé, il lui les faut tous.
+const wispSegments=()=>c.hairCurl>.25?hairSegments():hairSegments()>>1
 function resize(){
   const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2)*({auto:scale,haute:1,max:1.35}[c.quality]??1)
   const w=Math.max(2,Math.round(r.width*d)),h=Math.max(2,Math.round(r.height*d))

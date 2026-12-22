@@ -572,7 +572,7 @@ vec3 strandLight(vec3 c,vec3 X,vec3 N,vec3 V,float sh,float ao,float shift,float
 }
 `
 export const cardFS=head+light+fibre+cardAlpha+`
-in vec3 P,T,S,N;in vec2 uv;in float arc,lamp,buried,tone,side,tail,brief;uniform float soft;
+in vec3 P,T,S,N;in vec2 uv;in float arc,lamp,buried,tone,side,tail,brief;uniform float soft,under;
 void main(){
   vec4 k=texture(cards,uv,-1.3);float a=body(k,uv,arc,tail);
   // Vers la pointe, la mèche se défait en cheveux fins et transparents ; sans quoi chaque bout dessine une écaille.
@@ -584,26 +584,36 @@ void main(){
   // Vue dans son axe, une mèche courte ne renvoie presque plus de reflet : ses voisines le masquent.
   float lean=smoothstep(.25,.80,abs(dot(normalize(T),V)))*brief;
   vec3 r=strandLight(pigment(clamp((k.g-.5)*1.15+.5+(tone-.5)*.08,0.,1.),tail),X,n,V,lamp,ao,(tone-.5)*.03+(k.g-.5)*.10,gloss*(1.-.65*lean));
-  r*=smoothstep(.05,.20,P.y);oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*(soft>.5?al:1.),al);oAlbedo=vec4(0,0,0,al);
+  r*=smoothstep(.05,.20,P.y)*under;oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*(soft>.5?al:1.),al);oAlbedo=vec4(0,0,0,al);
 }`
 export const wispVS=head+`
 layout(location=0) in vec2 corner;
 `+guided+`
-out vec3 P,T,N;out float t,rnd,cover,ex,lamp;
+uniform float loose;out vec3 P,T,N;out float t,rnd,cover,ex,lamp,deep,lock;
 void main(){
   int i=gl_InstanceID%int(parents);float id=float(gl_InstanceID)+1.,r1=h1(id),r2=h1(id+.37),r3=h1(id+.71);vec4 info=node(i,31);float L=info.x;t=corner.x;float u=t*mix(.75,1.,r3),s=u*L;rnd=r1;
   vec3 d;vec3 p=path(i,u,d);vec3 tan_=normalize(d+1e-7),out_=normalize(p-vec3(0.,min(p.y,.315),.022)),A=normalize(cross(tan_,out_)+1e-6),B=cross(A,tan_),radial;float tight;
   p+=coil(tan_,A,B,info,s,(r1-.5)*1.2,radial,tight);
   // Un cheveu libre s'écarte peu à peu de la mèche, vers l'extérieur.
-  float away=smoothstep(.0,.12,s)*(.4+curl.w);p+=A*(r2-.5)*(.007*smoothstep(-.001,.002,s)+.007*smoothstep(0.,.02,s))+(A*(r1-.5)*.014+B*r3*.007)*away+away*.0016*(A*sin(s*(40.+70.*r2)+r1*40.)+B*sin(s*(35.+60.*r3)+r2*40.));
+  // La plupart restent dans leur mèche, étalés sur sa largeur et son épaisseur : ce sont eux qu'on voit.
+  bool free=float(gl_InstanceID)<loose;deep=free?1.:r3;lock=h1(float(i)+7.3);
+  if(!free){
+    float gather=mix(1.,card.y,smoothstep(.2,1.,t)),k=(r2-.5)*2.;
+    p+=A*card.x*1.9*k*gather*(.6+.4*smoothstep(0.,.03,s))+B*(.0003+mix(.0016,.0042,smoothstep(.12,.3,L))*r3)*smoothstep(0.,.015,s);
+    p-=tan_*(.003+.007*r1)*(1.-smoothstep(0.,.03,s))*smoothstep(.12,.25,L);
+    p+=(A*sin(s*(26.+40.*r1)+r2*40.)+B*sin(s*(22.+30.*r2)+r1*40.))*.0011*(.3+curl.w)*smoothstep(0.,.05,s);
+  }
+  float away=smoothstep(.0,.12,s)*(.4+curl.w);if(free)p+=A*(r2-.5)*(.007*smoothstep(-.001,.002,s)+.007*smoothstep(0.,.02,s))+(A*(r1-.5)*.014+B*r3*.007)*away+away*.0016*(A*sin(s*(40.+70.*r2)+r1*40.)+B*sin(s*(35.+60.*r3)+r2*40.));
+  float brief=1.-smoothstep(.10,.24,L);tan_=normalize(mix(tan_,normalize(node(i,24).xyz-node(i,3).xyz+1e-6),.6*brief)+A*(r1-.5)*.16);
   p=carry(p,s,r1);T=normalize(mat3(headM)*tan_);N=normalize(mat3(headM)*out_);
-  vec4 q=view*vec4(p,1.);float px=-2.*q.z/(proj[1][1]*screen.y),w=card.z*(1.-.7*t),W=max(w,px*1.3);cover=w/W*smoothstep(0.,.012,s)*(1.-smoothstep(.6,1.,t));ex=corner.y;
+  vec4 q=view*vec4(p,1.);float px=-2.*q.z/(proj[1][1]*screen.y),w=card.z*(1.-.7*t),W=max(w,px*1.3);cover=w/W*smoothstep(0.,mix(.012,.003,free?0.:smoothstep(.12,.25,L)),s)*(1.-smoothstep(.6,1.,t));ex=corner.y;
   p+=normalize(cross(T,eye-p)+1e-6)*corner.y*W*.5;P=p;lamp=lit(p+N*.002);gl_Position=proj*view*vec4(p,1.);
 }`
 export const wispFS=head+light+fibre+`
-in vec3 P,T,N;in float t,rnd,cover,ex,lamp;uniform vec4 card;
+in vec3 P,T,N;in float t,rnd,cover,ex,lamp,deep,lock;uniform vec4 card;
 void main(){
-  float al=clamp(cover*card.w,0.,.8)*(1.-ex*ex);vec3 r=strandLight(pigment(rnd,t),normalize(T),normalize(N),normalize(eye-P),lamp,1.,(rnd-.5)*.08,gloss)*smoothstep(.05,.20,P.y);
+  float al=clamp(cover*card.w,0.,.8)*max(0.,1.-ex*ex);vec3 r=strandLight(pigment(rnd,t)*mix(.88,1.62,lock)*mix(.85,1.15,smoothstep(0.,.7,t)),normalize(T),normalize(N),normalize(eye-P),lamp,mix(.36,1.35,deep*deep),(rnd-.5)*.10,gloss*mix(.35,1.,deep))*smoothstep(.05,.20,P.y);r=min(r,vec3(1.5)); // aucun cheveu isolé ne doit éblouir
+ 
   oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*al,al);oAlbedo=vec4(0,0,0,al);
 }`
 

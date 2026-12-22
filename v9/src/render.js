@@ -209,7 +209,7 @@ const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,head
         const lay=soft=>withRaw('card',{...w0,soft},()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.ceil(comb.count*mane.kept))})
         gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);lay(0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);lay(1)
-        if(mane.wisps)withRaw('wisp',w0,()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,mane.wisps)})
+        if(mane.wisps)withRaw('wisp',w0,()=>{const r=ribbon(mane.fine);gl.bindVertexArray(r.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,r.n,mane.wisps)})
         gl.depthMask(true);gl.disable(gl.BLEND)
       }
       if(c.viewMode<.5||c.viewMode>3.5){
@@ -241,7 +241,7 @@ const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,head
       for(const g of T.glow){gl.bindFramebuffer(gl.FRAMEBUFFER,g.f);gl.viewport(0,0,g.W,g.H);use('blur',{src,texel:[1/sw,1/sh],gain:1});tri3();src=g.t;sw=g.W;sh=g.H}
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
       use('final',{src:T.hdr,glow:T.glow[2].t,texel:[1/w,1/h],time:c.time,maxBlur:c.aperture>0?h*.014:0,exposure:c.exposure,grain:c.grain});tri3()
-      Object.assign(stats,{w,h,samples:T.samples,triangles:tri.length/3+(mane?(comb.count*mane.kept*2+mane.wisps)*mane.segments*2:0)})
+      Object.assign(stats,{w,h,samples:T.samples,triangles:tri.length/3+(mane?(comb.count*mane.kept*2*mane.segments+mane.wisps*mane.fine)*2:0)})
     },
     dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
   }

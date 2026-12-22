@@ -148,7 +148,7 @@ export class Hair{
       const top=step(.318,.372,y0),frontal=step(.045,.085,z0)*step(.335,.352,y0)
       const bangs=c.hairFringe>0&&!tie&&z0>.050&&y0>.345&&Math.abs(x0)<.034+.012*step(.05,.1,z0)&&r4<.55+c.hairFringe
       // Raie : nette, elle partage au cheveu près ; souple, les cheveux passent peu à peu d'un sens à l'autre.
-      const blur=lerp(.015,.0016,clamp(c.hairPartAmt)**1.5),off=x0-px-(px<0?-1:1)*.034*(1-clamp(c.hairPartAmt))**1.2-.0035*Math.sin(z0*95+.6)*(1-.6*c.hairPartAmt)+g*lerp(.007,.0016,c.hairPartAmt)+.004*wild*(1-c.hairPartAmt),s=off>0?1:-1,sway=Math.tanh(off/blur),crest=Math.exp(-((off/.011)**2))
+      const blur=lerp(.015,.0016,clamp(c.hairPartAmt)**1.5),off=x0-px-(px<0?-1:1)*.034*(1-clamp(c.hairPartAmt))**1.2-.0035*Math.sin(z0*95+.6)*(1-.6*c.hairPartAmt)+g*lerp(.007,.0016,c.hairPartAmt)+.004*wild*(1-c.hairPartAmt),s=off>0?1:-1,sway=lerp(Math.tanh(off/blur),s,step(.12,.22,long)),crest=Math.exp(-((off/.011)**2))
       const parted=c.hairPartAmt*step(-.035,.015,z0)*step(.33,.36,y0)
       let L=long*lerp(c.hairSides,1,top)
       if(!tie)L+=(1-c.hairLayers)*step(.05,.13,long)*(y0-.318)*1.25
@@ -182,7 +182,7 @@ export class Hair{
         else{
           // Peignage : depuis l'épi du sommet, de part et d'autre de la raie, puis vers l'arrière.
           let bx=p[0]-W[0],by=p[1]-W[1],bz=p[2]-W[2];const l=Math.hypot(bx,by,bz)||1;bx/=l;by/=l;bz/=l
-          const m=(1-parted)*(1-.9*slick);cx=bx*m+sway*1.35*parted;cy=by*m*.6-.15*parted;cz=bz*m-1.25*parted*frontal*(1-.85*crest*step(.15,.3,L))
+          const m=(1-parted)*(1-.9*slick);cx=bx*m+sway*1.35*parted;cy=by*m*.6-.15*parted;cz=bz*m-1.25*parted*frontal*(1-.85*crest*step(.15,.3,L)*(1-step(.2,.5,curl)))
           // Entre deux sens, les cheveux partent vers l'arrière et de côté, jamais droit devant.
           {const mid=c.hairPartAmt>0?step(0,.25,c.hairPartAmt)*step(-.02,.03,z0)*Math.exp(-((off/.030)**2))*(1-lift)*(1-step(.12,.25,L)):0;cz=lerp(cz,Math.min(cz,-1.1),mid);cx+=s*.55*mid}
           cz-=c.hairBack*1.7*(frontal+.45*(1-frontal));cy+=c.hairBack*.25*frontal;grav*=1-.8*slick*near
