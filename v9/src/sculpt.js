@@ -27,6 +27,8 @@ const fields={
   lipLower:p=>{const c=flat(p.a,20)*step(118,127,p.z);return [0,-3.6*c*step(232.2,223,p.y)*(1-step(221,209,p.y)),2.6*c*g((p.y-227)/4.8)]},
   cupid:p=>{const c=step(120,128,p.z);return [0,c*(1.9*g((p.a-6.2)/3.6,(p.y-241)/3.6)-1.9*g(p.a/3.1,(p.y-241)/3.6)),0]},
   lipEdge:p=>[0,0,1.3*step(118,127,p.z)*flat(p.a,19)*(g((p.y-242)/1.9)+.8*g((p.y-221.8)/1.9))],
+  // Tubercule médian de la lèvre haute, deux coussinets sur la basse ; la ligne de contact ondule avec eux.
+  lipPillow:p=>{const c=step(116,125,p.z),l=g((p.y-232.5)/4.2);return [0,c*l*(-.80*g(p.x/5.2)+.50*g((p.a-11)/5.5)),c*(1.9*g(p.x/4.4,(p.y-235.6)/3.2)+.8*g((p.a-11)/5,(p.y-237)/3)+1.9*g((p.a-6.8)/4.6,(p.y-227.6)/3.8)-.9*g(p.x/2.4,(p.y-227)/4)-1.3*g(p.a/15,(p.y-219.5)/3.2))]},
   lipSplit:p=>[0,0,-1.5*step(120,128,p.z)*g(p.x/2.7,(p.y-227)/4.5)],
   mouthCorner:p=>[0,4.5*g((p.a-24)/8,(p.y-232)/8)*step(88,104,p.z),0],
   philtrum:p=>{const w=band(240.5,244.5,251,256.5,p.y)*step(118,127,p.z);return [0,0,w*(-2.5*g(p.x/2.6)+1.7*g((p.a-5.2)/2.2))]},
@@ -93,14 +95,14 @@ export const sculptGroups={
   'Visage':[['faceWidth','Largeur du visage'],['foreHeight','Hauteur du front'],['foreWidth','Largeur du front'],['foreSlope','Front fuyant'],['browRidge','Arcade sourcilière'],['temples','Tempes'],['skullBack','Arrière du crâne'],['neck','Largeur du cou']],
   'Yeux : position':[['eyeGap','Écartement'],['eyeY','Hauteur'],['eyeZ','Saillie'],['eyeSize','Taille']],
   'Nez':[['noseLength','Longueur'],['noseProj','Projection'],['noseRoot','Racine'],['noseBump','Bosse'],['noseBridge','Largeur de l’arête'],['noseTip','Largeur de la pointe'],['noseTurn','Pointe relevée'],['noseWings','Largeur des ailes'],['noseFlare','Ailes relevées'],['noseHoles','Taille des narines'],['noseColumella','Cloison'],['noseTwist','Déviation']],
-  'Bouche':[['mouthWidth','Largeur'],['mouthY','Hauteur'],['mouthZ','Avancée'],['lipUpper','Lèvre supérieure'],['lipLower','Lèvre inférieure'],['cupid','Arc de Cupidon'],['lipEdge','Ourlet'],['lipSplit','Sillon central'],['mouthCorner','Coins relevés'],['philtrum','Philtrum'],['mouthTwist','Asymétrie']],
+  'Bouche':[['mouthWidth','Largeur'],['mouthY','Hauteur'],['mouthZ','Avancée'],['lipUpper','Lèvre supérieure'],['lipLower','Lèvre inférieure'],['lipPillow','Relief des lèvres'],['cupid','Arc de Cupidon'],['lipEdge','Ourlet'],['lipSplit','Sillon central'],['mouthCorner','Coins relevés'],['philtrum','Philtrum'],['mouthTwist','Asymétrie']],
   'Pommettes et joues':[['cheekWidth','Largeur des pommettes'],['cheekProj','Saillie des pommettes'],['cheekY','Hauteur des pommettes'],['cheeks','Joues creuses / rondes']],
   'Mâchoire et menton':[['jawWidth','Largeur de la mâchoire'],['jawAngle','Angle de la mâchoire'],['chinWidth','Largeur du menton'],['chinLength','Longueur du menton'],['chinProj','Avancée du menton'],['chinCleft','Fossette']],
   'Oreilles':[['earSize','Taille'],['earOut','Décollement'],['earY','Hauteur'],['earLobe','Lobe'],['earTip','Pointe']]
 }
 export const sculptKeys=[...Object.values(sculptGroups).flat().map(([k])=>k),'browY','weight','gender']
 export const browDefaults={browHeight:0,browTilt:0,browArch:0,browGap:0,browLong:0,browThick:1,browHair:1,browMess:1,browLinked:1,browPath:Array(20).fill(0)}
-export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.45,lipEdge:.35}
+export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.5,lipEdge:.7,lipPillow:.9}
 
 /** Prépare l'évaluateur pour un visage. Rend (réglages, cible, articulations) → facteur de rayon du globe. */
 export function sculptor(pack){

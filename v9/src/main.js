@@ -23,7 +23,7 @@ export const defaults={
   lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,
   lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),seed:0,view:0,...sculptDefaults,...browDefaults,extreme:0,
   mouthOpen:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0,
-  lipColor:.75,lipTone:0,lipGloss:.45,lipLines:1,paint:0,paintAmount:.85,earRelief:1,earGlow:1,teethWhite:.55,teethGap:0,teethLong:0,gumTone:0,saliva:1,
+  lipColor:.9,lipTone:0,lipGloss:.45,lipLines:1,paint:0,paintAmount:.85,earRelief:1,earGlow:1,teethWhite:.55,teethGap:0,teethLong:0,gumTone:0,saliva:1,
   exposure:1,depth:1,grain:.012,quality:'auto'
 }
 export const lights={

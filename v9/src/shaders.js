@@ -80,7 +80,7 @@ float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
 float V_(float nl,float nv,float a){return .5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5);}
 void main(){
   vec3 n0=normalize(N),V=normalize(eye-P);
-  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.38,.72,a0.w),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
+  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.20,.86,a0.w+.10*(vn(st*470.*vec2(.7,.6))-.5)+.05*(vn(st*470.*2.3)-.5)),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
   // Gradient de surface à partir des dérivées d'UV : aucune tangente à stocker.
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
@@ -113,7 +113,7 @@ void main(){
     mot=mix(d1.b,d2.b,.5);
   }
   if(lips>.02&&wet<.9){
-    vec2 q=st*470.;float e=.06,h=fissure(q);vec2 dl=vec2(fissure(q+vec2(e,0))-h,fissure(q+vec2(0,e))-h)/e*-470.*.000062*lipMat.w*lips;
+    vec2 q=st*470.;float e=.06,h=fissure(q);vec2 dl=vec2(fissure(q+vec2(e,0))-h,fissure(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips;
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;crease=max(crease,h*.75*lips*min(1.,lipMat.w));
   }else if(part>1.5){
     vec2 q=st*470.;float e=.05,k=(part>2.5?.00007:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
@@ -137,8 +137,12 @@ void main(){
   vec3 lipc=mix(tone*vec3(.74,.46,.44),mix(vec3(.50,.195,.175),vec3(.20,.080,.068),dark),.44)*vec3(1.+.10*lipMat.y,1.,1.-.22*lipMat.y);
   lipc*=mix(vec3(1),vec3(.66,.46,.47),seam*.75);
   lipc=pow(max(lipc,1e-4),vec3(1.,1.+.16*(lipMat.x-1.),1.+.14*(lipMat.x-1.)));
+  // La lèvre haute, à l'ombre, est plus soutenue ; la basse s'éclaircit au bombé. Le sang affleure par plaques.
+  float high=smoothstep(.10,-.45,n0.y),blot=vn(st*470.*vec2(.42,.30))*.6+vn(st*470.*vec2(1.3,.8)+7.)*.4;
+  lipc*=mix(vec3(1.07,1.05,1.04),vec3(.86,.77,.77),high);
+  lipc=mix(lipc*vec3(1.04,1.13,1.11),lipc*vec3(.96,.82,.83),blot);
   float vermil=lips*clamp(.88*min(lipMat.x,1.)+.10,0.,1.);
-  alb=mix(alb,lipc*(.80+.40*mot)*(1.-.26*crease),vermil);
+  alb=mix(alb,lipc*(.80+.40*mot)*(1.-.36*crease),vermil*smoothstep(-.1,.75,lips+.25*(blot-.5)));
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95);
   alb*=1.-cav*.34;
@@ -159,7 +163,7 @@ void main(){
   }else if(wet>.02){
     float w=smoothstep(.15,.95,wet);alb=mix(alb,mix(vec3(.60,.27,.23),tone*vec3(.9,.55,.5),.35),w*.85);rough=mix(rough,.17,w);f0=mix(f0,.035,w);n=normalize(mix(n,n0,w*.7));
   }
-  rough=mix(rough,mix(.46,.24,clamp(lipMat.z,0.,1.)),lips);
+  rough=mix(rough,mix(.48,.25,clamp(lipMat.z+.45*(1.-smoothstep(.2,.95,a0.x)),0.,1.))+.10*(blot-.5),lips);
   alb*=1.-nostril*.72;
   vec3 L=keyDir;float sh=shadow(P,n0);
   float nl=dot(nd,L);
