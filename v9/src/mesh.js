@@ -2,6 +2,7 @@
 // Une image courante ne recalcule que le tour des yeux. Le visage entier n'est
 // réévalué que si une expression ou la morphologie change.
 
+import {sculptor} from './sculpt.js'
 import {apply,drape,design,lidDefaults,spread} from './lids.js'
 
 const types={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array,f4:Float32Array}
@@ -268,7 +269,7 @@ export class Face{
     g[2]=bag*(.7+.5*(W('cheek_raiser_','l')+W('cheek_raiser_','r')))
     for(const i of f.rest){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
   }
-  setIdentity(identity,coeffs){
+  setIdentity(identity,coeffs,sculpt){
     const n=this.neutral;n.set(this.pack.arrays.position)
     this.joints=this.pack.joints.map(j=>[...j]);this.radius=this.pack.eye.sclera
     identity?.comps.forEach((c,i)=>{
@@ -278,6 +279,8 @@ export class Face{
       c.joints.forEach((j,k)=>{for(let q=0;q<3;q++)this.joints[k][q]+=j[q]*w})
       this.radius+=c.radius*w
     })
+    // Les réglages par zone s'ajoutent à l'identité, dans le même neutre.
+    if(sculpt)this.radius*=(this.sculpt??=sculptor(this.pack))(sculpt,n,this.joints)
     this.restArea=null
   }
   /** gaze : direction de chaque globe {2:[x,y,z],3:[…]}. Rend 'full' ou 'eyes'. */

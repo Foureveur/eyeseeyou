@@ -91,15 +91,18 @@ export async function createRenderer(canvas,face,strands,base){
   for(let i=0;i<=A;i++)for(let j=0;j<=B;j++){gv.push(i/A,j/B);if(i<A&&j<B){const a=i*(B+1)+j;gi.push(a,a+B+1,a+1,a+1,a+B+1,a+B+2)}}
   buffer(new Float32Array(gv));attr(0,2,gl.FLOAT,false,0,0);buffer(new Uint16Array(gi),gl.ELEMENT_ARRAY_BUFFER)
   const hair={}
-  for(const [k,s] of Object.entries(strands)){
-    const vao=gl.createVertexArray();gl.bindVertexArray(vao)
+  /** (Re)plante un jeu de poils ; les tampons précédents sont libérés. */
+  function plant(k,s){
+    if(hair[k]){gl.deleteVertexArray(hair[k].vao);hair[k].buffers.forEach(b=>gl.deleteBuffer(b))}
+    const vao=gl.createVertexArray(),buffers=[],put=d=>{const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW)};gl.bindVertexArray(vao)
     const strip=[];for(let i=0;i<=s.segments;i++)strip.push(i/s.segments,-1,i/s.segments,1)
-    buffer(new Float32Array(strip));attr(0,2,gl.FLOAT,false,0,0)
-    buffer(s.ids);gl.enableVertexAttribArray(1);gl.vertexAttribIPointer(1,3,gl.UNSIGNED_INT,0,0);gl.vertexAttribDivisor(1,1)
+    put(new Float32Array(strip));attr(0,2,gl.FLOAT,false,0,0)
+    put(s.ids);gl.enableVertexAttribArray(1);gl.vertexAttribIPointer(1,3,gl.UNSIGNED_INT,0,0);gl.vertexAttribDivisor(1,1)
     // STRIDE-3 flottants par poil
-    const st=(STRIDE-3)*4;buffer(s.data);attr(2,4,gl.FLOAT,false,st,0,1);attr(3,3,gl.FLOAT,false,st,16,1);attr(4,3,gl.FLOAT,false,st,28,1);attr(5,2,gl.FLOAT,false,st,40,1)
-    hair[k]={vao,verts:strip.length/2,count:s.count,kind:s.kind}
+    const st=(STRIDE-3)*4;put(s.data);attr(2,4,gl.FLOAT,false,st,0,1);attr(3,3,gl.FLOAT,false,st,16,1);attr(4,3,gl.FLOAT,false,st,28,1);attr(5,2,gl.FLOAT,false,st,40,1)
+    hair[k]={vao,buffers,verts:strip.length/2,count:s.count,kind:s.kind};gl.bindVertexArray(null)
   }
+  for(const [k,s] of Object.entries(strands))if(s.ids)plant(k,s)
   const none=gl.createVertexArray()
 
   // --- ombre portée
@@ -143,7 +146,7 @@ export async function createRenderer(canvas,face,strands,base){
 
   return {
     gl,stats,
-    update(){upload();version++},
+    update(){upload();version++},plant,
     /** scene : caméra, tête, regards, matière et lumière déjà résolus. */
     render(c){
       const w=canvas.width,h=canvas.height,near=.03,far=2.5

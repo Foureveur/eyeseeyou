@@ -10,8 +10,8 @@ const mad=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],lerp=(a,b,t)=>a+(b-a)*t
 export const STRIDE=15 // ids(3) w1 w2 len width | dir(3) bend(3) rnd weight
 
 class Set_{
-  constructor(face){this.face=face;this.ids=[];this.f=[]}
-  at(v){const d=this.face.data,o=v*4;return [d[o],d[o+1],d[o+2]]}
+  constructor(face,data=face.data){this.face=face;this.data=data;this.ids=[];this.f=[]}
+  at(v){const d=this.data,o=v*4;return [d[o],d[o+1],d[o+2]]}
   add(tri,w1,w2,len,width,dir,bend,rnd,free){
     const [a,b,c]=tri.map(v=>this.at(v)),T=norm(sub(b,a)),N=norm(cross(T,sub(c,a))),B=cross(N,T)
     const local=v=>free?v:[dot(v,T),dot(v,B),dot(v,N)]
@@ -20,8 +20,15 @@ class Set_{
   done(segments,kind){return {ids:Uint32Array.from(this.ids),data:Float32Array.from(this.f),count:this.ids.length/3,segments,kind}}
 }
 
+const KNOTS=[[10.5,317.5],[20,320],[31,322.2],[40,321.8],[50,317]]
+/** Ligne d'un sourcil (mm, x vers la tempe) : tracé d'origine, réglages d'ensemble, puis poignées. */
+export function browLine(b={},sx=1){
+  const {browHeight:h=0,browTilt:a=0,browArch:c=0,browGap:g=0,browLong:l=0,browPath:p=[]}=b,o=sx>0?0:10
+  return KNOTS.map(([x,y],i)=>{const t=i/4;return [x+3.5*g*(1-.45*t)+6*l*t*t+(p[o+i*2]??0),y+4*h+4*a*(t-.35)+4.5*c*(Math.sin(Math.PI*t**1.25)-.45)+(p[o+i*2+1]??0)]})
+}
 export function grow(face,seed=9){
-  const r=stream(seed),{quads,data,masks,partFace}=face
+  // Le neutre de référence est gardé : les sourcils se replantent quand leur tracé change.
+  const r=stream(seed),{quads,masks,partFace}=face,data=face.data.slice()
   const F=quads.length/4,P=v=>[data[v*4],data[v*4+1],data[v*4+2]],M=(v,k)=>masks[v*16+k]/255
   // Tirage proportionnel à l'aire et à la densité.
   function scatter(count,density,make){
@@ -64,7 +71,7 @@ export function grow(face,seed=9){
   // Projection frontale pour planter les sourcils sur leur tracé.
   const cell=.004,grid=new Map()
   for(let f=0;f<F;f++){
-    const a=P(quads[f*4]);if(partFace[f]||a[2]<.06||a[1]<.305||a[1]>.345)continue
+    const a=P(quads[f*4]);if(partFace[f]||a[2]<.06||a[1]<.298||a[1]>.362)continue
     const c=quads.subarray(f*4,f*4+4),xs=[...c].map(v=>P(v)[0]),ys=[...c].map(v=>P(v)[1])
     for(let i=Math.floor(Math.min(...xs)/cell);i<=Math.floor(Math.max(...xs)/cell);i++)for(let j=Math.floor(Math.min(...ys)/cell);j<=Math.floor(Math.max(...ys)/cell);j++){
       const k=i*1000+j;(grid.get(k)??grid.set(k,[]).get(k)).push(f)
@@ -77,14 +84,18 @@ export function grow(face,seed=9){
       if(d>0&&u>=0&&v>=0&&u+v<=1)return {tri,u,v,n:norm(cross(sub(b,a),sub(c,a)))}
     }
   }
-  const brow=new Set_(face),path=[[10.5,317.5],[20,320],[31,322.2],[40,321.8],[50,317]],half=[4.3,4.6,4.1,3.3,2.0]
+  const half=[4.3,4.6,4.1,3.3,2.0]
   const curve=(a,t)=>{const s=t*4,i=Math.min(3,Math.floor(s)),k=s-i,g=j=>a[Math.max(0,Math.min(4,j))];return .5*(2*g(i)+(g(i+1)-g(i-1))*k+(2*g(i-1)-5*g(i)+4*g(i+1)-g(i+2))*k*k+(3*g(i)-g(i-1)-3*g(i+1)+g(i+2))*k**3)}
   // Implantation de la V8 (natural-brow.js) : des touffes de un à quatre poils peignés ensemble,
   // chacun courbé entre trois points de la peau.
+  function growBrow(b={}){
+  const r=stream(seed+77),brow=new Set_(face,data),anchors=[]
   for(const sx of [-1,1]){
+    const path=browLine(b,sx),mess=b.browMess??1,thick=b.browThick??1,long=b.browHair??1
+    path.forEach(([x,y])=>{const h=locate(sx*x/1e3,y/1e3);anchors.push(h&&{tri:h.tri,u:h.u,v:h.v})})
     const jit=()=>r()+r()-1,step_=x=>x*x*(3-2*x)
     const bind=(x,y)=>{
-      const u=(x+15.1)/30.7-.035,t=Math.max(0,Math.min(1,u)),px=curve(path.map(p=>p[0]),t)+(u-t)*40,py=curve(path.map(p=>p[1]),t)+y*curve(half,t)/2.05
+      const u=(x+15.1)/30.7-.035,t=Math.max(0,Math.min(1,u)),px=curve(path.map(p=>p[0]),t)+(u-t)*40,py=curve(path.map(p=>p[1]),t)+y*thick*curve(half,t)/2.05
       const h=locate(sx*px/1e3,py/1e3);if(!h)return
       const [A,B,C]=h.tri.map(P);return {...h,p:mad(mad(A,sub(B,A),h.u),sub(C,A),h.v)}
     }
@@ -93,8 +104,8 @@ export function grow(face,seed=9){
       const x=-15.1+30.7*t,comb=1-Math.exp(-7*t),fan=Math.sin(9*t+sx),h=(r()*2-1)*(1.82+.24*fan)*(1-t)**.31
       const y=h-.61*(1-comb)+.31*Math.sin(t*5+sx)-.37*t
       for(let j=0,n=1+3*r();j<n;j++){
-        const rx=x+.52*jit(),ry=y+.33*jit(),L=(1.17+3.34*r())*(.78+.22*comb)*(1-.32*t*t)*1.12
-        const dx=L*(.23+.76*comb+.42*jit()),dy=L*(.82-.88*comb-.22*h+.08*fan+.43*jit()),bow=.10+.34*r()
+        const rx=x+.52*jit(),ry=y+.33*jit(),L=long*(1.17+3.34*r())*(.78+.22*comb)*(1-.32*t*t)*1.12
+        const dx=L*(.23+.76*comb+.42*mess*jit()),dy=L*(.82-.88*comb-.22*h+.08*fan+.43*mess*jit())/Math.max(.6,thick),bow=.10+.34*r()
         const strength=(.22+.46*r())*(.21+.79*Math.sin(Math.PI*t)**.55),a=bind(rx,ry),b=bind(rx+.465*dx,ry+.6*dy+.5*bow),c=bind(rx+dx,ry+dy)
         if(!a||!b||!c)continue
         const lift=(.10+.42*bow)*1e-3,tip=mad(c.p,b.n,.8*lift),mid=mad(b.p,b.n,lift),ctrl=[0,1,2].map(k=>2*mid[k]-.5*(a.p[k]+tip[k]))
@@ -102,6 +113,8 @@ export function grow(face,seed=9){
         brow.add(a.tri,a.u,a.v,len,(.036+.070*r())*(.50+.95*strength)*1e-3,d.map(k=>k/len),e.map(k=>k/len),r())
       }
     }
+  }
+  return Object.assign(brow.done(6,3),{anchors})
   }
 
   // Cils : les deux rangées de la V8 (mèches, vigueur, courbure), plantées sur la lèvre
@@ -147,5 +160,5 @@ export function grow(face,seed=9){
       }
     }
   }
-  return {scalp,beard,vellus,brow:brow.done(6,3),lash:upper.done(10,4),lower:lower.done(8,4)}
+  return {growBrow,scalp,beard,vellus,brow:growBrow(),lash:upper.done(10,4),lower:lower.done(8,4)}
 }

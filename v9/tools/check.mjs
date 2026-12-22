@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises'
 import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
+import {sculptKeys} from '../src/sculpt.js'
 globalThis.fetch=async u=>{const b=await readFile(u);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
 const at=n=>new URL('../assets/'+n,import.meta.url),fail=[]
 const ok=(name,pass,info='')=>{console.log(pass?'ok  ':'KO  ',name,info);pass||fail.push(name)}
@@ -12,7 +13,7 @@ const same=()=>{const d=face.data.slice(),n=face.normal.slice();face.pose(w,gaze
 const w=new Float32Array(face.shapes.length),gaze={}
 let worst=0,normals=0,inside=0,ms={full:0,eyes:0},runs=24
 for(let r=0;r<runs;r++){
-  if(r%6===0)face.setIdentity(identity,identity.comps.map(()=>r?(rnd()-.5)*3:0))
+  if(r%6===0)face.setIdentity(identity,identity.comps.map(()=>r?(rnd()-.5)*3:0),r>6?Object.fromEntries(sculptKeys.map(k=>[k,k==='gender'?rnd()*2-1:(rnd()*2-1)*2.5])):null)
   for(let i=0;i<w.length;i++)w[i]=rnd()<.2?rnd()*.8:0
   const look=()=>{for(const s of [2,3]){const x=(rnd()-.5)*.9,y=(rnd()-.5)*.6,l=Math.hypot(x,y,1);gaze[s]=[x/l,y/l,1/l]}}
   look();t=performance.now();face.pose(w,gaze,true);ms.full+=performance.now()-t
@@ -27,4 +28,6 @@ ok('valeurs finies',face.data.every(Number.isFinite)&&face.normal.every(Number.i
 console.log(`     visage ${(ms.full/runs).toFixed(2)} ms, paupières ${(ms.eyes/runs).toFixed(2)} ms`)
 face.setIdentity(null,[]);face.pose(w.fill(0),null,true);const hair=grow(face)
 ok('poils finis',Object.values(hair).every(g=>{const a=g.data??g;return !ArrayBuffer.isView(a)||a.every(Number.isFinite)}),Object.keys(hair).join(' '))
+const before=hair.brow.count,edited=hair.growBrow({browPath:Array(20).fill(3),browThick:2,browArch:2})
+ok('sourcils retracés',edited.data.every(Number.isFinite)&&edited.count>before*.6&&edited.anchors.every(Boolean),`${before} → ${edited.count} poils`)
 process.exit(fail.length?1:0)

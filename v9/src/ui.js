@@ -1,27 +1,53 @@
+import {sculptGroups} from './sculpt.js'
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
 export function interfaceFor(app){
   const c=app.state.config,$=id=>document.getElementById(id),syncs=[]
   const chips=(host,entries,key,after)=>{
     for(const [id,label] of entries){const b=el('button',{textContent:label,type:'button'});b.onclick=()=>{app.set({[key]:id});after?.()};host.append(b);syncs.push(()=>b.setAttribute('aria-pressed',String(c[key]===id)))}
   }
+  // Tracé des sourcils : cinq poignées par sourcil, posées sur la peau et déplacées à même le visage.
+  const dots=el('div',{id:'brow-dots',hidden:true});document.body.append(dots)
+  const names=['Tête','Corps','Milieu','Sommet','Queue'],handles=[-1,1].flatMap(side=>names.map((n,knot)=>{
+    const b=el('button',{type:'button',title:n});b.setAttribute('aria-label',`Sourcil ${side<0?'gauche':'droit'} à l’écran, ${n.toLowerCase()}`)
+    let last=null;const mm=()=>app.browHandles().find(h=>h&&h.side===side&&h.knot===knot)?.mm??.2
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY,mm()];e.stopPropagation()}
+    b.onpointermove=e=>{if(!last)return;const k=last[2];app.moveBrow(side,knot,(e.clientX-last[0])*k,-(e.clientY-last[1])*k);last=[e.clientX,e.clientY,k]}
+    b.onpointerup=b.onpointercancel=()=>{last=null}
+    b.onkeydown=e=>{const d={ArrowLeft:[-.5,0],ArrowRight:[.5,0],ArrowUp:[0,.5],ArrowDown:[0,-.5]}[e.key];if(d){e.preventDefault();e.stopPropagation();app.moveBrow(side,knot,...d)}}
+    dots.append(b);return b
+  }))
+  const place=()=>{if(!dots.hidden)app.browHandles().forEach((h,i)=>{handles[i].hidden=!h;if(h)handles[i].style.transform=`translate(${h.x}px,${h.y}px)`})}
+  const brows=()=>{
+    const edit=el('button',{type:'button',textContent:'Éditer le tracé'}),clear=el('button',{type:'button',textContent:'Effacer le tracé'})
+    edit.onclick=()=>{dots.hidden=!dots.hidden;edit.setAttribute('aria-pressed',String(!dots.hidden));if(!dots.hidden&&['oeil','profil'].includes(c.shot))app.set({shot:'regard'});place()}
+    edit.setAttribute('aria-pressed','false');clear.onclick=()=>app.set({browPath:Array(20).fill(0)})
+    return el('div',{},el('div',{className:'row'},edit,clear),row([[1,'Symétrique'],[0,'Chacun le sien']],'browLinked'))
+  }
   chips($('shots'),Object.entries(app.shots).map(([k,v])=>[k,v.label]),'shot')
   chips($('modes'),[['pointer','Pointeur'],['auto','Autonome']],'mode')
   chips($('lights'),Object.entries(app.lights).map(([k,v])=>[k,v.label]),'light')
   const panel=$('panel')
-  const section=(title,...kids)=>panel.append(el('section',{},el('h2',{textContent:title}),...kids))
-  const slider=(label,key,min=0,max=1,index)=>{
+  let opened=0
+  const section=(title,...kids)=>panel.append(el('details',{open:opened++<2},el('summary',{},el('h2',{textContent:title})),...kids))
+  const slider=(label,key,min=0,max=1,index,wide=0)=>{
     const read=()=>index===undefined?c[key]:c[key][index],i=el('input',{type:'range',min,max,step:.01}),o=el('output')
     const write=v=>{if(index===undefined)app.set({[key]:v});else{const a=[...c[key]];a[index]=v;app.set({[key]:a})}}
     i.oninput=()=>write(+i.value)
     const name=el('span',{textContent:label,title:'Double-clic : valeur d’origine'});name.ondblclick=()=>write(index===undefined?app.defaults[key]:0)
+    if(wide)syncs.push(()=>{const k=c.extreme?wide:1;i.min=Math.min(min*k,read());i.max=Math.max(max*k,read())})
     syncs.push(()=>{if(document.activeElement!==i||+i.value!==read())i.value=read();o.textContent=(+read()).toFixed(2)})
     return el('label',{className:'slider'},name,o,i)
   }
   const row=(entries,key)=>{const d=el('div',{className:'row'});chips(d,entries,key);return d}
   section('Expression',row(Object.entries(app.moods).map(([k,v])=>[k,v.label]),'mood'),slider('Intensité','intensity',0,1.3),slider('Micro-mouvements','life',0,2),slider('Tête suit le regard','headFollow'))
-  section('Structure',slider('Volume du crâne','morph',-1,1,0),slider('Longueur du visage','morph',-1,1,1),...[2,3,4,5].map(i=>slider('Morphologie '+(i-1),'morph',-1,1,i)),slider('Sillon nasogénien','nasolabial',0,2))
+  const zone=(label,key,min=-1,max=1)=>slider(label,key,min,max,undefined,2.5)
+  const toggle=(key,entries)=>row(entries,key)
+  section('Silhouette',slider('Masculin / féminin','gender',-1.2,1.2),slider('Corpulence','weight',-1,1.4,undefined,2.5),toggle('extreme',[[0,'Plages réalistes'],[1,'Valeurs extrêmes']]))
+  for(const [title,list] of Object.entries(sculptGroups))section(title,...list.map(([k,n])=>zone(n,k)),...(title==='Bouche'?[slider('Sillon nasogénien','nasolabial',0,2)]:[]))
+  section('Sourcils',brows(),slider('Densité','brows'),zone('Hauteur','browHeight'),zone('Inclinaison','browTilt'),zone('Arc','browArch'),zone('Écartement','browGap'),zone('Longueur','browLong'),slider('Épaisseur','browThick',.3,2.2),slider('Longueur des poils','browHair',.4,2),slider('Désordre','browMess',0,2.5),zone('Hauteur de l’arcade','browY'))
+  section('Morphologie globale',slider('Volume du crâne','morph',-1,1,0),slider('Longueur du visage','morph',-1,1,1),...[2,3,4,5].map(i=>slider('Morphologie '+(i-1),'morph',-1,1,i)))
   section('Peau',row([[.05,'Lisse'],[.35,'Naturelle'],[1,'Marquée']],'age'),slider('Âge de la peau','age'),slider('Mélanine','melanin'),slider('Rougeurs','redness',0,1.4),slider('Sébum','sebum',0,1.5),slider('Pores et grain','pores',0,2),slider('Rides','wrinkles',0,1.6),slider('Taches de rousseur','freckles',0,1.5),slider('Diffusion sous-cutanée','scatter',0,2))
-  section('Pilosité',slider('Cheveux ras','scalp'),slider('Barbe','beard'),slider('Sourcils','brows'),slider('Duvet','vellus'))
+  section('Pilosité',slider('Cheveux ras','scalp'),slider('Barbe','beard'),slider('Duvet','vellus'))
   const select=(label,key,entries)=>{
     const i=el('select',{},...entries.map(([value,textContent])=>el('option',{value,textContent})))
     i.onchange=()=>app.set({[key]:i.value});syncs.push(()=>{i.value=c[key]});return el('label',{className:'select'},el('span',{textContent:label}),i)
@@ -51,6 +77,6 @@ export function interfaceFor(app){
     else if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
   })
   let n=0
-  const ui={sync(){for(const s of syncs)s()},tick(){if(++n%20||!document.body.classList.contains('open'))return;const s=app.stats;stats.textContent=`${s.fps} i/s · processeur ${s.cpu} ms · ${s.w}×${s.h} · MSAA ×${s.samples} · ${Math.round(s.triangles/1e3)} k triangles`}}
+  const ui={sync(){for(const s of syncs)s()},tick(){place();if(++n%20||!document.body.classList.contains('open'))return;const s=app.stats;stats.textContent=`${s.fps} i/s · processeur ${s.cpu} ms · ${s.w}×${s.h} · MSAA ×${s.samples} · ${Math.round(s.triangles/1e3)} k triangles`}}
   ui.sync();return ui
 }

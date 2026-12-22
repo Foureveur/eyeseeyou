@@ -315,6 +315,8 @@ void main(){
   // Liseré conjonctival chaud au contact des bords et des commissures.
   float wet=bell((edge.y-.2)/.23)*smoothstep(0.,.42,edge.x);scl=mix(scl,vec3(.50,.25,.21),wet*.55);
   float tip=.62*exp(-3.2*near)*corner;scl=mix(scl,vec3(.40,.165,.135),tip);cover*=1.-tip;
+  // À la pointe, la muqueuse rejoint la peau : même teinte, même lumière, donc pas de coupe visible.
+  float melt=1.-smoothstep(.05,1.05+1.3*clamp(-lac.x-15.9,0.,1.6),in_);scl=mix(scl,vec3(.60,.335,.27),melt*.9);dif=mix(dif,max(dif,keyColor*nl*mix(vis,1.,.7)*sh+sky),melt);sp*=1.-.8*melt;
   if(viewMode>.5&&viewMode<3.5){scl=vec3(.5);col=mix(vec3(.10),vec3(.32),smoothstep(pupil-.02,pupil+.02,rim));sp*=.3;}
   oDiffuse=vec4(clamp(dif,0.,12.)*(1.-cover),1.);oSpecular=vec4(clamp(sp+col*cover,0.,8.),1.);oAlbedo=vec4(sqrt(clamp(scl,0.,1.)),.55);
 }`

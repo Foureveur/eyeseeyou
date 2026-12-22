@@ -1,5 +1,5 @@
 import {Face,unpack} from './mesh.js'
-import {grow} from './strands.js'
+import {grow,browLine} from './strands.js'
 import {createRenderer,rotation,V} from './render.js'
 import {Behaviour,moods} from './behaviour.js'
 import {Presence} from '../../src/presence/index.js'
@@ -7,6 +7,7 @@ import {stream} from '../../src/presence/math.js'
 import {pupils} from './optics.js'
 import {lidDefaults} from './lids.js'
 import {interfaceFor} from './ui.js'
+import {sculptDefaults,sculptKeys,browDefaults,genderCoeffs} from './sculpt.js'
 
 const q=new URLSearchParams(location.search),canvas=document.getElementById('scene')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -20,7 +21,7 @@ export const defaults={
   pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
   veins:.70,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
   lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,
-  lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),seed:0,view:0,
+  lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),seed:0,view:0,...sculptDefaults,...browDefaults,extreme:0,
   exposure:1,depth:1,grain:.012,quality:'auto'
 }
 export const lights={
@@ -54,7 +55,7 @@ const tones=[[.77,.555,.450],[.67,.455,.345],[.51,.315,.210],[.325,.170,.098],[.
 const irises=[{label:'Noisette',c:[1,1,1],a:0,m:0,s:1},{label:'Bleu',c:[.45,.58,.73],a:.78,m:0,s:.9},{label:'Gris',c:[.56,.60,.62],a:.84,m:.06,s:.9},{label:'Vert',c:[.46,.60,.38],a:.55,m:.03,s:1},{label:'Brun',c:[.64,.50,.385],a:.72,m:.42,s:.72},{label:'Sombre',c:[.40,.37,.34],a:.90,m:.80,s:.34}]
 export const irisNames=irises.map(i=>i.label)
 
-const c={...defaults,morph:[...defaults.morph]},state={config:c,face:null,identity:null,coeffs:[],fps:0,cpu:0,paused:false}
+const c={...defaults,morph:[...defaults.morph],browPath:[...defaults.browPath]},state={config:c,face:null,identity:null,coeffs:[],fps:0,cpu:0,paused:false}
 const engine=new Presence({seed:q.has('still')?431:crypto.getRandomValues(new Uint32Array(1))[0]})
 let renderer,behaviour,strands,orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0},pointer=null,scale=1,last=0,dirty=true,ui,time=0,view=null
 const applied=()=>{const w=behaviour.weights,l=behaviour.last,r=state.applied??=new Float32Array(w.length);for(let i=0;i<w.length;i++)r[i]=state.face.eyeShapes[i]?w[i]:l[i];return r}
@@ -67,36 +68,65 @@ export function identity(){
     for(let i=0;i<k.length;i++)k[i]=n()*(i<2?.62:.80)
   }
   if(id)c.morph.forEach((v,i)=>{k[i]+=v*2.2})
-  state.coeffs=k;f.setIdentity(id,k);behaviour?.invalidate();dirty=true
+  if(id&&c.gender)genderCoeffs.forEach((v,i)=>{k[i]+=v*c.gender*1.5})
+  state.coeffs=k;f.setIdentity(id,k,c);behaviour?.invalidate();dirty=true
 }
 async function needIdentity(){
   if(!state.identity){state.loading??=unpack(new URL('../assets/identity.bin',import.meta.url));state.identity=await state.loading}
   return state.identity
 }
 
+/** Tirage d'un visage entier : genre, corpulence et chaque zone, avec quelques traits marqués. */
+function sculpted(r){
+  const n=(k=.42)=>(r()+r()+r()-1.5)*2*k,v={},gender=clamp((r()<.5?-1:1)*r(.25,1.1),-1,1),w=r()
+  for(const k of sculptKeys)v[k]=n()
+  Object.assign(v,{gender,weight:w<.55?n(.6):w<.85?r(.2,1.1):r(1,2.3),noseTwist:n(.12),mouthTwist:n(.12),chinCleft:r()<.2?r(.4,1):0,earTip:0,lipSplit:n(.3),philtrum:r(.2,.9),
+    browHeight:n(.35),browTilt:n(.5),browArch:gender*.3+n(.5),browGap:n(.4),browLong:n(.4),browThick:r(.75,1.15)-gender*.22,browHair:r(.85,1.15),browMess:r(.6,1.3),browPath:Array(20).fill(0)})
+  return v
+}
 export const app={
   state,shots,lights,moods,irisNames,pupilChoices,defaults,
   async set(values){
     Object.assign(c,values)
     if(values.shot){orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0};c.shot=values.shot}
-    if(values.morph||'seed' in values){if(c.seed||c.morph.some(Boolean))await needIdentity();identity()}
+    if(values.morph||'seed' in values||sculptKeys.some(k=>k in values)){if(c.seed||c.gender||c.morph.some(Boolean))await needIdentity();identity();state.reshaped=true}
     if('lidFold' in values||Object.keys(lidKeys).some(k=>k in values))state.reshaped=true
     if('lidFold' in values||'nasolabial' in values||'age' in values){state.face.foldAmount=[c.lidFold,lerp(.05,2.1,c.age),c.nasolabial*lerp(.35,1.6,c.age)];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
+    if(Object.keys(values).some(k=>k in browDefaults)){strands.brow=strands.growBrow(c);renderer.plant('brow',strands.brow)}
     dirty=true;ui?.sync()
   },
   async generate(){
     const s=crypto.getRandomValues(new Uint32Array(2)),r=stream(s[1])
     await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.45,.85),age:r()**1.4,iris:Math.floor(r()*irises.length),
-      beard:r()<.3?r(.35,1):0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
+      ...sculpted(r),beard:0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
       irisTone:r(-.5,.35),irisMelanin:r(0,.22),irisSaturation:r(.55,.9),irisSize:r(5.7,6.25),limbus:r(.35,.76),limbusWidth:r(.085,.16),
       lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0)})
+    if(c.gender<0&&r()<.45)await app.set({beard:r(.35,1)})
     if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5
     ui?.sync()
   },
   blink(){engine.blink()},
+  /** Poignées du tracé des sourcils : position à l'écran de chaque nœud, et déplacement en millimètres. */
+  browHandles(){
+    const v=state.view;if(!v)return []
+    const d=state.face.data,m=v.head.m4,w=canvas.clientWidth,h=canvas.clientHeight
+    return strands.brow.anchors.map((a,i)=>{
+      if(!a)return null
+      const p=[0,1,2].map(k=>d[a.tri[0]*4+k]*(1-a.u-a.v)+d[a.tri[1]*4+k]*a.u+d[a.tri[2]*4+k]*a.v)
+      const q=V.sub([0,1,2].map(k=>m[k]*p[0]+m[4+k]*p[1]+m[8+k]*p[2]+m[12+k]),v.eye),z=V.dot(q,v.f),s=h/2/(z*v.t)
+      return {side:i<5?-1:1,knot:i%5,x:w/2+V.dot(q,v.r)*s,y:h/2-V.dot(q,v.u)*s,mm:1e3/s}
+    })
+  },
+  moveBrow(side,knot,dx,dy){
+    const p=[...c.browPath],put=(s,k,v)=>{const o=(s>0?0:10)+knot*2+k;p[o]=clamp(p[o]+v,-14,14)}
+    for(const s of c.browLinked?[-1,1]:[side]){put(s,0,dx*side);put(s,1,dy)}
+    // Les nœuds restent dans l'ordre, du nez vers la tempe.
+    for(const s of [-1,1]){const o=s>0?0:10,line=browLine({...c,browPath:Array(20).fill(0)},s);for(let i=1;i<5;i++)p[o+i*2]=Math.max(p[o+i*2],line[i-1][0]+p[o+i*2-2]+2-line[i][0])}
+    return app.set({browPath:p})
+  },
   capture(){draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
-  reset(){return app.set({...defaults,morph:Array(8).fill(0),shot:c.shot})},
+  reset(){return app.set({...defaults,morph:Array(8).fill(0),browPath:Array(20).fill(0),shot:c.shot})},
   get stats(){return {...renderer?.stats,fps:Math.round(state.fps),cpu:state.cpu.toFixed(1),scale}}
 }
 
@@ -144,6 +174,7 @@ function draw(){
   if(keep){const k=c.shot==='oeil'?[3]:[2,3],o=V.mul(k.reduce((t,i)=>V.add(t,V.sub(world(i),face.joints[i])),[0,0,0]),keep/k.length);cam.eye=V.add(cam.eye,o);cam.target=V.add(cam.target,o)}
   const front=V.add(world(cam.dir[0]>0?2:3),V.mul(cam.dir,.012)),tone=melanin(),dark=clamp(c.melanin*1.4),iris=irises[c.iris]
   const hc=mix3([.095,.052,.026],[.010,.0075,.006],clamp(c.melanin*1.9)),pupil=clamp(lerp(.16,.62,f.pupil)+c.pupil*.30,.06,.90)
+  {const f=V.norm(V.sub(cam.target,cam.eye)),r=V.norm([-f[2],0,f[0]]),u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];state.view={eye:cam.eye,f,r,u,t:Math.tan(cam.fov*Math.PI/360),head}}
   const lash=state.lash,turn=[f.right,f.left].map(e=>step(.08,.48,e.blink)*(1-step(.55,.95,e.blink)))
   renderer.render({
     eye:cam.eye,target:cam.target,fov:cam.fov,head,light:L,back:L.back,time,viewMode:c.view,samples:state.samples,
@@ -209,7 +240,7 @@ async function start(){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.lost=true})
   canvas.addEventListener('webglcontextrestored',async()=>{renderer=await createRenderer(canvas,face,strands,new URL('../',import.meta.url));renderer.update();state.lost=false;last=0})
   document.addEventListener('visibilitychange',()=>{last=0})
-  const given={};for(const [k,v] of q)if(k in defaults||['x','y','blink','pupilAt'].includes(k))given[k]=k==='morph'?v.split(',').map(Number):isNaN(+v)||v===''?v:+v
+  const given={};for(const [k,v] of q)if(k in defaults||['x','y','blink','pupilAt'].includes(k))given[k]=k==='morph'||k==='browPath'?v.split(',').map(Number):isNaN(+v)||v===''?v:+v
   await app.set(given)
   if(q.has('still')){c.mode='manual';c.quality='haute';if(q.has('yaw'))orbit.yaw=+q.get('yaw');if(q.has('zoom'))orbit.zoom=+q.get('zoom')
     state.paused=true;resize();simulate(0);draw();window.v9=app;document.body.classList.add('ready');document.body.dataset.done='1';ui.sync();return}

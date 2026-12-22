@@ -27,7 +27,7 @@ export function design(raw,p){
     const v=u-nasal*clamp((u+1)/(x0+1))**2.3-0+temporal*b*b
     const chord=clamp(yn+(yt-yn)*t,m[i*2+1],m[i*2]),up=m[i*2]-chord,lo=m[i*2+1]-chord
     // Les bords bruts finissent en ellipse. Ce facteur en fait une amande, avec un lac nasal arrondi.
-    const kn=Math.max(.30-.18*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
+    const kn=Math.max(.13-.08*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
     const k=kn*kt,s=Math.sin(Math.PI*t),skew=1+p.peak*.30*(.5-t)*2*s
     const open=clamp(gap(i)/4)
     out[i*2]=chord+up*k*(1+.24*p.upperArc*s)*skew-m[i*2]
@@ -58,7 +58,9 @@ export function apply(d,list,joint,s,R,D){
     const side=1-step(0,u<x0?13:16,out),ey=1-step(0,y>mid?9.5:12,y>mid?a:b),e=a+b>.4?(a+b-.4)/7:0,ex=Math.exp(-e*e)
     if(ey<.001&&ex<.001)continue
     const w=up>lo?clamp((y-lo)/(up-lo)):.5
-    const Y=y+((T[p+3]*g+T[p+8]*h)*(1-w)+(T[p+2]*g+T[p+7]*h)*w)*ey*side,X=u+(T[p+4]*g+T[p+9]*h)*ex*side
+    // Le bout arrondi du maillage, étiré vers le nez, finirait en coupe droite : on le pince en pointe.
+    const tip=(1-step(.15,1.3,u-x0))*(1-step(0,.5,out)),off=y>mid?y-mid:mid-y,pinch=tip&&off<1.6?tip*.8*(1-step(.1,.9,off))*(y-mid):0
+    const Y=y-pinch+((T[p+3]*g+T[p+8]*h)*(1-w)+(T[p+2]*g+T[p+7]*h)*w)*ey*side,X=u+(T[p+4]*g+T[p+9]*h)*ex*side
     // Conserver la distance au support : la paupière glisse sur le globe au lieu de s'aplatir.
     const was=shell(R,u*u+y*y),near=1-step(1.5,9,z-was),Z=z+(shell(R,X*X+Y*Y)+bed(X)-bed(u)-was)*near*Math.max(ex,ey)*side
     d[o]=jx+X*s*1e-3;d[o+1]=jy+Y*1e-3;d[o+2]=jz+Z*1e-3

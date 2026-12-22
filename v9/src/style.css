@@ -40,3 +40,18 @@ p{color:var(--dim);margin:10px 0 0;font-size:12px}a{color:var(--ink)}
 .select{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .select select{font:inherit;color:inherit;background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.14);border-radius:8px;padding:9px 10px;max-width:60%}
 .select option{color:#111;background:#f4f1ec}
+
+details{border-bottom:1px solid var(--line)}details[open]{padding-bottom:12px}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+summary::-webkit-details-marker{display:none}summary h2{margin:0}summary::after{content:"+";color:var(--dim)}details[open]>summary::after{content:"−"}
+summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+#brow-dots{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#brow-dots button{position:absolute;left:-22px;top:-22px;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;pointer-events:auto;cursor:grab;touch-action:none;background:none;transition:none}
+#brow-dots button::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--warm);border:2px solid #141312}
+#brow-dots button:hover::after,#brow-dots button:active::after{inset:14px;background:var(--ink)}
+[hidden]{display:none!important}
+/* Atelier ouvert : l'image se range à côté du panneau, le visage réglé reste visible. */
+.open:not(.bare) #scene{width:calc(100% - 330px)}
+.bottom .pill:last-child{flex:none}
+nav,#panel{z-index:2}
+@media(max-width:760px){.open:not(.bare) #scene{width:100%;height:48%}}
