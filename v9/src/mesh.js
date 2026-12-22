@@ -159,6 +159,25 @@ export class Face{
       L.forEach((c,i)=>{const j=at.get(c.mate);for(let k=0;k<3;k++)n[c.v*3+k]+=c.mate<0?move[i*3+k]:j===undefined?0:(move[i*3+k]+move[j*3+k])/2})
     }
   }
+  /** Langue : elle repose sur le plancher quand la mâchoire descend, puis se lève, se décale ou sort. */
+  lick(weights){
+    const a=this.pack.arrays,P=a.position,c=this.cage,g=this.tongue,jaw=Math.max(0,Math.min(1,weights[this.index.jaw_drop]))
+    if(!this.muscle){this.muscle=[];for(let v=0;v<this.N;v++)if(a.part[v]===3){const t=Math.max(0,Math.min(1,(P[v*3+2]-.055)/.062));const deep=Math.max(0,.2345-P[v*3+1]),k=Math.max(0,Math.min(1,(.0145-deep)/.0085));this.muscle.push([v,t,P[v*3],deep,k*k*(3-2*k)])}}
+    const {out,up,side}=g;if(jaw<.01&&!out&&!up&&!side)return
+    for(const [v,t,x,deep,free] of this.muscle){
+      const o=v*4,t2=t*t,mid=t*(1-t)*4,edge=Math.min(1,Math.abs(x)/.021)
+      // Repos : le dos s'affaisse, le milieu se creuse, les bords restent contre les molaires.
+      c[o+1]-=jaw*(.0085*mid+.0035*t2)*(1-.45*edge*edge)*(1-.8*Math.max(0,up))*(1-.6*out)
+      c[o+2]-=jaw*.004*t2*(1-out)
+      // Sortie : le dessous reste attaché au plancher ; le dessus passe sur les dents et la lèvre, puis retombe.
+      c[o+2]+=out*free*.034*t2*(1-.12*edge*edge*t)
+      const tip=t2*t2*t2;c[o+1]+=out*free*(deep*.45*t+.0095*t2-.0125*tip*out)
+      c[o]-=x*out*free*.20*t2
+      // Pointe vers le palais (+) ou plaquée en bas (−), et décalage latéral.
+      c[o+1]+=up*free*(.0135*t2*t+.002*mid);c[o+2]-=Math.max(0,up)*free*.0065*t2
+      c[o]+=side*free*.0095*t2;c[o+2]-=Math.abs(side)*.0012*t2
+    }
+  }
   /** Lèvres collantes : presque fermées, elles se touchent au lieu de laisser un jour. */
   stick(){
     const c=this.cage
@@ -285,7 +304,7 @@ export class Face{
       return {faces:Uint32Array.from(faces),edges:Uint32Array.from(edges),verts:Uint32Array.from(verts)}
     }
     // Un sommet de niveau 1 est écrasé par le lissage : garder la cage intacte.
-    this.cage=new Float32Array(this.N*4)
+    this.tongue={out:0,up:0,side:0};this.cage=new Float32Array(this.N*4)
     this.p1=shrink(this.one);this.p2=shrink(this.two)
     this.mid=new Float32Array(this.one.total*4)
     const faces=[],mark=new Uint8Array(this.total)
@@ -460,7 +479,7 @@ export class Face{
         const k=w*s.s
         for(let j=s.o,e=s.o+s.n;j<e;j++){const v=a.shapeIndex[j]*4,d=j*3;cage[v]+=a.shapeDelta[d]*k;cage[v+1]+=a.shapeDelta[d+1]*k;cage[v+2]+=a.shapeDelta[d+2]*k}
     })
-    this.stick()
+    this.stick();this.lick(weights)
     if(gaze)this.collide(gaze)
     this.strain()
     const part=full?null:this.p1

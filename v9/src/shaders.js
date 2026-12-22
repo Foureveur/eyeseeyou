@@ -141,7 +141,7 @@ void main(){
     vec2 q=st*470.;float e=.06,h=lipRelief(q);vec2 dl=vec2(lipRelief(q+vec2(e,0))-h,lipRelief(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips*smoothstep(.10,.75,lips)*(1.-.7*tip);
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;crease=max(crease,h*.75*lips*min(1.,lipMat.w));
   }else if(part>1.5){
-    vec2 q=st*470.;float e=.05,k=(part>2.5?.00007:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
+    vec2 q=st*470.;float e=.05,k=(part>2.5?.00015:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;mot=h;
   }
   float gl2=length(g);g*=min(1.,1.1/max(gl2,1e-5));
@@ -197,7 +197,11 @@ void main(){
     vec3 enamel=mix(neck,body,smoothstep(.0,.42,t));enamel=mix(enamel,edge,smoothstep(.70,1.,t)*.7);
     enamel*=(.94+.12*vn(st*470.*vec2(.35,.12)))*mix(vec3(1),vec3(.50,.36,.27),gap*.9);
     vec3 gums=mix(vec3(.56,.235,.215),vec3(.27,.115,.10),clamp(oral.w*.75+oral.y,0.,1.))*(.84+.3*mot);
-    if(part>2.5){float mid=exp(-pow(dot(P-mouthC,mouthX)/.0016,2.));alb=mix(vec3(.50,.20,.185),vec3(.62,.40,.36),mot*.55)*(1.-.30*mid);rough=.36;}
+    if(part>2.5){float mid=exp(-pow(dot(P-mouthC,mouthX)/.0016,2.));
+      // Dos de la langue : enduit pâle au centre, bords plus rouges, papilles rondes rouges semées dessus.
+      float coat=vn(st*210.)*.5+vn(st*760.)*.5,bud=1.-smoothstep(.10,.26,length(fract(st*230.+vec2(vn(st*90.),vn(st*90.+7.)))-.5));
+      alb=mix(vec3(.47,.165,.155),vec3(.60,.37,.33),clamp(.15+.75*coat*smoothstep(-.2,.7,n0.y+.3),0.,1.)*.8)*(.88+.24*mot)*(1.-.34*mid);
+      alb=mix(alb,vec3(.50,.13,.12),bud*.38);rough=.40+.12*coat;}
     else{alb=mix(enamel,gums,gum);rough=mix(.17,.30,gum);f0=mix(.052,.035,gum);mask=mix(.45,1.,gum);}
     rough=mix(rough,.14,clamp(oral.z-.6,0.,1.)*.7);
   }else if(wet>.02){
@@ -240,7 +244,7 @@ void main(){
   if(wet>.02&&part<.5)sp+=studio(reflect(-V,n),.12,.4)*.035*smoothstep(.3,.95,wet)*ao;
   dif*=1.-.85*nostril;
   // Film de salive : un second reflet net, posé sur la normale lisse.
-  if(part>.5||wet>.5){dif+=keyColor*vec3(.075,.030,.026)*smoothstep(0.,.0004,mouthS.x*mouthS.y*3.)*sqrt(ao);float film=.045*oral.z;vec3 hs=normalize(L+V);sp+=studio(reflect(-V,normalize(mix(n,n0,.35))),part>2.5||part<.5?.24:.10,.35)*film*(1.+4.*pow(1.-nv,4.))*sqrt(ao)*1.6;sp+=keyColor*sh*D(max(dot(normalize(mix(n,n0,.5)),hs),0.),.055)*film*.10*nls;dif*=mix(.35,1.,smoothstep(0.,.25,ao));sp*=smoothstep(0.,.12,ao);}
+  if(part>.5||wet>.5){dif+=keyColor*vec3(.075,.030,.026)*smoothstep(0.,.0004,mouthS.x*mouthS.y*3.)*sqrt(ao);float film=.045*oral.z;vec3 hs=normalize(L+V);sp+=studio(reflect(-V,normalize(mix(n,n0,.35))),part>2.5||part<.5?.30:part>1.4?.34:.24,.35)*film*(1.+4.*pow(1.-nv,4.))*ao*1.3;sp+=keyColor*sh*D(max(dot(normalize(mix(n,n0,.5)),hs),0.),.055)*film*.10*nls;dif*=mix(.35,1.,smoothstep(0.,.25,ao));sp*=smoothstep(0.,.12,ao);}
   else if(lips>.02&&lipMat.z>.3){float film=.035*(lipMat.z-.3)*lips;sp+=studio(reflect(-V,normalize(mix(n,n0,.45))),.10,.8)*film*(1.+5.*pow(1.-nv,4.))*mix(sh,1.,.35)*so;}
   float flag=smoothstep(.115,.205,P.y);dif*=flag;sp*=flag;
 

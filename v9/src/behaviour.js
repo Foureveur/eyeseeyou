@@ -104,6 +104,11 @@ export class Behaviour{
     both(c.smile<0?'lip_corner_depressor':'lip_corner_puller',Math.abs(c.smile)*.9)
     both('lip_stretcher',c.lipStretch*.8);both('lip_pucker',c.pucker*.9);both('lip_pressor',c.lipPress*.8)
     if(c.funnel)for(const q of ['lb','lt','rb','rt'])add('lip_funneler_'+q,c.funnel*.8)
+    if(c.tongueOut)add('jaw_drop',c.tongueOut*.24)
+    // Langue : consigne réglée à la main ; bouche entrouverte, elle bouge un peu et revient se poser.
+    const jaw=clamp(w[ix.jaw_drop]*4-.3),slack=live*jaw*(1-.8*(c.tongueOut||0)),tongue=face.tongue
+    tongue.out=c.tongueOut||0;tongue.up=clamp((c.tongueUp||0)+slack*(.14*drift(.31,7)+.10*Math.max(0,drift(.83,2))),-1,1);tongue.side=clamp((c.tongueSide||0)+slack*.16*drift(.23,9),-1,1)
+    this.smile(w,ix)
     // La tête prend une part du regard, avec retard. Les yeux compensent.
     const share=c.headFollow,hk=dt>0?1-Math.exp(-dt/.42):1
     // Les yeux partent seuls pour un petit écart ; au-delà de 8 à 10°, la tête suit pour de bon.
@@ -167,10 +172,18 @@ export class Behaviour{
       const d=Math.abs(w[i]-this.last[i])
       if(face.eyeShapes[i]?Math.abs(w[i]-this.lastEye[i])>.002:d>.004){if(face.eyeShapes[i])eyes=true;else full=true}
     }
+    const tg=face.tongue,tl=this.lastTongue??={out:9,up:9,side:9};if(['out','up','side'].some(k=>Math.abs(tg[k]-tl[k])>.012))full=true
     const g=[...gaze[2].slice(0,2),...gaze[3].slice(0,2)]
     if(g.some((x,i)=>Math.abs(x-this.lastGaze[i])>.004))eyes=true
-    if(full||eyes){this.lastEye.set(w);this.lastGaze=g;if(full)this.last.set(w)}
+    if(full||eyes){this.lastEye.set(w);this.lastGaze=g;if(full){this.last.set(w);Object.assign(tl,tg)}}
     return full?'full':eyes?'eyes':''
+  }
+  /** Sourire dents visibles : le modèle remonte les deux lèvres d'un bloc. La basse doit rester au bord des dents, la haute s'arrêter à la gencive. */
+  smile(w,ix){
+    const p=(w[ix.lip_corner_puller_l]+w[ix.lip_corner_puller_r])/2,r=(w[ix.upper_lip_raiser_l]+w[ix.upper_lip_raiser_r])/2
+    if(p<.02||r<.02)return
+    const over=4.65*p+10.2*r-7.2,cut=over>0?Math.min(.85,over/(10.2*r)):0,show=ease(r/.40)
+    for(const s of ['l','r']){w[ix['upper_lip_raiser_'+s]]*=1-cut;w[ix['lower_lip_depressor_'+s]]+=show*p*.62}
   }
   invalidate(){this.last.fill(9)}
 }
