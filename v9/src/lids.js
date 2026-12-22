@@ -39,7 +39,7 @@ export function design(raw,p){
   }
   return {dy:out,dx:U,x0,x1,raw:m}
 }
-const TN=256,T=new Float32Array((TN+1)*5)
+const TN=256,T=new Float32Array((TN+1)*5),BN=96,B=new Float32Array((BN+1)*4)
 /** Déplace la peau de l'orbite. `list` : indices, `d` : positions xyz+tension en mètres. */
 export function apply(d,list,joint,s,R,D){
   const {x0,x1,raw,dy,dx}=D,[jx,jy,jz]=joint,L=x1-x0
@@ -49,18 +49,32 @@ export function apply(d,list,joint,s,R,D){
     const a=spread[i],w=clamp((n/TN-a)/(spread[q]-a)),v=1-w,o=n*5
     T[o]=raw[i*2]*v+raw[q*2]*w;T[o+1]=raw[i*2+1]*v+raw[q*2+1]*w;T[o+2]=dy[i*2]*v+dy[q*2]*w;T[o+3]=dy[i*2+1]*v+dy[q*2+1]*w;T[o+4]=dx[i]*v+dx[q]*w
   }
+  // Les bords finissent en ellipse : leur déplacement casse net à la commissure. La peau, à distance du
+  // bord, suit une version lissée (±2,6 mm) qui se prolonge vers la tempe, sinon la cassure s'y imprime.
+  for(let n=0;n<=BN;n++){
+    let a=0,b=0,c=0,e=0,w=0
+    for(let k=-6;k<=6;k++){const q=1-(k/7)**2,h=clamp((L*.5+(L*.5+5)*n/BN+k*.43)/L)*TN|0;a+=T[h*5+2]*q;b+=T[h*5+3]*q;c+=T[h*5]*q;e+=T[h*5+1]*q;w+=q}
+    B[n*4]=a/w;B[n*4+1]=b/w;B[n*4+2]=c/w;B[n*4+3]=e/w
+  }
   for(let n=0;n<list.length;n++){
     const o=list[n]*4,u=(d[o]-jx)*s*1e3,out=u<x0?x0-u:u>x1?u-x1:0
     // Au-delà des coins, l'effet s'éteint vers le nez, la tempe, le sourcil et la joue.
     if(out>=16)continue
     const y=(d[o+1]-jy)*1e3,z=(d[o+2]-jz)*1e3,f=clamp((u-x0)/L)*TN,i=Math.min(TN-1,f|0),h=f-i,g=1-h,p=i*5
     const up=T[p]*g+T[p+5]*h,lo=T[p+1]*g+T[p+6]*h,mid=(up+lo)/2,a=y>up?y-up:0,b=y<lo?lo-y:0
-    const side=1-step(0,u<x0?13:16,out),ey=1-step(0,y>mid?9.5:12,y>mid?a:b),e=a+b>.4?(a+b-.4)/7:0,ex=Math.exp(-e*e)
+    let du=T[p+2]*g+T[p+7]*h,dl=T[p+3]*g+T[p+8]*h,fa=a,fb=b
+    const skin=step(.4,3,Math.max(a+b,out))*step(.5,.75,(u-x0)/L)
+    if(skin){
+      const e=clamp((u-x0-L*.5)/(L*.5+5))*BN,c=Math.min(BN-1,e|0)*4,v=e-c/4,at=k=>B[c+k]*(1-v)+B[c+4+k]*v
+      du+=(at(0)-du)*skin;dl+=(at(1)-dl)*skin
+      if(y>mid)fa+=(Math.max(0,y-at(2))-fa)*skin;else fb+=(Math.max(0,at(3)-y)-fb)*skin
+    }
+    const side=1-step(0,u<x0?13:16,out),ey=1-step(0,y>mid?9.5:12,y>mid?fa:fb),e=fa+fb>.4?(fa+fb-.4)/7:0,ex=Math.exp(-e*e)
     if(ey<.001&&ex<.001)continue
     const w=up>lo?clamp((y-lo)/(up-lo)):.5
     // Le bout arrondi du maillage, étiré vers le nez, finirait en coupe droite : on le pince en pointe.
     const tip=(1-step(.15,1.3,u-x0))*(1-step(0,.5,out)),off=y>mid?y-mid:mid-y,pinch=tip&&off<1.6?tip*.8*(1-step(.1,.9,off))*(y-mid):0
-    const Y=y-pinch+((T[p+3]*g+T[p+8]*h)*(1-w)+(T[p+2]*g+T[p+7]*h)*w)*ey*side,X=u+(T[p+4]*g+T[p+9]*h)*ex*side
+    const Y=y-pinch+(dl*(1-w)+du*w)*ey*side,X=u+(T[p+4]*g+T[p+9]*h)*ex*side
     // Conserver la distance au support : la paupière glisse sur le globe au lieu de s'aplatir.
     const was=shell(R,u*u+y*y),near=1-step(1.5,9,z-was),Z=z+(shell(R,X*X+Y*Y)+bed(X)-bed(u)-was)*near*Math.max(ex,ey)*side
     d[o]=jx+X*s*1e-3;d[o+1]=jy+Y*1e-3;d[o+2]=jz+Z*1e-3
@@ -113,12 +127,12 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     const up=above?step(-20,-15,x)*(1-step(8,21,x))*(1-step(7,19.5,y)):0
     // Même raccord au coin externe, en laissant vivre un pli volontaire au-dessus de lui.
     const oy=(C[N-1][1]+C[N-1][2])/2,outer=(1-step(3.5,9,Math.hypot(x-C[N-1][0],y-oy)))*(1-step(22,25.5,x))*(1-.7*Math.min(1,full)*step(.5,4,y-oy))
-    const inner=(1-step(4.5,10.5,r))*step(-26,-22,x),near=Math.max(inner,outer)
+    const inner=(1-step(4.5,10.5,r))*step(-26,-22,x),near=Math.max(inner,.45*outer)
     M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(near,1-full)*Math.max(near,up)+(full>1?(1-full)*up*(1-near):0))
     // Peau repliée sur elle-même : plusieurs couches dans la même case.
     fold_[q]=step(1.2,2.6,top_[q]-low_[q]);M0[q]=Math.max(M0[q],.5*fold_[q]*up*step(.5,2.6,D1))
     if(Math.abs(x)<7&&above&&D1<3){hidden+=fold_[q];seen++}
-    floor_[q]=shell(R,x*x+y*y)+bed(x)+.35+1.15*step(0,3.5,D1)+(above?0:.6*outer)
+    floor_[q]=shell(R,x*x+y*y)+bed(x)+.35+1.15*step(0,3.5,D1)+(above?0:.6*outer*(1-step(-1,1.5,x-C[N-1][0])))-9*step(-.5,6,x-C[N-1][0]) // passé la tempe, plus de globe : rien ne soutient la peau
     busy[q]=W0[q]>.05?(D1>.5&&(near>0||up>0)?1:0):2
     H0[q]=W0[q]>.05?Z0[q]/W0[q]:floor_[q];Z0[q]=H0[q]
     if(busy[q]&&i&&j&&i<GW-1&&j<GH-1)todo[cells++]=q
