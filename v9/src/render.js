@@ -173,10 +173,12 @@ export async function createRenderer(canvas,face,strands,base){
       for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(c.viewMode<.5||c.viewMode>3.5){
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
-        for(const [k,s] of Object.entries(c.hair)){
-          const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)continue
-          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,follow:[0,0,0],...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
+        const strands_=(k,s,cast)=>{
+          const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)return
+          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,casting:cast,R:c.eyes[0].R,socketL:c.eyes[0].center,socketR:c.eyes[1].center,follow:[0,0,0,0],turn:[0,0],...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
         }
+        if(L.keyDir[2]>.1)for(const [k,type] of [['brow',1],['lash',2]])if(c.hair[k])strands_(k,c.hair[k],type)
+        for(const [k,s] of Object.entries(c.hair))strands_(k,s,0)
         gl.disable(gl.BLEND);gl.depthMask(true)
       }
       T.pairs.forEach(([r,d],i)=>{

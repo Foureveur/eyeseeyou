@@ -79,16 +79,29 @@ export function grow(face,seed=9){
   }
   const brow=new Set_(face),path=[[10.5,317.5],[20,320],[31,322.2],[40,321.8],[50,317]],half=[4.3,4.6,4.1,3.3,2.0]
   const curve=(a,t)=>{const s=t*4,i=Math.min(3,Math.floor(s)),k=s-i,g=j=>a[Math.max(0,Math.min(4,j))];return .5*(2*g(i)+(g(i+1)-g(i-1))*k+(2*g(i-1)-5*g(i)+4*g(i+1)-g(i+2))*k*k+(3*g(i)-g(i-1)-3*g(i+1)+g(i+2))*k**3)}
-  for(const sx of [-1,1])for(let i=0;i<1050;i++){
-    const t=r()**.92,h=(r()+r()+r()-1.5)/1.15,w=curve(half,t)
-    if(t<.09&&r()<.55)continue
-    const x=curve(path.map(p=>p[0]),t)+r(-.6,.6),y=curve(path.map(p=>p[1]),t)+h*w
-    if(r()>w/4.4-.08)continue
-    const hit=locate(sx*x/1e3,y/1e3);if(!hit)continue
-    // À la tête les poils montent, au corps ils convergent vers la ligne, puis filent vers la tempe.
-    const up=t<.16?lerp(1.6,.62,t/.16):lerp(.5,-.42,(t-.16)/.84)-h*.42
-    const d=norm(mad(flat([sx*(t<.16?lerp(.12,1,t/.16):1),up+r(-.13,.13),0],hit.n),hit.n,.24+r(-.06,.12)))
-    brow.add(hit.tri,hit.u,hit.v,lerp(.0079,.0047,t)*r(.62,1.12)*(t<.1?.75:1),r(.000045,.000085),d,mad([sx*.12,-.22,0],hit.n,-.22),r())
+  // Implantation de la V8 (natural-brow.js) : des touffes de un à quatre poils peignés ensemble,
+  // chacun courbé entre trois points de la peau.
+  for(const sx of [-1,1]){
+    const jit=()=>r()+r()-1,step_=x=>x*x*(3-2*x)
+    const bind=(x,y)=>{
+      const u=(x+15.1)/30.7-.035,t=Math.max(0,Math.min(1,u)),px=curve(path.map(p=>p[0]),t)+(u-t)*40,py=curve(path.map(p=>p[1]),t)+y*curve(half,t)/2.05
+      const h=locate(sx*px/1e3,py/1e3);if(!h)return
+      const [A,B,C]=h.tri.map(P);return {...h,p:mad(mad(A,sub(B,A),h.u),sub(C,A),h.v)}
+    }
+    for(let i=0;i<520;i++){
+      const t=r();if(t<.30&&r()>.10+.9*step_(t/.30)||t>.78&&r()<(t-.78)*2.4)continue
+      const x=-15.1+30.7*t,comb=1-Math.exp(-7*t),fan=Math.sin(9*t+sx),h=(r()*2-1)*(1.82+.24*fan)*(1-t)**.31
+      const y=h-.61*(1-comb)+.31*Math.sin(t*5+sx)-.37*t
+      for(let j=0,n=1+3*r();j<n;j++){
+        const rx=x+.52*jit(),ry=y+.33*jit(),L=(1.17+3.34*r())*(.78+.22*comb)*(1-.32*t*t)*1.12
+        const dx=L*(.23+.76*comb+.42*jit()),dy=L*(.82-.88*comb-.22*h+.08*fan+.43*jit()),bow=.10+.34*r()
+        const strength=(.22+.46*r())*(.21+.79*Math.sin(Math.PI*t)**.55),a=bind(rx,ry),b=bind(rx+.465*dx,ry+.6*dy+.5*bow),c=bind(rx+dx,ry+dy)
+        if(!a||!b||!c)continue
+        const lift=(.10+.42*bow)*1e-3,tip=mad(c.p,b.n,.8*lift),mid=mad(b.p,b.n,lift),ctrl=[0,1,2].map(k=>2*mid[k]-.5*(a.p[k]+tip[k]))
+        const d=[0,1,2].map(k=>2*(ctrl[k]-a.p[k])),e=[0,1,2].map(k=>tip[k]-a.p[k]-d[k]),len=Math.hypot(...sub(tip,a.p))||1e-3
+        brow.add(a.tri,a.u,a.v,len,(.036+.070*r())*(.50+.95*strength)*1e-3,d.map(k=>k/len),e.map(k=>k/len),r())
+      }
+    }
   }
 
   // Cils : les deux rangées de la V8 (mèches, vigueur, courbure), plantées sur la lèvre

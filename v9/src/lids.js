@@ -10,6 +10,8 @@ export function shell(R,q){
   const shoulder=Math.sqrt(R*R-limit),drop=shoulder-.395*R
   return shoulder-drop*(1-Math.exp(-(q-limit)/(2*shoulder*drop)))
 }
+/** Lit nasal : le canthus interne repose sur l'os du nez, il ne plonge pas avec le globe. Même loi dans le shader de l'œil. */
+export const bed=u=>3.6*step(9.5,16,-u)
 const N=24
 // Abscisses resserrées aux deux commissures, où la courbure se concentre.
 export const spread=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(Math.PI*i/(N-1)))
@@ -25,7 +27,7 @@ export function design(raw,p){
     const v=u-nasal*clamp((u+1)/(x0+1))**2.3-0+temporal*b*b
     const chord=clamp(yn+(yt-yn)*t,m[i*2+1],m[i*2]),up=m[i*2]-chord,lo=m[i*2+1]-chord
     // Les bords bruts finissent en ellipse. Ce facteur en fait une amande, avec un lac nasal arrondi.
-    const kn=Math.max(.34-.22*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
+    const kn=Math.max(.60-.46*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
     const k=kn*kt,s=Math.sin(Math.PI*t),skew=1+p.peak*.30*(.5-t)*2*s
     const open=clamp(gap(i)/4)
     out[i*2]=chord+up*k*(1+.24*p.upperArc*s)*skew-m[i*2]
@@ -58,7 +60,7 @@ export function apply(d,list,joint,s,R,D){
     const w=up>lo?clamp((y-lo)/(up-lo)):.5
     const Y=y+((T[p+3]*g+T[p+8]*h)*(1-w)+(T[p+2]*g+T[p+7]*h)*w)*ey*side,X=u+(T[p+4]*g+T[p+9]*h)*ex*side
     // Conserver la distance au support : la paupière glisse sur le globe au lieu de s'aplatir.
-    const was=shell(R,u*u+y*y),near=1-step(1.5,9,z-was),Z=z+(shell(R,X*X+Y*Y)-was)*near*Math.max(ex,ey)*side
+    const was=shell(R,u*u+y*y),near=1-step(1.5,9,z-was),Z=z+(shell(R,X*X+Y*Y)+bed(X)-bed(u)-was)*near*Math.max(ex,ey)*side
     d[o]=jx+X*s*1e-3;d[o+1]=jy+Y*1e-3;d[o+2]=jz+Z*1e-3
   }
 }

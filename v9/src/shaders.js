@@ -61,7 +61,7 @@ export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
-uniform vec3 tone;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush;
+uniform vec3 tone;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;
 vec2 dhx,dhy;
 vec3 bump(vec3 n,vec3 g){return normalize(n-g+n*dot(n,g));}
 float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
@@ -73,7 +73,7 @@ void main(){
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
   float uvd=ux.x*uy.y-uy.x*ux.y;
-  vec3 g=vec3(0);float cav=0.,mot=.5,pig=.5,crease=0.;
+  vec3 g=vec3(0);float cav=0.,mot=.5,pig=.5,crease=0.,even=1.;
   if(part<.5&&wet<.9){
     float e=1./2048.;
     float squeeze=clamp(-strain*4.2,0.,1.);
@@ -90,6 +90,9 @@ void main(){
     gd2=gd2*mat2(.8,.6,-.6,.8);
     // La peau étirée se lisse, la peau comprimée se fronce.
     float relax=clamp(1.-strain*1.6,.45,1.7);
+    // Là où la texture est étirée dans un seul sens, son grain deviendrait des stries : il s'efface.
+    vec3 Pu=px*uy.y-py*ux.y,Pv=py*ux.x-px*uy.x;float lu=dot(Pu,Pu),lv=dot(Pv,Pv);even=clamp(1.9*min(lu,lv)/max(max(lu,lv),1e-30)*1.6-.12,0.,1.);even=mix(1.,even,orb);
+    relax*=even;
     dh+=((gd1*.000075+gd2*.000036)*mix(1.,.42,orb)-gp1*.00017*pore)*poreGain*relax*(1.-lips*.45);
     float fade=1.-hair*.7;dh*=fade;
     vec2 dxy=vec2(dot(dh,ux),dot(dh,uy));
@@ -103,10 +106,10 @@ void main(){
   // Pigments : mélanine (tone), hémoglobine (rougeurs, lèvres, afflux), taches.
   vec3 alb=tone;
   vec3 photo=texture(mottle,st*3.1).rgb/vec3(.655,.315,.160),close=texture(mottle,st.yx*8.7).rgb/vec3(.655,.315,.160);
-  alb*=mix(vec3(1),mix(vec3(dot(photo,vec3(.333))),photo,.45)*pow(mix(vec3(dot(close,vec3(.333))),close,.4),vec3(.8)),.8*(1.-lips*.6));
+  alb*=mix(vec3(1),mix(vec3(dot(photo,vec3(.333))),photo,.45)*pow(mix(vec3(dot(close,vec3(.333))),close,.4),vec3(.8)),.8*(1.-lips*.6)*mix(.45,1.08,age)*mix(.35,1.,even));
   float blood=redness*(red*.85+(mot-.5)*.5)+flush*(red+.25*ear)+clamp(-strain,0.,.4)*.25-clamp(strain,0.,.4)*.35;
   alb*=pow(vec3(1.02,.60,.56),vec3(clamp(blood,-.25,1.4)));
-  alb*=mix(vec3(1),vec3(.90,.80,.84),orb*.62);
+  alb*=mix(vec3(1),vec3(.90,.80,.84),orb*mix(.22,.95,age));
   alb*=mix(1.,.5+pig,.55)*mix(vec3(1),vec3(.86,.68,.52),clamp((.47-pig)*3.2,0.,1.)*freckles);
   vec3 lipc=mix(tone*vec3(.66,.40,.375),vec3(.33,.135,.115),.40);
   alb=mix(alb,lipc*(.66+.62*mot)*(1.-.25*crease),lips*.80);
@@ -168,10 +171,11 @@ float surface(float c){float s=oc*oc*(1.-c*c),q=rc*rc-s;float t=c>0.&&q>0.?oc*c+
 // Conjonctive au-delà du globe, caroncule et repli semi-lunaire. Hauteur en mm, repère fixe de l'orbite.
 // lac : commissure nasale (u,y), volume, regard horizontal.
 float shell(float q){float M=R*1e3,m=M*M*.70139,h=sqrt(M*M-min(q,m)),d=h-.395*M;return h-d*(1.-exp(-max(q-m,0.)/(2.*h*d)));}
+float bed(float u){return 3.6*smoothstep(9.5,16.,-u);}
 float tissue(vec2 p){
   float d=p.x-lac.x,y=p.y-lac.y-.13*d;
   float lobe=.95*exp(-sq((d-1.75)/1.15)-sq((y+.12)/1.05)),fold=.24*exp(-sq((d-3.75-.16*y*y-.35*lac.w)/.36)-sq(y/1.9)),groove=-.22*exp(-sq((d-3.05-.14*y*y)/.38)-sq(y/1.7));
-  return shell(dot(p,p))-.30-2.4*smoothstep(-1.6,1.4,p.x-span.y)-2.*smoothstep(.2,1.6,-d)+lac.z*(lobe+fold+groove);
+  return shell(dot(p,p))+bed(p.x)-.30-2.4*smoothstep(-1.6,1.4,p.x-span.y)-2.*smoothstep(.2,1.6,-d)+lac.z*(lobe+fold+groove);
 }
 `
 export const eyeVS=head+`
@@ -315,22 +319,39 @@ void main(){
 
 export const strandVS=head+fetchVertex+`
 layout(location=0) in vec2 corner;layout(location=1) in uvec3 ids;layout(location=2) in vec4 a;layout(location=3) in vec3 dir;layout(location=4) in vec3 bend;layout(location=5) in vec2 b;
-uniform vec3 eye;uniform vec2 screen;uniform float lengthGain,widthGain,sway;uniform vec3 follow;
+uniform vec3 eye;uniform vec2 screen;uniform float lengthGain,widthGain,sway,kind,casting,R;uniform vec4 follow;uniform vec2 turn;uniform vec3 keyDir,socketL,socketR;
 out vec3 P,T;out float t,rnd,cover,ex,depth;
 void main(){
   vec3 A=vertexAt(ids.x).xyz,B=vertexAt(ids.y).xyz,C=vertexAt(ids.z).xyz;
   vec3 X=normalize(B-A),Z=normalize(cross(X,C-A)),Y=cross(Z,X);mat3 F=mat3(X,Y,Z);
   vec3 root=A+(B-A)*a.x+(C-A)*a.y;t=corner.x;rnd=b.x;float L=a.z*lengthGain;
-  // follow.z : cils orientés dans le repère de la tête, ils suivent la fermeture et le regard (V8).
-  vec3 d=F*dir,k=F*bend;if(follow.z>.5){d=dir;k=bend;d.y+=root.x>0.?follow.x:follow.y;}k*=1.+sway;vec3 p=root-Z*.0002+(d*t+k*t*t)*L;vec3 tan_=normalize(d+2.*k*t);
+  vec3 d=F*dir,k=F*bend;bool left=root.x>0.;float emerge=1.;
+  // Cils : orientés dans le repère de la tête, ils pivotent autour de leur racine avec la fermeture et le regard (V8).
+  if(kind>3.5){
+    d=dir;k=bend;vec2 q=(left?follow.xz:follow.yw)*(.86+.28*rnd);k*=1.-.55*smoothstep(-.15,-.8,q.x);k.y*=1.+sway;float cs=cos(q.x),sn=sin(q.x),cy=cos(q.y),sy=sin(q.y);
+    mat3 M=mat3(cy,0.,-sy,0.,1.,0.,sy,0.,cy)*mat3(1.,0.,0.,0.,cs,-sn,0.,sn,cs);d=M*d;k=M*k;
+    emerge=1.-.84*(left?turn.x:turn.y)*(1.-smoothstep(.08,.47,t));
+  }else k*=1.+sway;vec3 p=root-Z*.0002+(d*t+k*t*t)*L;vec3 tan_=normalize(d+2.*k*t);
+  float soft=0.;
+  if(casting>.5){
+    // Ombre portée : la même fibre, projetée le long de la lumière sur la peau (sourcils) ou sur le globe (cils).
+    vec3 l=normalize(transpose(mat3(headM))*keyDir);
+    if(casting<1.5){float h=max(0.,dot(p-root,Z));p+=-l*min(h/max(dot(l,Z),.3),.003)+Z*.00016;soft=.00020+h*.45;emerge*=.72;}
+    else{
+      vec3 o=p-(left?socketL:socketR);float r=R+.0002,b1=dot(o,l),h=b1*b1-dot(o,o)+r*r;
+      float s=b1-sqrt(max(h,0.));if(h<=0.||s<0.)emerge=0.;p-=l*s;soft=.00034+s*.10;emerge*=.50*smoothstep(0.,.25,t)*(1.-smoothstep(.0135,.0165,length((p-(left?socketL:socketR)).xy)));
+    }
+    tan_=normalize(tan_-l*dot(tan_,l));
+  }
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
-  float w=a.w*widthGain*(1.-.86*t*t),W=max(w,px*.95);cover=w/W;ex=corner.y;
+  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*.95)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;ex=corner.y;
   vec3 S=normalize(cross(T,eye-p));p+=S*corner.y*W*.5;P=p;gl_Position=proj*view*vec4(p,1.);
 }`
 export const strandFS=head+light+`
-in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind;
+in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind,casting;
 void main(){
+  if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.030,.036);oDiffuse=vec4(hue*al*keyColor,al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
   vec3 V=normalize(eye-P),L=keyDir,H=normalize(L+V);vec3 tt=normalize(T);
   float tl=dot(tt,L),th=dot(tt,H),s=sqrt(max(0.,1.-tl*tl));float sh=mix(.35,1.,shadow(P,normalize(L+V)*.6));
   vec3 c=hairColor*mix(.72,1.35,rnd);
