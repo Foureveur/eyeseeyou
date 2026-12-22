@@ -37,3 +37,6 @@ p{color:var(--dim);margin:10px 0 0;font-size:12px}a{color:var(--ink)}
   #panel{left:10px;right:10px;width:auto;top:48%;bottom:78px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.select{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.select select{font:inherit;color:inherit;background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.14);border-radius:8px;padding:9px 10px;max-width:60%}
+.select option{color:#111;background:#f4f1ec}

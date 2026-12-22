@@ -1,3 +1,4 @@
+import {apertureGLSL} from './optics.js'
 // Tous les shaders de la V9. Unités : mètres, espace linéaire.
 const head=`#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;
@@ -14,19 +15,21 @@ vec3 normalAt(uint i){
 // comme reflet. Yeux et peau voient exactement le même studio.
 const light=`
 uniform vec3 eye,keyDir,keyColor,fillColor,rimDir,rimColor,ambient;uniform float keySize;
-uniform mat4 shadowM;uniform sampler2DShadow shadowMap;uniform sampler2D shadowDepth;uniform float shadowTexel;
+uniform vec4 spot;uniform mat4 shadowM;uniform sampler2DShadow shadowMap;uniform sampler2D shadowDepth;uniform float shadowTexel;
 layout(location=0) out vec4 oDiffuse;layout(location=1) out vec4 oSpecular;layout(location=2) out vec4 oAlbedo;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 const vec2 disk[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.092,-.040));
+// Découpe du projecteur : fente douce aux extrémités rondes, centrée sur le regard (V8 « Spot »).
+float beam(vec2 q){if(spot.z<=0.)return 1.;vec2 e=(q-spot.xy)/vec2(spot.z,spot.w);float r=length(vec2(e.x*e.x,e.y)),b=1.-smoothstep(.62,1.12,r);return b*b;}
 float shadow(vec3 p,vec3 n){
   vec4 s=shadowM*vec4(p+n*.0007,1.);vec3 q=s.xyz*.5+.5;
   float a=6.283*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
   float z=0.,c=0.;
   for(int i=0;i<6;i++){float d=texture(shadowDepth,q.xy+R*disk[i*2]*.022*keySize).r;if(d<q.z-.002){z+=d;c++;}}
-  if(c<.5)return 1.;
+  float lamp=beam(q.xy);if(c<.5||lamp<=0.)return lamp;
   float w=clamp((q.z-z/c)*.42*keySize,shadowTexel*1.6,.035),r=0.;
   for(int i=0;i<12;i++)r+=texture(shadowMap,vec3(q.xy+R*disk[i]*w,q.z-.0012-w*.05));
-  return r/12.;
+  return lamp*r/12.;
 }
 // Panneau rectangulaire vu dans une direction, bord adouci par la rugosité.
 float panel(vec3 r,vec3 d,vec2 size,float soft){
@@ -65,7 +68,7 @@ float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
 float V_(float nl,float nv,float a){return .5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5);}
 void main(){
   vec3 n0=normalize(N),V=normalize(eye-P);
-  float ao=a0.x,thin=1.-a0.y,red=a0.z,lips=smoothstep(.38,.72,a0.w),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
+  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.38,.72,a0.w),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
   // Gradient de surface à partir des dérivées d'UV : aucune tangente à stocker.
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
@@ -87,7 +90,7 @@ void main(){
     gd2=gd2*mat2(.8,.6,-.6,.8);
     // La peau étirée se lisse, la peau comprimée se fronce.
     float relax=clamp(1.-strain*1.6,.45,1.7);
-    dh+=((gd1*.000075+gd2*.000036)*mix(1.,1.35,orb)-gp1*.00017*pore)*poreGain*relax*(1.-lips*.45);
+    dh+=((gd1*.000075+gd2*.000036)*mix(1.,.42,orb)-gp1*.00017*pore)*poreGain*relax*(1.-lips*.45);
     float fade=1.-hair*.7;dh*=fade;
     vec2 dxy=vec2(dot(dh,ux),dot(dh,uy));
     g=s*(dxy.x*r1+dxy.y*r2)/det;float gl=length(g);g*=min(1.,1.1/max(gl,1e-5));
@@ -122,13 +125,13 @@ void main(){
   vec3 L=keyDir;float sh=shadow(P,n0);
   float nl=dot(nd,L);
   float wrap=clamp((nl+.12)/1.12,0.,1.);float base=clamp((dot(n0,L)+.16)/1.16,0.,1.);
-  vec3 dif=keyColor*sh*mix(vec3(wrap),vec3(base,wrap,wrap),vec3(.5,0.,0.));
+  vec3 dif=keyColor*sh*mix(vec3(wrap),vec3(base,wrap,wrap),vec3(.5-.35*orb,0.,0.));
   vec3 F=normalize(vec3(.86,.12,.5));
   float fl=clamp(dot(nd,F)*.5+.5,0.,1.);dif+=fillColor*fl*fl*ao;
   dif+=rimColor*clamp((dot(nd,rimDir)+.1)/1.1,0.,1.)*mix(ao,1.,.3);
   vec3 bounce=vec3(1.,.72,.62);
   // Occlusion colorée : la lumière qui rebondit dans un creux de peau en ressort rouge.
-  vec3 aoc=ao/(1.-(1.-ao)*vec3(.50,.33,.27)+1e-4*bounce);aoc=pow(aoc,vec3(1.12));
+  vec3 aoc=ao/(1.-(1.-ao)*vec3(.50,.33,.27)*(1.-.45*orb)+1e-4*bounce);aoc=pow(aoc,vec3(1.12));
   dif+=ambient*mix(.35,1.2,n.y*.5+.5)*2.4*aoc;
   // Transmission des tissus fins : oreilles, ailes du nez, paupières.
   float back=clamp(dot(-n0,L)*.75+.25,0.,1.)*sh+.0;
@@ -159,111 +162,167 @@ void main(){
 }`
 
 const eyeShape=`
-uniform float R;const float rc=.00958,oc=.0063;
+uniform float R;uniform vec4 lac;uniform vec2 span;const float rc=.00958,oc=.0063;
+float sq(float x){return x*x;}
 float surface(float c){float s=oc*oc*(1.-c*c),q=rc*rc-s;float t=c>0.&&q>0.?oc*c+sqrt(q):0.;float k=.0007,h=max(0.,k-abs(R-t))/k;return max(R,t)+h*h*k*.25;}
+// Conjonctive au-delà du globe, caroncule et repli semi-lunaire. Hauteur en mm, repère fixe de l'orbite.
+// lac : commissure nasale (u,y), volume, regard horizontal.
+float shell(float q){float M=R*1e3,m=M*M*.70139,h=sqrt(M*M-min(q,m)),d=h-.395*M;return h-d*(1.-exp(-max(q-m,0.)/(2.*h*d)));}
+float tissue(vec2 p){
+  float d=p.x-lac.x,y=p.y-lac.y-.13*d;
+  float lobe=.95*exp(-sq((d-1.75)/1.15)-sq((y+.12)/1.05)),fold=.24*exp(-sq((d-3.75-.16*y*y-.35*lac.w)/.36)-sq(y/1.9)),groove=-.22*exp(-sq((d-3.05-.14*y*y)/.38)-sq(y/1.7));
+  return shell(dot(p,p))-.30-2.4*smoothstep(-1.6,1.4,p.x-span.y)-2.*smoothstep(.2,1.6,-d)+lac.z*(lobe+fold+groove);
+}
 `
 export const eyeVS=head+`
-layout(location=0) in vec2 grid;uniform mat4 view,proj,headM;uniform vec3 center;uniform mat3 gaze;`+eyeShape+`
-out vec3 P,O;out float depth;
+layout(location=0) in vec2 grid;uniform mat4 view,proj,headM;uniform vec3 center;uniform mat3 gaze;uniform float side;`+eyeShape+`
+out vec3 P,O,H;out float depth;
 void main(){
   float th=grid.x*1.95,ph=grid.y*6.2831853;vec3 d=vec3(sin(th)*cos(ph),sin(th)*sin(ph),cos(th));
-  O=d*surface(d.z);vec4 w=headM*vec4(center+gaze*O,1.);P=w.xyz;vec4 q=view*w;depth=-q.z;gl_Position=proj*q;
+  O=d*surface(d.z);vec3 h=gaze*O*1000.;vec2 p=vec2(h.x*side,h.y);
+  // Les bords du globe s'étalent sous les commissures, puis la conjonctive les prolonge.
+  float r=length(p),w=smoothstep(10.2,14.2,r)*step(0.,h.z);p*=1.+.16*w;h.z=mix(h.z,sqrt(max(0.,sq(R*1e3)-dot(p,p))),w);h.xy=vec2(p.x*side,p.y);
+  if(h.z>0.&&r<16.5){float a=h.z,b=tissue(p),k=max(0.,.5-abs(a-b));h.z=max(a,b)+k*k*.5-3.*smoothstep(-.5,1.2,p.x-span.y);}
+  H=h;vec4 q=headM*vec4(center+h*.001,1.);P=q.xyz;q=view*q;depth=-q.z;gl_Position=proj*q;
 }`
+// Portage de l'œil de la V8 (nova.js, origin.js) : réfraction analytique, stroma en relief,
+// limbe, sclère vascularisée, fenêtre à croisillon, ombre de la paupière et ménisque.
 export const eyeFS=head+light+eyeShape+`
-in vec3 P,O;in float depth;uniform mat4 headM;uniform mat3 gaze;uniform vec3 center;
-uniform sampler2D iris;uniform vec2 lids[24];uniform vec2 span;uniform float side,pupil,irisR,wetness,veins,viewMode;uniform vec4 irisTint;
-float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float fbm(vec2 p){return .5*n2(p)+.28*n2(p*2.1+7.)+.15*n2(p*4.3+3.)+.07*n2(p*9.1);}
-vec2 lidAt(float x){float t=clamp((x*side-span.x)/(span.y-span.x),0.,1.)*23.;int i=int(min(t,22.));return mix(lids[i],lids[i+1],t-float(i));}
-// Vaisseaux : troncs tortueux venus des canthi, qui se ramifient et s'effilent vers la cornée.
-float vessels(vec2 q,float r){
-  float a=atan(q.y,q.x),v=0.;vec2 w=vec2(fbm(q*.42+3.)-.5,fbm(q*.42+11.)-.5);
-  for(int i=0;i<3;i++){
-    float f=float(i),n=11.+f*9.;                     // nombre de troncs par tour
-    float x=a/6.2831853*n+w.x*(2.2+f*1.6)+(fbm(q*(1.3+f)+f*7.)-.5)*(1.1+.5*f);
-    float id=floor(x),h=hash(vec2(id,f*17.+3.)),px=max(fwidth(q.x),fwidth(q.y))+.002;
-    float d=abs(fract(x)-.5-(h-.5)*.5)/max(length(vec2(dFdx(x),dFdy(x))),1e-4)*px; // mm, corrigé de la tortuosité
-    float reach=mix(5.6,8.6,hash(vec2(id,f+31.))),thick=(.080-.018*f)*(.35+h)*smoothstep(reach-.4,reach+3.4,r);
-    v+=thick/(thick+px)*(1.-smoothstep(thick*.3,thick+px,d))*(1.-.25*f)*step(.18,h);
+in vec3 P,O,H;in float depth;uniform mat4 headM;uniform mat3 gaze;uniform vec3 center;
+uniform sampler2D iris,veinsMap;uniform vec2 lids[24];uniform float side,pupil,irisR,wetness,viewMode,blink;
+uniform vec4 irisTint,tissueTone,white,gloss,band;
+// tissueTone : chaud/froid, mélanine, saturation, relief · band : limbe, largeur, douceur, profondeur de chambre
+// white : vaisseaux, clarté, chaleur · gloss : reflet, taille de fenêtre, larmes, caustique
+float saturate1(float x){return clamp(x,0.,1.);}
+float bell(float x){return exp(-x*x);}
+float hash21(vec2 a){vec3 p=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+float grain(vec2 a){vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+1.),f.x),f.y);}
+vec2 rotate2(vec2 a,float v){float c=cos(v),b=sin(v);return mat2(c,b,-b,c)*a;}
+// Bords libres et pentes, continues d'un échantillon à l'autre.
+float at(int i){return mix(span.x,span.y,.5-.5*cos(3.14159265*float(i)/23.));}
+vec4 lidAt(float x){
+  float u=clamp((x*side-span.x)/(span.y-span.x),0.,1.),t=acos(1.-2.*u)*7.3211;int i=int(min(t,22.));float f=t-float(i);
+  int p=max(i-1,0),q=min(i+2,23);vec2 a=lids[i],b=lids[i+1],s0=(b-lids[p])/(at(i+1)-at(p)),s1=(lids[q]-a)/(at(q)-at(i));
+  return vec4(mix(a,b,clamp((x*side-at(i))/(at(i+1)-at(i)),0.,1.)),mix(s0,s1,f)*side);
+}
+`+apertureGLSL+`
+// L'atlas radial réserve ses 31 % centraux à la pupille : les fibres s'étirent, le limbe reste fixe.
+vec2 fiberUV(vec2 ir,float opening){
+  float r=length(ir),u=saturate1((r-opening)/(1.-opening)),m=.31+.665*u+.085*(opening-.35)*sin(u*3.14159);
+  vec2 uv=vec2(.495,.496)+rotate2(ir/max(r,.0001),side>0.?1.967+.037*ir.x:-.218)*(.49*m);return vec2(uv.x,1.-uv.y);
+}
+vec3 fibers(vec2 uv,float lod){return pow(max(textureLod(iris,uv,lod).rgb,0.),vec3(1./2.2));}
+float stroma(vec2 uv,float lod){return dot(fibers(uv,lod),vec3(.43,.48,.09));}
+vec3 irisColor(vec2 plane,vec2 slope,vec3 L,float aa){
+  float radial=length(plane),lod=clamp(log2(aa*500.),0.,7.);vec3 hole=apertureField(plane,radial);vec2 t=plane-hole.yz;
+  float opening=pupil,tr=length(t),warp=0.,lip=0.;
+  if(aperture.y>0.){
+    float reach=(1.-smoothstep(0.,.54,abs(hole.x)))*(1.-smoothstep(.88,1.,radial));
+    opening=mix(pupil,clamp(tr-hole.x,-.4,.96),reach);warp=aperture.y*saturate1(aperture.x+length(pupilAxes.xy-1.)+length(pupilOffset));
+    opening=mix(opening,min(.14,pupil),.47*warp*(1.-smoothstep(.64,.99,radial)));lip=warp*exp(-abs(hole.x)*16.);
   }
-  return v;
+  // Parallaxe : le relief du stroma déplace la fibre le long du rayon réfracté.
+  vec2 shift=slope*(.32*(stroma(fiberUV(t,opening),lod)-.32)*tissueTone.w/(irisR*1e3));
+  vec2 uv=fiberUV(t+shift,opening),e=vec2(.0021,0.);
+  vec2 grad=vec2(stroma(uv+e,lod)-stroma(uv-e,lod),-(stroma(uv+e.yx,lod)-stroma(uv-e.yx,lod)));
+  vec3 pig=mix(fibers(uv,lod),fibers(fiberUV(t-.043*slope,opening),lod),.16*tissueTone.w);
+  if(warp>0.){
+    vec2 q=rotate2(t+shift,side>0.?1.64:-.53),pu=vec2(.495+side*(.285+.119*tanh(3.9*q.x)),1.-(.496+.47*q.y));
+    float w=smoothstep(.03,.81,warp)*(1.-smoothstep(.11,.49,tr));pig=mix(pig,fibers(pu,lod),w);grad*=1.-.72*w;
+  }
+  float fiber=clamp(1.+tissueTone.w*dot(grad,rotate2(L.xy,side>0.?1.967:-.218))*1.65,.53,1.8);
+  float r=length(plane+shift),c=1.-band.y,fe=max(.00001+aa*.5,band.y*band.z);
+  float absorb=band.x*smoothstep(c-fe,c+fe,r),val=dot(pig,vec3(.32,.54,.14));
+  pig=max(vec3(0.),mix(vec3(val),pig,tissueTone.z));
+  pig=mix(pig,val*irisTint.rgb*1.9,irisTint.a*mix(.45,1.,smoothstep(.30,.72,r)));
+  pig=mix(pig,val*(tissueTone.x<0.?vec3(.57,.98,1.23):vec3(1.14,.72,.44)),abs(tissueTone.x)*smoothstep(.35,.76,r));
+  vec3 col=pow(max(pig,0.),vec3(2.15))*fiber*max(.35,.92-.69*gloss.w*dot(plane,L.xy))*(1.-absorb)*mix(.58,1.16,saturate1(L.z));
+  col*=exp(-vec3(1.02,1.90,2.32)*tissueTone.y*(.82+.24*smoothstep(.42,.94,r)+.30*(.48-val)));
+  col*=vec3(1.+.17*lip,1.-.11*lip,1.-.26*lip)*(1.-.59*lip*lip);
+  float pe=max(.0075,.55*min(.14,fwidth(hole.x)))+.087*pupilEdge.y*aperture.y;
+  return mix(vec3(.0026,.0019,.0015),col,smoothstep(.0035-pe,.0035+pe,hole.x));
+}
+// Fenêtre à croisillon, halo de la source, petite lampe froide et ciel. Fresnel compris.
+vec3 window_(vec3 r,vec3 n,float rough,vec3 L){
+  vec3 X=normalize(cross(vec3(0.,1.,0.),L));vec2 q=vec2(dot(r,X),dot(r,cross(L,X)))-vec2(side*.012,0.);
+  vec2 d=abs(q)-vec2(.172,.116)*gloss.y;float b=max(d.x,d.y),front=smoothstep(.6,.9,dot(r,L));
+  float pane=front*(1.-smoothstep(-rough,rough,b)),grid=smoothstep(.003,.017+rough,abs(q.x+.052*gloss.y));
+  pane*=1.-smoothstep(.025,.146,q.y)*(.24+.69*grain(vec2((q.x+.51*q.y)*48.,side*1.41)));
+  vec3 key=keyColor/max(keyColor.g,1e-4),env=key*pane*(5.+37.*grid)*(.9+.9*q.y)+key*vec3(1.,.86,.70)*front*(4.*bell(length(q)*4.3)+1.2*bell(length(q)*2.));
+  vec2 w=r.xy-vec2(.72,.15);env+=vec3(.64,.79,1.)*smoothstep(.3,.55,r.z)*(16.*bell(length(w)*43.)+1.6*bell(length(w)*8.));
+  env+=vec3(.27,.34,.45)*smoothstep(-.29,.5,r.y)*(1.-smoothstep(.25,.55,abs(r.x)));
+  return env*(.025+.975*pow(1.-saturate1(dot(r,n)),5.));
 }
 void main(){
-  mat3 M=mat3(headM)*gaze;vec3 V=normalize(eye-P),v=transpose(M)*V;
-  // Normale analytique des deux sphères, fondue au limbe.
-  vec3 ns=normalize(O),nc=normalize(O-vec3(0,0,oc));float rho=length(O.xy);
-  float cor=smoothstep(.0076,.0063,rho)*step(0.,O.z);vec3 n=normalize(mix(ns,nc,cor));
-  vec3 H=transpose(mat3(headM))*(P-(headM*vec4(center,1.)).xyz)*1000.; // mm, repère de la tête
-  vec2 lid=lidAt(H.x);float up=lid.x-H.y,lo=H.y-lid.y,edge=min((H.x*side-span.x),(span.y-H.x*side));
-  float ao=(1.-.86*exp(-max(up,0.)/1.5))*(1.-.55*exp(-max(lo,0.)/.8))*mix(.45,1.,smoothstep(-.3,3.2,edge));
-  float shade=1.-.42*exp(-max(up,0.)/2.6);
-  vec3 Nw=M*n;float sh=shadow(P,Nw)*shade;
-  vec3 ll=transpose(M)*keyDir;
-  float Rl=irisR,mm=1000.;
+  mat3 h3=mat3(headM);vec3 V=transpose(h3)*normalize(eye-P),ray=-V,L=transpose(h3)*keyDir;mat3 M=gaze;
+  vec2 hp=vec2(H.x*side,H.y);float mm=clamp(max(length(dFdx(H)),length(dFdy(H))),.002,1.);
+  // --- cornée analytique, en mm dans le repère du globe
+  vec3 o=transpose(M)*H,v=transpose(M)*ray,C=vec3(0.,0.,oc*1e3),dl=o-C;float cr=rc*1e3,along=dot(dl,v),disc=along*along+cr*cr-dot(dl,dl);
+  vec3 hit=o-v*(along+sqrt(max(.0001,disc))),nc=normalize(hit-C);float I=irisR*1e3;
+  float onCap=smoothstep(I+1.75,I+.35,length(o.xy))*step(0.,o.z)*smoothstep(0.,2.,disc);
+  // --- normale de la conjonctive : gradient analytique du support
+  vec2 e=vec2(.05,0.);float t0=tissue(hp);vec3 nt=normalize(vec3(-(tissue(hp+e)-t0)/e.x*side,-(tissue(hp+e.yx)-t0)/e.x,1.));
+  float over=smoothstep(-.35,.35,t0-sqrt(max(0.,sq(R*1e3)-dot(hp,hp))))*step(0.,H.z);
+  vec3 ns=normalize(mix(normalize(H),nt,over)),n=normalize(mix(ns,M*nc,onCap));
+  // --- iris réfracté
+  vec3 rf=refract(v,nc,1./1.376);vec2 slope=rf.xy/min(-.18,rf.z);float apex=(oc+rc)*1e3;
+  vec2 plane=(hit.xy+(apex-band.w-hit.z)*slope)/I;float rim=length(plane),aa=clamp(fwidth(rim),.0001,.14);
+  vec3 col=irisColor(plane,slope,transpose(M)*L,aa);rim=mix(2.,rim,onCap);
   // --- sclère
-  float ang=atan(O.y,O.x),wob=(fbm(vec2(ang*2.2,3.))-.5)*.00045;
-  float limb=smoothstep(Rl-.00035+wob,Rl+.00062+wob,rho);
-  float ves=vessels(O.xy*mm,rho*mm);
-  float inner=H.x*side-span.x,can=max(smoothstep(4.2,.6,inner+fbm(O.xy*mm*1.3)*1.2-.4),.55*smoothstep(3.,-.2,span.y-H.x*side));
-  float warm=smoothstep(.006,.0135,rho);
-  vec3 scl=mix(vec3(.58,.535,.495),vec3(.52,.415,.345),warm*.85);scl*=.93+.14*fbm(O.xy*mm*.7);
-  scl=mix(scl,vec3(.46,.20,.165),can*.8);
-  scl=mix(scl,vec3(.50,.10,.075),clamp(ves*veins*(1.1+.8*warm+.5*can),0.,.78));
-  scl=mix(scl*vec3(1.03,.93,.90),scl,smoothstep(.0,2.,lo));scl=mix(scl,vec3(.50,.25,.21),smoothstep(.42,.12,lo)*.75);
-  // --- réfraction jusqu'à l'iris, bombé vers la pupille
-  vec3 col=vec3(0);
-  if(limb<1.&&O.z>0.){
-    vec3 rd=refract(-v,n,1./1.336);float zi=R-.00185;vec3 q=O;
-    float pr=Rl*mix(.20,.66,pupil);
-    for(int i=0;i<3;i++){float d=length(q.xy);float zz=zi+.00042*(1.-smoothstep(pr,Rl,d));q=O+rd*max(0.,(O.z-zz)/max(-rd.z,.05));}
-    float d=length(q.xy),s=(d-pr)/(Rl-pr);vec2 dir=q.xy/max(d,1e-6);
-    float tr=mix(.313,1.,clamp(s,0.,1.));vec2 uv=.5+dir*tr*.483*vec2(1.,-1.);
-    vec3 t=texture(iris,uv).rgb;float lum=dot(t,vec3(.3,.59,.11)),e=.0035;
-    float gx=dot(texture(iris,uv+vec2(e,0)).rgb-texture(iris,uv-vec2(e,0)).rgb,vec3(.33)),gy=dot(texture(iris,uv+vec2(0,e)).rgb-texture(iris,uv-vec2(0,e)).rgb,vec3(.33));
-    vec3 ni=normalize(vec3(-gx*2.4,gy*2.4,1.)+vec3(dir*.22,0.));
-    vec3 pig=mix(t,lum*irisTint.rgb*2.1,irisTint.a*mix(1.,.55,smoothstep(.45,0.,s)));pig=pow(pig,vec3(1.08));pig=mix(vec3(dot(pig,vec3(.3,.59,.11))),pig,.86)*1.05;
-    // La cornée focalise la clé sur le bord opposé : c'est la caustique.
-    vec3 li=refract(-ll,normalize(vec3(ll.xy*.35,1.)),1./1.336);
-    float ca=pow(clamp(dot(dir,normalize(-ll.xy+1e-5))*.5+.5,0.,1.),2.2)*smoothstep(.05,.95,s);
-    float rim=smoothstep(1.0,.62,s);
-    float lit=max(dot(ni,-li),0.)*sh*(.55+1.9*ca*length(ll.xy));
-    col=pig*(keyColor*lit*1.15+(ambient*3.6+fillColor*.6)*ao*(.45+.55*rim));
-    col*=mix(.13,1.,rim)*smoothstep(-.02,.09,s);
-    col*=1.-.35*smoothstep(.16,.0,s)*step(0.,s);
-    col=mix(vec3(.0016,.0013,.0012),col,smoothstep(-.035,.045,s));
-  }
-  // --- lumière de la sclère
-  float nl=dot(Nw,keyDir);vec3 dif=keyColor*clamp((nl+.25)/1.25,0.,1.)*mix(vec3(sh),vec3(sqrt(sh),sh,sh),.5);
-  vec3 F=normalize(vec3(.86,.12,.5));float fl=clamp(dot(Nw,F)*.5+.5,0.,1.);
-  vec3 aoc=ao/(1.-(1.-ao)*vec3(.55,.36,.30));
-  dif+=fillColor*fl*fl*aoc+ambient*mix(.5,1.2,Nw.y*.5+.5)*3.*aoc+rimColor*clamp(dot(Nw,rimDir),0.,1.)*ao;
-  // Le limbe est une transition de tissus, plus sombre et bleutée.
-  float ring=smoothstep(Rl-.0009,Rl-.0001,rho)*smoothstep(Rl+.0016,Rl+.0001,rho);
-  scl*=mix(vec3(1),vec3(.50,.53,.58),ring*.9);
-  // --- film lacrymal, ménisque continu, caroncule
-  vec3 nt=n;float bumpy=(1.-cor);
-  vec2 bq=O.xy*mm;float b0=fbm(bq*1.1),bx=fbm(bq*1.1+vec2(.12,0)),by=fbm(bq*1.1+vec2(0,.12));
-  nt=normalize(nt+vec3(b0-bx,b0-by,0.)*(.16*bumpy+.006));
-  float men=smoothstep(.62,.05,lo)*smoothstep(-.2,1.2,edge);
-  vec3 upv=transpose(M)*(mat3(headM)*vec3(0,1,0));nt=normalize(nt+upv*men*1.5*smoothstep(-.1,.5,lo));
-  vec3 Nt=M*nt;float nv=max(dot(Nt,V),0.),Fr=.026+.974*pow(1.-nv,5.);
-  vec3 r=reflect(-V,Nt);float rough=mix(.20,.03,cor)-men*.1;
-  // Les cils et la paupière masquent le haut du studio.
-  float occ=smoothstep(-.1,.9+1.2*max(r.y,0.),up)*mix(.7,1.,smoothstep(0.,.5,lo));
-  vec3 sp=studio(r,max(rough,.02),mix(.55,1.,cor))*Fr*occ*mix(.75,1.15,wetness)*mix(1.,3.2,men);
-  if(viewMode>.5&&viewMode<3.5){scl=vec3(.5);col=mix(vec3(.10),vec3(.32),smoothstep(.0024,.0028,rho));if(viewMode<1.5)col*=keyColor*sh+ambient*3.;}
-  oDiffuse=vec4(clamp(dif,0.,12.)*limb,1.);oSpecular=vec4(clamp(sp+col*(1.-limb),0.,8.),1.);oAlbedo=vec4(sqrt(clamp(scl,0.,1.)),.45);
+  vec4 lid=lidAt(H.x);vec2 edge=max(vec2(0.),(lid.xy-H.y)*vec2(1.,-1.));float near=min(edge.x,edge.y);
+  float t=clamp((hp.x-span.x)/(span.y-span.x)*2.-1.,-1.,1.),in_=hp.x-span.x,out_=span.y-hp.x,corner=1.-smoothstep(0.,2.4,min(in_,out_));
+  vec3 lo=normalize(o);vec2 ang=vec2(atan(lo.x,max(-.87,lo.z)),asin(clamp(lo.y,-1.,1.))),vuv=.5+ang*vec2(.19*side,.28)+side*vec2(.014,.064);
+  float exterior=smoothstep(.85,1.29,rim),blush=smoothstep(.34,1.,abs(t));
+  float ves=mix(texture(veinsMap,vuv).r,textureLod(veinsMap,vuv,1.6).r,.3),vas=saturate1(white.x*ves*exterior*(.52+1.13*blush));
+  vec3 scl=mix(vec3(.560,.540,.536),vec3(.58,.375,.335),blush*.92);scl*=mix(vec3(1.),vec3(.85,.25,.19),vas);
+  scl*=white.y*vec3(1.+.25*white.z,1.-.1*white.z,1.-.23*white.z)*(.95+.10*grain(o.xy*.9));
+  scl*=mix(vec3(.52,.57,.62),vec3(1.),smoothstep(.95,1.22,rim));
+  // Caroncule et repli : chair humide, rose, vascularisée, à grain fin.
+  float d=in_+.25*(grain(hp*3.)-.5),fleshy=(1.-smoothstep(2.1,4.4,d))*lac.z;fleshy=clamp(fleshy,0.,1.);
+  vec3 pink=mix(vec3(.50,.205,.165),vec3(.60,.36,.32),smoothstep(1.2,4.,d))*(.86+.30*grain(hp*5.+3.));
+  scl=mix(scl,pink,fleshy);
+  float cover=1.-smoothstep(.937,1.074,rim+.019*(grain(H.xy*6.)-.5));
+  // --- ombre de la paupière, contact, puis ombre portée réelle
+  vec2 north=normalize(vec2(-lid.z,1.));float ahead=max(0.,surface(o.z/length(o))*1e3-R*1e3);
+  float gap=edge.x*max(.36,north.y),lit=smoothstep(-.44,1.,dot(north,L.xy)),stand=clamp(1.18-.24*onCap*ahead,.38,2.4),sf=stand*(.27+1.5*lit)/max(.76,L.z);
+  float direct=.055+.945*exp(-(1.-smoothstep(-1.78,1.78,(gap-sf)/(.63+.64*stand)))*(.74+1.56*lit));
+  float contact=(1.-.82*exp(-min(gap,edge.y)*2.4))*(1.-.44*sq(t));contact=mix(contact,max(contact,.62),fleshy);
+  float sh=shadow(P,h3*n);sh=mix(sh,beam((shadowM*vec4(P,1.)).xy*.5+.5),.35);float vis=max(.01,contact*direct);
+  // --- lumière diffuse de la sclère, puis iris éclairé par la même clé
+  float nl=saturate1(dot(n,L)*.65+.35);vec3 F=transpose(h3)*normalize(vec3(.86,.12,.5));float fl=saturate1(dot(n,F)*.5+.5);
+  vec3 sky=(fillColor*fl*fl+ambient*mix(.6,1.2,n.y*.5+.5)*2.6)*contact,dif=keyColor*nl*vis*mix(vec3(sh),vec3(sqrt(sh),sh,sh),.15)+sky+rimColor*saturate1(dot(h3*n,rimDir))*contact;
+  dif+=vec3(.024,.006,.003)*keyColor*(1.-direct)*contact*sh*exterior;
+  col*=keyColor*sh*vis*mix(vis,1.,.55)*1.30+(ambient*3.2+fillColor*.8)*contact;
+  // --- reflets et film lacrymal
+  float zone=onCap;vec3 bump=vec3(grain(o.xy*2.3)-.5,grain(o.xy*2.3+9.)-.5,0.)*.10*(1.-zone);
+  vec3 N=normalize(n+bump),r_=reflect(ray,N);float rough=.021+.012*(1.-wetness)+.030*(1.-zone)+min(.05,mm*.12);
+  float seen=smoothstep(0.,1.9,edge.x)*smoothstep(.05,.46,near)*mix(1.,.55,fleshy);
+  float power=keyColor.g*mix(.25,1.,sh);
+  vec3 sp=window_(r_,N,rough,L)*seen*mix(.10,1.,zone)*gloss.x*power;
+  float trail=grain(vec2(H.x*1.1,side*11.)),speck=grain(vec2(H.x*14.+side,2.7*edge.y)),shine=.35+.55*bell((t+.61*L.x*side)/.45)+.23*bell((t-.83)/.18),am=.62+.49*wetness;
+  float men=bell((edge.y-am*(.125+.045*trail))/(.034*am+mm*.42));
+  float line=(.03+pow(trail,2.)*(.30+.65*speck))*men*shine+.014*bell(edge.x/.12);
+  float pool=.147*corner*bell((edge.y-.16*am)/(.046*am+.62*mm))*sq(.22+.89*speck);
+  // Perles spéculaires sur la caroncule.
+  float g=pow(saturate1(dot(normalize(ns+vec3(grain(hp*7.)-.5,grain(hp*7.+5.)-.5,0.)*.35),normalize(L+V))),90.);
+  sp+=vec3(1.,.93,.84)*gloss.z*power*((line+pool)*smoothstep(.11,.72,edge.x)+fleshy*g*.30*smoothstep(.03,.38,near));
+  // Liseré conjonctival chaud au contact des bords et des commissures.
+  float wet=bell((edge.y-.2)/.23)*smoothstep(0.,.42,edge.x);scl=mix(scl,vec3(.50,.25,.21),wet*.55);
+  float tip=.83*exp(-5.*near)*corner;scl=mix(scl,vec3(.30,.095,.075),tip);cover*=1.-tip;
+  if(viewMode>.5&&viewMode<3.5){scl=vec3(.5);col=mix(vec3(.10),vec3(.32),smoothstep(pupil-.02,pupil+.02,rim));sp*=.3;}
+  oDiffuse=vec4(clamp(dif,0.,12.)*(1.-cover),1.);oSpecular=vec4(clamp(sp+col*cover,0.,8.),1.);oAlbedo=vec4(sqrt(clamp(scl,0.,1.)),.55);
 }`
 
 export const strandVS=head+fetchVertex+`
 layout(location=0) in vec2 corner;layout(location=1) in uvec3 ids;layout(location=2) in vec4 a;layout(location=3) in vec3 dir;layout(location=4) in vec3 bend;layout(location=5) in vec2 b;
-uniform vec3 eye;uniform vec2 screen;uniform float lengthGain,widthGain,sway;
+uniform vec3 eye;uniform vec2 screen;uniform float lengthGain,widthGain,sway;uniform vec3 follow;
 out vec3 P,T;out float t,rnd,cover,ex,depth;
 void main(){
   vec3 A=vertexAt(ids.x).xyz,B=vertexAt(ids.y).xyz,C=vertexAt(ids.z).xyz;
   vec3 X=normalize(B-A),Z=normalize(cross(X,C-A)),Y=cross(Z,X);mat3 F=mat3(X,Y,Z);
   vec3 root=A+(B-A)*a.x+(C-A)*a.y;t=corner.x;rnd=b.x;float L=a.z*lengthGain;
-  vec3 d=F*dir,k=F*bend;vec3 p=root-Z*.0002+(d*t+k*t*t)*L;vec3 tan_=normalize(d+2.*k*t);
+  // follow.z : cils orientés dans le repère de la tête, ils suivent la fermeture et le regard (V8).
+  vec3 d=F*dir,k=F*bend;if(follow.z>.5){d=dir;k=bend;d.y+=root.x>0.?follow.x:follow.y;}k*=1.+sway;vec3 p=root-Z*.0002+(d*t+k*t*t)*L;vec3 tan_=normalize(d+2.*k*t);
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
   float w=a.w*widthGain*(1.-.86*t*t),W=max(w,px*.95);cover=w/W;ex=corner.y;

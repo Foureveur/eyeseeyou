@@ -1,3 +1,4 @@
+import {vessels} from './optics.js'
 import * as S from './shaders.js'
 import {STRIDE} from './strands.js'
 
@@ -60,6 +61,9 @@ export async function createRenderer(canvas,face,strands,base){
     return t
   }
   const [relief,pores,mottle,iris]=await Promise.all([picture('assets/relief.webp',gl.CLAMP_TO_EDGE),picture('assets/pores.webp',gl.REPEAT),picture('../assets/skin.webp',gl.MIRRORED_REPEAT),picture('../assets/iris.webp',gl.CLAMP_TO_EDGE)])
+
+  const veinsMap=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,vessels())
+  gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
 
   // --- géométrie
   const W=512,H=Math.ceil(face.total/W),posPad=new Float32Array(W*H*4),nrmPad=new Float32Array(W*H)
@@ -155,7 +159,7 @@ export async function createRenderer(canvas,face,strands,base){
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,T.ms);gl.viewport(0,0,w,h)
       gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,2,[0,0,0,1]);gl.clearBufferfv(gl.DEPTH,0,[1])
-      const shade={eye:c.eye,shadowM,shadowMap,shadowDepth:shadowMap,shadowTexel:1/SH,...L,viewMode:c.viewMode}
+      const shade={eye:c.eye,shadowM,shadowMap,shadowDepth:shadowMap,shadowTexel:1/SH,...L,spot:L.spot??[0,0,0,0],viewMode:c.viewMode}
       // La profondeur brute partage la texture : on force l'échantillonneur sur son unité.
       const withRaw=(name,values,draw)=>{
         const {p}=prog[name];use(name,values)
@@ -166,12 +170,12 @@ export async function createRenderer(canvas,face,strands,base){
       gl.enable(gl.CULL_FACE)
       withRaw('skin',{...bones,...shade,relief,pores,mottle,...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
-      for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
+      for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(c.viewMode<.5||c.viewMode>3.5){
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
         for(const [k,s] of Object.entries(c.hair)){
           const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)continue
-          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
+          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,follow:[0,0,0],...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
         }
         gl.disable(gl.BLEND);gl.depthMask(true)
       }

@@ -4,6 +4,8 @@ import {createRenderer,rotation,V} from './render.js'
 import {Behaviour,moods} from './behaviour.js'
 import {Presence} from '../../src/presence/index.js'
 import {stream} from '../../src/presence/math.js'
+import {pupils} from './optics.js'
+import {lidDefaults} from './lids.js'
 import {interfaceFor} from './ui.js'
 
 const q=new URLSearchParams(location.search),canvas=document.getElementById('scene')
@@ -11,12 +13,18 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,mix3=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t))
 
 export const defaults={
-  shot:'regard',light:'studio',mode:'pointer',mood:'neutre',intensity:1,life:1,
-  melanin:.36,redness:.5,sebum:.55,pores:1,wrinkles:.62,freckles:.35,scatter:1,scalp:1,beard:0,brows:1,lidFold:1,nasolabial:1,vellus:1,
-  opening:.40,pupil:0,iris:0,irisMix:0,veins:.45,headFollow:.30,morph:Array(8).fill(0),seed:0,view:0,
+  shot:'regard',light:'spot',mode:'pointer',mood:'neutre',intensity:1,life:1,
+  melanin:.36,redness:.5,sebum:.55,pores:1,wrinkles:.62,freckles:.35,scatter:.7,scalp:1,beard:0,brows:1,lidFold:1,nasolabial:1,vellus:1,
+  opening:.40,pupil:0,headFollow:.30,
+  iris:0,irisSize:5.95,irisTone:-.22,irisMelanin:.12,irisSaturation:.70,irisRelief:1,limbus:.60,limbusWidth:.125,limbusSoft:.76,chamber:3.3,caustic:1,
+  pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
+  veins:.70,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
+  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,
+  lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,morph:Array(8).fill(0),seed:0,view:0,
   exposure:1,depth:1,grain:.012,quality:'auto'
 }
 export const lights={
+  spot:{label:'Spot',keyDir:[-.50,.46,.73],keyColor:[1.36,1.22,1.05],keySize:.7,fillColor:[.006,.006,.008],rimDir:[.80,.30,-.58],rimColor:[.02,.02,.025],ambient:[.008,.008,.009],back:[0,0,0],spot:[.485,.572,.275,.165]},
   studio:{label:'Studio',keyDir:[-.52,.52,.68],keyColor:[2.18,2.05,1.92],keySize:1,fillColor:[.12,.14,.18],rimDir:[.80,.30,-.58],rimColor:[1.15,1.22,1.4],ambient:[.050,.053,.060],back:[.020,.019,.019]},
   fenetre:{label:'Fenêtre',keyDir:[-.88,.24,.42],keyColor:[2.6,2.62,2.72],keySize:1.7,fillColor:[.10,.09,.08],rimDir:[.7,.45,-.6],rimColor:[.35,.30,.25],ambient:[.040,.042,.048],back:[.026,.029,.034]},
   penombre:{label:'Pénombre',keyDir:[-.60,.62,.46],keyColor:[1.7,1.42,1.12],keySize:.55,fillColor:[.022,.032,.052],rimDir:[.86,.18,-.52],rimColor:[.42,.62,1.0],ambient:[.010,.012,.017],back:[.0025,.003,.0045]},
@@ -32,8 +40,18 @@ export const shots={
   profil:{label:'Profil',at:()=>V.add(eyesCenter(),[0,-.028,-.075]),width:.25,height:.275,fov:18,yaw:88,pitch:0,aperture:1.2}
 }
 const eyesCenter=()=>V.mul(V.add(state.face.joints[2],state.face.joints[3]),.5)
+const shapeId=new Map(pupils.map(([k],i)=>[k,i]))
+export const pupilChoices=pupils.map(([k,l])=>[k,l])
+const lidKeys={lidWidth:'width',lidTilt:'tilt',upperArc:'upperArc',lowerArc:'lowerArc',lidPeak:'peak',nasalTaper:'nasalTaper',temporalTaper:'temporalTaper',caruncle:'caruncle'}
+/** Ouverture analytique de la V8 : forme, axes, bord et décentrement, par œil. */
+function aperture(side,pupil){
+  const id=shapeId.get(side<0||c.pupilOther==='linked'?c.pupilShape:c.pupilOther)??0,a=c.pupilAngle*Math.PI/180
+  const round=!id&&c.pupilX===1&&c.pupilY===1&&!c.pupilOffsetX&&!c.pupilOffsetY&&!c.pupilNoise&&!c.pupilSoft
+  const fit=id?Math.min(1,.94/(pupil*pupils[id][2])):1 // garder du stroma autour des silhouettes larges
+  return {aperture:[id,round?0:c.pupilMorph,c.pupilRound],pupilAxes:[c.pupilX*fit,c.pupilY*fit,Math.cos(a),Math.sin(a)],pupilEdge:[c.pupilNoise,c.pupilSoft],pupilOffset:[c.pupilOffsetX,c.pupilOffsetY]}
+}
 const tones=[[.77,.555,.450],[.67,.455,.345],[.51,.315,.210],[.325,.170,.098],[.135,.066,.040]]
-const irises=[{label:'Noisette',c:[1,1,1],a:0},{label:'Bleu',c:[.34,.56,.86],a:.86},{label:'Gris',c:[.60,.66,.70],a:.88},{label:'Vert',c:[.42,.60,.33],a:.62},{label:'Brun',c:[.52,.255,.10],a:.86},{label:'Sombre',c:[.21,.10,.05],a:.94}]
+const irises=[{label:'Noisette',c:[1,1,1],a:0,m:0,s:1},{label:'Bleu',c:[.45,.58,.73],a:.78,m:0,s:.9},{label:'Gris',c:[.56,.60,.62],a:.84,m:.06,s:.9},{label:'Vert',c:[.46,.60,.38],a:.55,m:.03,s:1},{label:'Brun',c:[.64,.50,.385],a:.72,m:.42,s:.72},{label:'Sombre',c:[.40,.37,.34],a:.90,m:.80,s:.34}]
 export const irisNames=irises.map(i=>i.label)
 
 const c={...defaults,morph:[...defaults.morph]},state={config:c,face:null,identity:null,coeffs:[],fps:0,cpu:0,paused:false}
@@ -57,18 +75,21 @@ async function needIdentity(){
 }
 
 export const app={
-  state,shots,lights,moods,irisNames,defaults,
+  state,shots,lights,moods,irisNames,pupilChoices,defaults,
   async set(values){
     Object.assign(c,values)
     if(values.shot){orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0};c.shot=values.shot}
     if(values.morph||'seed' in values){if(c.seed||c.morph.some(Boolean))await needIdentity();identity()}
     if('lidFold' in values||'nasolabial' in values){state.face.foldAmount=[c.lidFold,1,c.nasolabial];behaviour.invalidate()}
+    if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
     dirty=true;ui?.sync()
   },
   async generate(){
     const s=crypto.getRandomValues(new Uint32Array(2)),r=stream(s[1])
     await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.35,1.05),iris:Math.floor(r()*irises.length),
-      beard:r()<.3?r(.35,1):0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.25,.65),morph:Array(8).fill(0)})
+      beard:r()<.3?r(.35,1):0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
+      irisTone:r(-.5,.35),irisMelanin:r(0,.22),irisSaturation:r(.55,.9),irisSize:r(5.7,6.25),limbus:r(.35,.76),limbusWidth:r(.085,.16),
+      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0)})
     if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5
     ui?.sync()
   },
@@ -93,27 +114,32 @@ function simulate(dt){
   const f=engine.step(dt,{target,light:c.light==='penombre'?.16:.45},{reduced:reduced.matches,manual,fatigue:.12})
   time+=dt
   const level=behaviour.step(manual&&!dt?0:dt,f,{...c,life:manual?0:c.life})
-  if(level){state.face.pose(applied(),behaviour.gaze,level==='full');renderer.update();dirty=true}
+  if(level){state.face.pose(applied(),behaviour.gaze,level==='full');if(level==='full')state.hood=[2,3].map(k=>clamp((state.face.overhang(k)-1.4)*.62,0,.9));renderer.update();dirty=true}
   state.frame=f
 }
+// En plan large, le faisceau du Spot s'ouvre pour garder tout le visage lisible.
+const framed=(L,shot)=>L.spot&&shot!=='oeil'&&shot!=='regard'?{...L,spot:[L.spot[0],.47,.44,.40]}:L
 function draw(){
-  const face=state.face,f=state.frame,cam=camera(),L=lights[c.light],h=behaviour.head
+  const face=state.face,f=state.frame,cam=camera(),L=framed(lights[c.light],c.shot),h=behaviour.head
   const breath=f.breath*.00035*c.life,head=rotation(h.yaw,h.pitch,h.roll,face.joints[1],[0,breath,0])
   const world=side=>{const j=face.joints[side],m=head.m4;return [0,1,2].map(i=>m[i]*j[0]+m[4+i]*j[1]+m[8+i]*j[2]+m[12+i])}
   const front=V.add(world(cam.dir[0]>0?2:3),V.mul(cam.dir,.012)),tone=melanin(),dark=clamp(c.melanin*1.4),iris=irises[c.iris]
-  const hc=mix3([.095,.052,.026],[.010,.0075,.006],clamp(c.melanin*1.9)),pupil=clamp(f.pupil+c.pupil*.35,.05,.95)
+  const hc=mix3([.095,.052,.026],[.010,.0075,.006],clamp(c.melanin*1.9)),pupil=clamp(lerp(.16,.62,f.pupil)+c.pupil*.30,.06,.90)
+  // Les cils accompagnent la fermeture et, plus discrètement, le regard vertical.
+  const roll=k=>[f.right,f.left].map((e,i)=>{const b=clamp(e.blink),y=behaviour.gaze[2+i][1];return k?(-.84*b+(y*.45-(state.hood?.[i]??0))*(1-b)):y*.18*(1-b)-.02*b})
   renderer.render({
     eye:cam.eye,target:cam.target,fov:cam.fov,head,light:L,back:L.back,time,viewMode:c.view,samples:state.samples,
     focus:V.dot(V.sub(cam.eye,front),cam.dir),aperture:cam.aperture*c.depth*(scale<.6?0:1),exposure:.92*c.exposure,grain:c.grain,scatter:c.scatter,
     skin:{tone,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores,wrinkle:c.wrinkles,freckles:c.freckles,beardShade:c.beard*.62*(1-dark*.4),scalpShade:c.scalp,flush:behaviour.flush*(1-.6*dark)},
-    iris:{pupil,irisR:.00595,wetness:f.wetness,veins:c.veins,irisTint:[...iris.c,iris.a]},
-    eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1}}),
+    iris:{pupil,irisR:c.irisSize*1e-3,wetness:f.wetness,irisTint:[...iris.c,iris.a],tissueTone:[c.irisTone,c.irisMelanin+iris.m,c.irisSaturation*iris.s,c.irisRelief],band:[c.limbus,c.limbusWidth,c.limbusSoft,c.chamber],white:[c.veins,c.sclera,c.scleraTone,0],gloss:[c.glints,c.windowSize,c.tears,c.caustic]},
+    eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],...aperture(side===2?1:-1,pupil)}}),
     hair:{
       scalp:{density:c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
       beard:{density:c.beard,hairColor:hc,opacity:.85,lengthGain:.5+c.beard*.7,widthGain:1,sway:0},
       vellus:{density:c.vellus,hairColor:mix3([.42,.32,.22],[.06,.04,.03],dark),opacity:.42,lengthGain:1,widthGain:1,sway:0},
       brow:{density:c.brows,hairColor:V.mul(hc,.8),opacity:.86,lengthGain:1,widthGain:1,sway:0},
-      lash:{density:1,hairColor:V.mul(hc,.45),opacity:1,lengthGain:1,widthGain:1,sway:0}
+      lash:{density:c.lashes,hairColor:V.mul(hc,.70),opacity:.90,lengthGain:c.lashLength,widthGain:c.lashWidth,sway:c.lashCurl,follow:[...roll(1),1]},
+      lower:{density:c.lashes,hairColor:V.mul(hc,.85),opacity:.72,lengthGain:c.lashLength*c.lashLower,widthGain:c.lashWidth,sway:c.lashCurl*.6,follow:[...roll(0),1]}
     }
   })
   dirty=false

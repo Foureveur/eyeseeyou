@@ -12,9 +12,9 @@ export const STRIDE=15 // ids(3) w1 w2 len width | dir(3) bend(3) rnd weight
 class Set_{
   constructor(face){this.face=face;this.ids=[];this.f=[]}
   at(v){const d=this.face.data,o=v*4;return [d[o],d[o+1],d[o+2]]}
-  add(tri,w1,w2,len,width,dir,bend,rnd){
+  add(tri,w1,w2,len,width,dir,bend,rnd,free){
     const [a,b,c]=tri.map(v=>this.at(v)),T=norm(sub(b,a)),N=norm(cross(T,sub(c,a))),B=cross(N,T)
-    const local=v=>[dot(v,T),dot(v,B),dot(v,N)]
+    const local=v=>free?v:[dot(v,T),dot(v,B),dot(v,N)]
     this.ids.push(...tri);this.f.push(w1,w2,len,width,...local(dir),...local(bend),rnd,this.face.masks[tri[0]*16+12]/255)
   }
   done(segments,kind){return {ids:Uint32Array.from(this.ids),data:Float32Array.from(this.f),count:this.ids.length/3,segments,kind}}
@@ -91,35 +91,48 @@ export function grow(face,seed=9){
     brow.add(hit.tri,hit.u,hit.v,lerp(.0079,.0047,t)*r(.62,1.12)*(t<.1?.75:1),r(.000045,.000085),d,mad([sx*.12,-.22,0],hit.n,-.22),r())
   }
 
-  const lash=new Set_(face),near=new Map()
-  const c1=face.one.quads
-  const ringSet=new Set([...face.rings.L,...face.rings.R])
-  for(let f=0;f<c1.length/4;f++)for(let k=0;k<4;k++)for(const o of [1,3]){
-    const a=c1[f*4+k],b=c1[f*4+(k+o)%4]
-    if(ringSet.has(a)&&!ringSet.has(b))(near.get(a)??near.set(a,new Set()).get(a)).add(b)
-  }
-  for(const [name,side] of [['L',2],['R',3]]){
-    const ring=face.rings[name],j=face.joints[side],sx=side===2?1:-1,n=ring.length
-    const far=ring.map(v=>[...near.get(v)??[v]].sort((a,b)=>Math.hypot(...sub(P(b),j))-Math.hypot(...sub(P(a),j)))[0])
-    const xs=ring.map(v=>(P(v)[0]-j[0])*sx),x0=Math.min(...xs),x1=Math.max(...xs)
-    const inner=xs.indexOf(x0),outer=xs.indexOf(x1)
-    const walk=dir=>{const l=[];for(let i=inner;;i=(i+dir+n)%n){l.push(i);if(i===outer)break}return l}
-    let A=walk(1),B=walk(-1);const my=l=>l.reduce((t,i)=>t+P(ring[i])[1],0)/l.length
-    if(my(A)<my(B))[A,B]=[B,A]
-    for(const [list,upper] of [[A,true],[B,false]]){
-      const count=upper?170:70
-      let clump=0,lean=0
+  // Cils : les deux rangées de la V8 (mèches, vigueur, courbure), plantées sur la lèvre
+  // antérieure du bord libre, dans les triangles fins qui portent la paupière.
+  const upper=new Set_(face),lower=new Set_(face),step=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
+  for(const side of [2,3]){
+    const j=face.joints[side],sx=side===2?1:-1,m=face.margins(side),skin=new Uint8Array(face.total),tris=[]
+    for(const v of face.orbit[side])skin[v]=1
+    for(let f=0;f<F;f++){
+      const q=[0,1,2,3].map(k=>quads[f*4+k]);if(!q.every(v=>skin[v]))continue
+      for(const t of [[q[0],q[1],q[2]],[q[0],q[2],q[3]]]){
+        const [A,B,C]=t.map(P),n=cross(sub(B,A),sub(C,A));if(n[2]<=0||Math.min(A[2],B[2],C[2])<j[2]+.003)continue
+        tris.push({t,A,B,C,x0:Math.min(A[0],B[0],C[0]),x1:Math.max(A[0],B[0],C[0]),y0:Math.min(A[1],B[1],C[1]),y1:Math.max(A[1],B[1],C[1])})
+      }
+    }
+    const project=(x,y)=>{
+      let best=null,top=-1
+      for(const h of tris){
+        if(x<h.x0||x>h.x1||y<h.y0||y>h.y1)continue
+        const {A,B,C}=h,d=(B[0]-A[0])*(C[1]-A[1])-(C[0]-A[0])*(B[1]-A[1]);if(Math.abs(d)<1e-14)continue
+        const w1=((x-A[0])*(C[1]-A[1])-(C[0]-A[0])*(y-A[1]))/d,w2=((B[0]-A[0])*(y-A[1])-(x-A[0])*(B[1]-A[1]))/d
+        if(w1<-.001||w2<-.001||w1+w2>1.001)continue
+        const z=A[2]*(1-w1-w2)+B[2]*w1+C[2]*w2;if(z>top){top=z;best=[h.t,w1,w2]}
+      }
+      return best
+    }
+    for(const up of [true,false]){
+      const count=up?150:70,L=m.x1-m.x0;let comb=0,curl=.4,stop=0,centre=0,size=1
       for(let i=0;i<count;i++){
-        const t=lerp(upper?.15:.24,.975,(i+r(-.6,.6))/count),s=Math.max(0,Math.min(list.length-1.001,t*(list.length-1))),k=Math.floor(s),w=s-k
-        if(--clump<0){clump=Math.floor(r(1,upper?6:4));lean=r(-.24,.24)}
-        const a=list[k],b=list[k+1],tri=[far[a],far[b],ring[a]]
-        if(tri[0]===tri[1])continue
-        const p=P(tri[0]),out=norm(sub(p,j)),side_=sx*lerp(-.62,.95,t)+lean+r(-.07,.07)
-        const d=norm(upper?[side_*.80,-.07+out[1]*.4+r(-.12,.12),.92]:[side_*.62,-.62+r(-.12,.12),.8])
-        const L=(upper?lerp(.0040,.0080,Math.sin(Math.PI*Math.min(1,.12+t*.72))):lerp(.0019,.0036,t))*r(.55,1.1)
-        lash.add(tri,w*.9,r(0,.08),L,upper?r(.00007,.00011):r(.000045,.000065),d,upper?[side_*.16-lean*.5,r(.42,.74),-.16]:[side_*.1,.12,-.1],r())
+        let t=(i+r())/count*1.74-.775;const vigor=Math.sqrt(Math.max(.02,1-((t-.155)/1.03)**2))
+        if(r()<.29){comb=(r()-.5)*.37;curl=.18+r()*.42}
+        const angle=comb+(r()-.5)*.21,cover=step(-.80,-.40,t)*(1-.35*step(.84,1,t))
+        let len=(.42+.58*vigor)*(.33+.74*r())*(up?6.7:3.5)
+        if(!up){if(i>=stop){stop=i+1+Math.floor(r()*5);centre=t+(stop-i-1)*.84/count;size=.59+.59*r()};t+=.45*(centre-t);len*=size}
+        if(r()>.15+cover)continue
+        const row=(r()-.48)*.35,u=(t*.5+.5)*L,k=Math.max(0,Math.min(22.999,Math.acos(Math.max(-1,Math.min(1,1-2*u/L)))/Math.PI*23)),q=Math.floor(k),e=up?0:1
+        const y=m.table[q*2+e]*(1-k+q)+m.table[q*2+2+e]*(k-q),off=(up?.06:.30)+Math.max(0,row)*(up?1:1.6)
+        let hit=null;for(let o=off;!hit&&o<2.2;o+=.2)hit=project(j[0]+(m.x0+u)*sx*1e-3,j[1]+(y+(up?o:-o))*1e-3)
+        if(!hit)continue
+        const fan=up?step(.22,.96,t):0,dir=up?1:-1,pitch=(up?.10+angle*.40+row*.72:.20+angle*.36+row*.5)-(.33-.96*row)*fan*.5
+        const d=[sx*(.40*t+.06+angle*(up?1.12:1.67)),dir*pitch,1.12],b=[sx*(.16*t+.10*fan),dir*(curl+(r()-.5)*.2)*(up?.82:.8),-.40]
+        ;(up?upper:lower).add(...hit,len*(.6+.4*cover)*1e-3,(.052+r()*.066)*(up?1.12:.62)*(.55+.45*cover)*1e-3,d,b,r(),true)
       }
     }
   }
-  return {scalp,beard,vellus,brow:brow.done(6,3),lash:lash.done(9,4)}
+  return {scalp,beard,vellus,brow:brow.done(6,3),lash:upper.done(10,4),lower:lower.done(8,4)}
 }

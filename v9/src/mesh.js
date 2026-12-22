@@ -2,6 +2,8 @@
 // Une image courante ne recalcule que le tour des yeux. Le visage entier n'est
 // réévalué que si une expression ou la morphologie change.
 
+import {apply,design,lidDefaults,spread} from './lids.js'
+
 const types={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array,f4:Float32Array}
 export async function unpack(url){
   const response=await fetch(url)
@@ -107,7 +109,7 @@ export class Face{
     this.restArea=null
     this.lids=this.lidVertices(a)
     this.pose(this.weights,null,true)
-    this.foldAmount=[1,1,1];this.setupFolds()
+    this.foldAmount=[1,1,1];this.setupFolds();this.setupWarp()
     this.pose(this.weights,null,true)
   }
   setupMasks(a){
@@ -182,7 +184,7 @@ export class Face{
     for(const s of [1,-1]){
       const j=E[s>0?2:3],o=([x,y])=>[(j[0]*s*1e3+x)*s,j[1]*1e3+y]
       // Pli palpébral : creux net, tissu préaponévrotique qui surplombe.
-      lines.push([s,[[-10.5,.6],[-7,4.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.85*Math.exp(-((t/.74)**2))+(t>0?.62*Math.exp(-(((t-1.9)/1.7)**2)):.10*Math.exp(-(((t+1.4)/1)**2))),s>0?0:1])
+      lines.push([s,[[-10.5,.6],[-7,4.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.52*Math.exp(-((t/.95)**2))+(t>0?.62*Math.exp(-(((t-2.3)/2)**2)):.08*Math.exp(-(((t+1.6)/1.1)**2))),s>0?0:1])
       // Sillon palpébro-malaire et poche infra-orbitaire.
       lines.push([s,[[-12,-5],[-7,-9],[0,-11.3],[7,-10.6],[12.5,-7.5]].map(o),t=>-.30*Math.exp(-((t/1.5)**2))+.22*Math.exp(-(((t-2.8)/2)**2)),2])
       lines.push([s,[[18.5*s,262],[24.5*s,252],[30*s,241],[33*s,230]],t=>-1.15*Math.exp(-((t/1.9)**2))+.55*Math.exp(-(((t-4)/3)**2)),s>0?3:4])
@@ -207,6 +209,42 @@ export class Face{
       }
     }
     this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(5)}
+  }
+  /** Peau de l'orbite, au niveau fin, et bords à garder hors du globe. */
+  setupWarp(){
+    this.lid={2:{...lidDefaults},3:{...lidDefaults}}
+    const d=this.data,mark=new Uint8Array(this.total);this.orbit={};this.rims={};this.shapeOf={}
+    for(const side of [2,3]){
+      const j=this.joints[side],s=side===2?1:-1,list=[],rim=[]
+      for(let v=0;v<this.total;v++){
+        const o=v*4,u=(d[o]-j[0])*s*1e3,y=(d[o+1]-j[1])*1e3,z=(d[o+2]-j[2])*1e3
+        if(this.masks[v*16+13]>10||z<-4||u<-24||u>29||y<-18||y>15)continue
+        list.push(v);mark[v]=1
+        const l=Math.hypot(u,y,z);if(z>.5&&l>this.radius*1e3-.02&&l<this.radius*1e3+4&&Math.hypot(u,y)<19)rim.push(v)
+      }
+      this.orbit[side]=Uint32Array.from(list);this.rims[side]=Uint32Array.from(rim)
+    }
+    // Les normales de toute l'orbite suivent la déformation, même en mise à jour partielle.
+    const faces=new Set(this.nFaces),verts=new Uint8Array(this.total);for(const v of this.nVerts)verts[v]=1
+    const Q=this.quads,n=Q.length/4
+    for(let f=0;f<n;f++)if([0,1,2,3].some(k=>mark[Q[f*4+k]]))for(let k=0;k<4;k++)verts[Q[f*4+k]]=1
+    for(let f=0;f<n;f++)if([0,1,2,3].some(k=>verts[Q[f*4+k]]))faces.add(f)
+    this.nFaces=Uint32Array.from(faces).sort();this.nVerts=this.allVerts.filter(v=>verts[v])
+  }
+  warp(gaze){
+    if(!this.orbit)return
+    const d=this.data,R=this.radius
+    for(const side of [2,3]){
+      const j=this.joints[side],s=side===2?1:-1,g=gaze?.[side]??[0,0,1]
+      apply(d,this.orbit[side],j,s,R*1e3,design(this.margins(side),this.lid[side]))
+      // Dernière passe de contact : la cornée soulève la paupière qui la recouvre.
+      const list=this.rims[side]
+      for(let i=0;i<list.length;i++){
+        const o=list[i]*4,x=d[o]-j[0],y=d[o+1]-j[1],z=d[o+2]-j[2],l=Math.hypot(x,y,z)
+        const min=eyeRadius(R,(x*g[0]+y*g[1]+z*g[2])/l)+.00010
+        if(l<min&&z>0){const k=min/l;d[o]=j[0]+x*k;d[o+1]=j[1]+y*k;d[o+2]=j[2]+z*k}
+      }
+    }
   }
   applyFolds(w){
     const {folds:f,index:x,data:d}=this;if(!f)return
@@ -262,7 +300,7 @@ export class Face{
       data.set(mid)
       evaluate(this.two,data,this.two.all)
     }
-    this.applyFolds(weights)
+    this.applyFolds(weights);this.warp(gaze)
     this.normals(full?this.allFaces:this.nFaces,full?this.allVerts:this.nVerts)
   }
   collide(gaze){
@@ -307,7 +345,20 @@ export class Face{
       normal[v]=Math.round((u*.5+.5)*4095)*4096+Math.round((w*.5+.5)*4095)
     }
   }
-  /** Bords libres en millimètres autour du centre du globe, 24 abscisses. */
+  /** Bords libres en millimètres autour du centre du globe, 24 abscisses resserrées aux coins. */
+  /** Surplomb du pli devant le bord supérieur, en mm : les cils s'inclinent pour en sortir. */
+  overhang(side){
+    const m=this.margins(side),j=this.joints[side],d=this.data,s=side===2?1:-1,mid=(m.x0+m.x1)/2,edge=[],skin=[]
+    for(const v of this.orbit[side]){
+      const o=v*4,u=(d[o]-j[0])*s*1e3;if(Math.abs(u-mid)>7)continue
+      const z=(d[o+2]-j[2])*1e3;if(z<6)continue
+      let i=0;while(i<22&&m.x0+(m.x1-m.x0)*spread[i+1]<u)i++
+      const h=(d[o+1]-j[1])*1e3-m.table[i*2];if(Math.abs(h)<.7)edge.push(z);else if(h>.7&&h<4)skin.push(z)
+    }
+    if(!edge.length||!skin.length)return 0
+    const top=a=>a.sort((x,y)=>x-y)[Math.floor(a.length*.95)]
+    return top(skin)-top(edge)
+  }
   margins(side){
     const ring=this.rings[side===2?'L':'R'],j=this.joints[side],d=this.data,n=ring.length
     const p=ring.map(v=>{const o=v*4;return [(d[o]-j[0])*1e3,(d[o+1]-j[1])*1e3]})
@@ -320,8 +371,8 @@ export class Face{
     if(mean(A)<mean(B))[A,B]=[B,A]
     const x0=p[inner][0]*s,x1=p[outer][0]*s,out=new Float32Array(48)
     const at=(l,x)=>{for(let i=1;i<l.length;i++){const a=l[i-1][0]*s,b=l[i][0]*s;if(x<=b||i===l.length-1){const t=b===a?0:Math.max(0,Math.min(1,(x-a)/(b-a)));return l[i-1][1]+(l[i][1]-l[i-1][1])*t}}}
-    for(let i=0;i<24;i++){const x=x0+(x1-x0)*i/23;out[i*2]=at(A,x);out[i*2+1]=at(B,x)}
-    return {table:out,x0,x1}
+    for(let i=0;i<24;i++){const x=x0+(x1-x0)*spread[i];out[i*2]=at(A,x);out[i*2+1]=at(B,x)}
+    return {table:out,x0,x1,corner:p[inner][1]}
   }
 }
 const concat=(a,b)=>{const r=new a.constructor(a.length+b.length);r.set(a);r.set(b,a.length);return r}
