@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <base href="../">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>EyeSeeYou V5.15.0 · Partiqle Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/lab.css">
+  <link rel="stylesheet" href="src/home.css?v=1">
+</head>
+<body>
+  <main>
+    <canvas id="scene" aria-label="Deux yeux suivent le pointeur. L ouvre le laboratoire. F active le plein écran."></canvas>
+    <svg id="handles" hidden aria-label="Poignées de sculpture" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="toolNote" hidden></div>
+    <img id="baseline" alt="Capture A de la scène" hidden>
+    <div id="divider" hidden></div>
+    <div id="quick" hidden role="group" aria-label="Modes du regard et réglages">
+      <button id="pointerMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 6 18 2.7-7.8L21 10Z"/></svg>Pointeur</button>
+      <button id="autoMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12Q12-3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Autonome</button>
+      <button id="cameraMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3Z"/></svg><span>Caméra</span></button>
+      <i aria-hidden="true"></i>
+      <button id="framing" aria-expanded="false" aria-controls="shots" title="Cadrage · touches 1 à 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg><span>Regard</span></button>
+      <button id="version" aria-pressed="false" title="Comparer avec le visage V6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><span><b>V5.15</b><em>V6</em></span></button>
+      <button id="advanced" aria-controls="lab" title="Réglages avancés · L"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Réglages</button>
+      <a id="openSix" hidden href="https://eyes.partiqle.studio/v6/?profile=Nova" aria-label="Ouvrir les réglages du visage en V6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg><span>Atelier</span></a>
+      <div id="shots" hidden role="group" aria-label="Cadrages"></div>
+    </div>
+    <div id="hud" hidden>
+      <header>
+        <span><svg width="35" height="22" viewBox="0 0 42 23" aria-hidden="true"><path d="M1 12 Q21 -9 41 12 Q21 32 1 12Z"/><circle cx="21" cy="12" r="7"/><circle cx="21" cy="12" r="3" fill="currentColor"/></svg>EyeSeeYou <em>V5.15.0</em></span>
+        <button id="full">Plein écran <kbd>F</kbd></button>
+      </header>
+      <footer>
+        <div class="readout"><span id="status"></span><span id="perf"></span></div>
+        <div class="transport">
+          <button id="play">Pause</button><button id="step" title="Avancer de 16,67 ms">+1 image</button>
+          <button id="blink">Cligner</button><button id="snap" title="Image PNG, touche S">Capture</button>
+          <button id="hold" title="Comparer le rendu en direct à une capture figée">Figer A</button>
+        </div>
+      </footer>
+    </div>
+    <output id="message" aria-live="polite" hidden></output>
+  </main>
+  <aside id="lab" hidden aria-label="Laboratoire">
+    <div class="head"><h1>Laboratoire</h1><div class="line"><button id="expert" aria-pressed="false">Avancé</button><button id="close" title="Masquer le laboratoire" aria-label="Fermer">×</button></div></div>
+    <nav aria-label="Réglages">
+      <button data-tab="mind">Présence</button><button data-tab="body">Forme</button><button data-tab="pupil">Pupille</button>
+      <button data-tab="light">Lumière</button><button data-tab="view">Scène</button>
+    </nav>
+    <div class="scroll">
+      <div id="originalNotice" hidden>Rendu V5 Original <button id="upgrade">Passer en V5.15.0</button></div>
+      <section id="mind">
+        <div class="instrument">
+          <div class="readout"><span id="state">Repos</span><span id="target">Axe</span></div>
+          <svg id="scope" viewBox="0 0 300 48" aria-label="Déplacements horizontaux et verticaux récents">
+            <path d="M0 24H300 M60 0V48 M120 0V48 M180 0V48 M240 0V48" stroke="#303034"/>
+            <polyline stroke="#aaa" stroke-dasharray="3 2"/><polyline stroke="#fff"/>
+          </svg>
+          <div id="vitals"></div>
+        </div>
+        <div id="attention"></div>
+        <div id="manual"></div>
+        <div id="visitor">
+          <h2>Détection locale</h2>
+          <button id="cam">Activer la caméra</button>
+          <p id="cameraNote">Sans caméra, le regard suit le pointeur puis retrouve son autonomie.</p>
+          <div id="optical">
+            <div class="line"><button id="align">Centrer sur le visage</button><button id="uncenter">Annuler</button></div>
+          </div>
+        </div>
+        <div id="behaviour"></div><div id="dynamics" class="advanced"></div>
+      </section>
+      <section id="body" hidden>
+        <div id="eyeLooks">
+          <div class="readout"><h2 id="looksTitle">Regards</h2>
+            <button id="rememberStyle" aria-expanded="false" aria-controls="styleEditor">＋ Mémoriser</button>
+          </div>
+          <div id="lookGrid" role="group" aria-labelledby="looksTitle"></div>
+          <form id="styleEditor" hidden>
+            <div class="nameRow">
+              <input id="styleName" type="text" placeholder="Nom du regard" maxlength="54" autocomplete="off" aria-label="Nom du regard">
+              <button id="saveStyle" type="submit">Enregistrer</button>
+            </div>
+            <p>Enregistre les deux yeux, y compris les points sculptés, les cils et le dessin de pupille. Au rappel, le visage, la symétrie et la scène restent en place.</p>
+          </form>
+        </div>
+        <div id="formMode"></div>
+        <div id="sides" hidden>
+          <div class="line"><button id="leftEye">Œil gauche</button><button id="rightEye">Œil droit</button></div>
+          <div class="line"><button id="copyRight">G → D</button><button id="copyLeft">D → G</button></div>
+        </div>
+        <div class="line advanced"><button id="sculpt">Sculpter sur l’image</button><button id="randomize" title="Varier les valeurs déverrouillées">Varier</button></div>
+        <div id="sculptNote" hidden>
+          <div class="line"><strong id="selection"></strong><button id="resetPoint">Rétablir le point</button></div>
+          <p id="sculptHelp"></p>
+          <label>Poignées alignées<input type="checkbox" id="smoothHandles" checked></label>
+          <div class="line"><button id="sculptLeft">Gauche</button><button id="sculptPair">Paire</button><button id="sculptRight">Droite</button></div>
+        </div>
+        <div id="anatomy"></div>
+      </section>
+      <section id="pupil" hidden>
+        <h2>Silhouette</h2>
+        <div id="shapes" aria-label="Bibliothèque de pupilles"></div>
+        <div id="morph"></div>
+        <div id="drawPanel" hidden></div>
+        <div id="pupilParams"></div>
+        <p id="morphInfo"></p>
+        <div id="stroma"></div>
+      </section>
+      <section id="light" hidden>
+        <h2>Source</h2>
+        <div class="line"><button data-light="soft">Douce</button><button data-light="side">Latérale</button><button data-light="low">Pénombre</button></div>
+        <div class="line advanced"><button id="moveLight">Déplacer la source sur l’image</button></div>
+        <div id="upperShadows"></div>
+        <div id="videoPanel">
+          <div id="videoControls"></div>
+          <div class="line"><p id="videoStatus"></p><button id="seeCamera">Caméra ↗</button></div>
+          <div id="feedback"></div>
+        </div>
+        <div id="lighting"></div>
+      </section>
+      <section id="view" hidden>
+        <h2>Cadrage</h2>
+        <div class="line"><button data-zoom="1">Paire</button><button data-zoom="3">Pli ×3</button><button data-zoom="5">Iris ×5</button></div>
+        <div class="line advanced"><button id="inner">Coin interne</button><button id="outer">Coin externe</button></div>
+        <div id="camera"></div>
+        <h2>Découpage</h2>
+        <div id="cutoutSlot"><div id="cutout"></div></div>
+        <h2>Rendu</h2>
+        <div id="render"></div>
+        <p id="metrics"></p>
+        <h2>Mes préréglages</h2>
+        <div class="nameRow"><input id="name" type="text" placeholder="Nom de la variante" autocomplete="off" maxlength="54" aria-label="Nom de la variante"><button id="store">Créer</button></div>
+        <div id="library"></div>
+        <p id="storageNote">L’état courant est sauvegardé dans ce navigateur.</p>
+        <h2>Configurations locales</h2>
+        <div class="line"><button id="save">Exporter</button><button id="load">Importer</button><button id="reset">Réinitialiser</button></div>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <p>Le JSON conserve les niveaux du reflet. La caméra et le reflet restent désactivés à l’import.</p>
+        <div class="advanced"><h2>Édition avancée</h2>
+        <p>Les curseurs indiquent les plages conseillées. Saisis une valeur au clavier pour les dépasser. Double-clic sur le nom pour réinitialiser. Le cadenas protège une valeur lors des changements de préréglage et des variations.</p>
+        <button id="unlock">Tout déverrouiller</button></div>
+        <h2>Comparaison</h2>
+        <button id="compareLegacy">Voir le rendu V5 à pose identique</button>
+        <p>Figez A puis faites glisser la séparation. La capture PNG inclut les deux vues.</p>
+        <h2>Le même regard</h2>
+        <p><a href="./bench/presence.html">Essayer les quatre regards à l’aveugle ↗</a></p>
+        <p><a href="./bench/atlas.html">Explorer les crânes en 3D ↗</a></p>
+        <p><a href="./bench/commissures/">Comparer le coin de l’œil ↗</a> · <a href="./v5.15/?lab=corners">Réglages ↗</a></p>
+        <h2>Études et films</h2>
+        <p><a href="./films.html">Voir les six films ↗</a></p>
+        <p><a href="./bench/mimique.html?glabelle">Étudier le froncement ↗</a></p>
+        <p><a href="./bench/volume.html">Coupe des tissus ↗</a></p>
+        <h2>Galbe du visage</h2>
+        <p><a href="./v5.15/?lab=face">Régler le galbe ↗</a> · <a href="./bench/volume.html?face">Voir en coupe ↗</a></p>
+        <p><a href="./docs/visage/Comparaison.jpg">Avant et après ↗</a> · <a href="./docs/visage/Lumiere.gif">Lumière en mouvement ↗</a></p>
+        <h2>Archives</h2>
+        <p><a href="./archive/v5.13/">Retrouver EyeSeeYou V5.13 ↗</a></p>
+        <p><a href="./archive/v5.9/">Retrouver EyeSeeYou V5.9 ↗</a></p>
+        <p><a href="./archive/">Retrouver EyeSeeYou V4.31 ↗</a></p>
+        <p>La V4.31 demande la caméra au démarrage.</p>
+        <h2>Crédits</h2>
+        <p>Partiqle Studio · Quentin Durand</p>
+        <p><a href="./assets/fonts/LICENSE">Space Mono · OFL</a> · <a href="./assets/vision/LICENSE-YUNET.txt">YuNet · MIT</a></p>
+        <p>Crânes adaptés de <a href="https://doi.org/10.57967/hf/10464" target="_blank" rel="noopener">BoneHub, Visible Human Female et Male</a> · <a href="https://doi.org/10.1038/s41597-022-01905-2" target="_blank" rel="noopener">Scanners alignés</a> · MUVHN, Université de Valence, <a href="https://sketchfab.com/3d-models/a1ffe02b7e2f42ff972953484f3212d3">J. A. Villena</a> et <a href="https://sketchfab.com/3d-models/809bc537e5a648c9bc355f4b1541578d">J. L. Herrainz</a> via Objaverse · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+      </section>
+    </div>
+    <div class="foot">
+      <div class="line history"><button id="undo" aria-label="Annuler" title="Annuler · ⌘ Z">↶</button><button id="redo" aria-label="Rétablir" title="Rétablir · ⌘ ⇧ Z">↷</button>
+        <select id="preset" aria-label="Préréglage"></select><button id="bank" title="Mes préréglages" aria-label="Mes préréglages">＋</button></div>
+      <div class="line mini"><span id="saved"></span><span id="live"></span></div>
+      <div id="mech">EyeMech</div>
+    </div>
+  </aside>
+  <noscript>Activez JavaScript pour lancer EyeSeeYou.</noscript>
+  <script type="module" src="src/main.js?home=1"></script>
+</body>
+</html>
