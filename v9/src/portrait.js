@@ -88,7 +88,7 @@ const turn=([a,b,c])=>{ // lacet, tangage, roulis
   return [cy*cz+sy*sx*sz,-cy*sz+sy*sx*cz,sy*cx, cx*sz,cx*cz,-sx, -sy*cz+cy*sx*sz,sy*sz+cy*sx*cz,cy*cx]
 }
 
-export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5}={}){
+export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5,bias=null,contour=.5,relief=1}={}){
   const pts=table.points,P=pts.length,rows=basis(face,identity,table),M=rows.length,x=new Float64Array(M),mean=rows.map(r=>r.kind==='move'?clamp((found.scores[r.score]??0)*r.gain-.03):0)
   rows.forEach((r,i)=>{x[i]=mean[i]})
   // Bouche en mouvement sur la photo : ce qui la déforme est de l'expression, pas de l'anatomie.
@@ -96,7 +96,7 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5
   for(const r of rows){if(/^(mouthWidth|mouthCorner|mouthY|lip|cupid|cheeks|cheekY)/.test(r.key))r.sigma*=1-.8*act;if(r.kind==='move'){r.sigma=.12+.38*act;r.hi=1.7}else if(r.kind==='person')r.sigma*=1-.35*act}
   const origin=[0,270,95],base=new Float64Array(P*3);pts.forEach((p,i)=>{if(p)for(let k=0;k<3;k++)base[i*3+k]=p[8+k]-origin[k]})
   // Image en unités de hauteur, y vers le haut.
-  const obs=found.marks.slice(0,P).map(m=>[m.x*aspect,-m.y,-m.z*aspect]),shape=new Float64Array(P*3)
+  let obs=found.marks.slice(0,P).map(m=>[m.x*aspect,-m.y,-m.z*aspect]),shape=new Float64Array(P*3)
   const mold=()=>{shape.set(base);rows.forEach((r,j)=>{const v=x[j];if(v)for(let i=0;i<P*3;i++)shape[i]+=r.d[i]*v})};mold()
   const cx=obs.reduce((s,o)=>s+o[0],0)/P,cy=obs.reduce((s,o)=>s+o[1],0)/P,size=Math.sqrt(obs.reduce((s,o)=>s+(o[0]-cx)**2+(o[1]-cy)**2,0)/P)
   let rms=0;for(let i=0;i<P;i++)rms+=(base[i*3]**2+base[i*3+1]**2)/P
@@ -104,7 +104,7 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5
   const cam=[0,0,0,cx,cy,Math.log(size/Math.sqrt(rms)),1/650]
   const project=(q,i,R,c)=>{const X=q[i*3],Y=q[i*3+1],Z=q[i*3+2],x=R[0]*X+R[1]*Y+R[2]*Z,y=R[3]*X+R[4]*Y+R[5]*Z,z=R[6]*X+R[7]*Y+R[8]*Z,s=Math.exp(c[5]),w=1/(1-c[6]*z);return [c[3]+s*x*w,c[4]+s*y*w,z,s*w]}
   // Confiance mesurée sur des visages connus : contour, yeux et bouche sont bien lus ; pour le nez, MediaPipe rend un nez moyen.
-  const trusted=(p,i)=>browIds.has(i)?.12:oval.has(i)?1.8:Math.abs(p[8])<22&&p[9]>250&&p[9]<292?.12:p[9]>250&&p[9]<292&&Math.abs(p[8])<62?.5:p[9]>335?.35:1
+  const trusted=(p,i)=>browIds.has(i)?.12:oval.has(i)?1.8:Math.abs(p[8])<22&&p[9]>250&&p[9]<292?(bias?.5:.12):p[9]>250&&p[9]<292&&Math.abs(p[8])<62?.5:p[9]>335?.35:1
   const weigh=pts.map((p,i)=>p?trusted(p,i)/Math.hypot(1.1,Math.min(3,p[11])):0),soft=new Float64Array(P).fill(1)
   const pose=()=>{
     const e=[1e-4,1e-4,1e-4,1e-5,1e-5,1e-4,1e-6],A=new Float64Array(49),b=new Float64Array(7),R=turn(cam),s=Math.exp(cam[5]),alt=e.map((h,k)=>{const c=[...cam];c[k]+=h;return [c,turn(c)]})
@@ -140,6 +140,8 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5
     mold()
   }
   for(let i=0;i<8;i++)pose()
+  // Erreur du détecteur relevée sur notre propre rendu de ce visage : elle est la même sur la photo, on la retire.
+  if(bias){const s=Math.exp(cam[5]);obs=obs.map((o,i)=>{const k=oval.has(i)?contour:1;return [o[0]-bias[i][0]*s*k,o[1]-bias[i][1]*s*k,o[2]-bias[i][2]*s*relief]});for(let i=0;i<4;i++)pose()}
   for(let i=0;i<7;i++){mould();for(let k=0;k<3;k++)pose();const {r}=residual();r.forEach(([a,b],i)=>{const e=Math.hypot(a,b);soft[i]=e<2.5?1:Math.sqrt(2.5/e)})}
   const {R,r}=residual(),err=r.filter((_,i)=>!browIds.has(i)).map(q=>Math.hypot(q[0],q[1])).sort((a,b)=>a-b)
   // Sourcils : ce que la peau n'explique pas devient le tracé, nœud par nœud.
@@ -150,7 +152,14 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5
   })
   const person=Array(identity.comps.length).fill(0),sculpt=Object.fromEntries(sculptKeys.map(k=>[k,0])),move={}
   rows.forEach((q,j)=>{if(q.kind==='person')person[q.key]=x[j];else if(q.kind==='sculpt')sculpt[q.key]=x[j];else move[q.key]=x[j]})
-  return {person,sculpt,move,browPath:path,browThick:thick,error:err[err.length>>1],worst:err[Math.floor(err.length*.95)],pose:{yaw:cam[0],pitch:cam[1],roll:cam[2],distance:1/cam[6]}}
+  /** Lit le rendu de ce visage au repos : ce que le détecteur voit, moins ce qui y est vraiment (mm). */
+  const gauge=(marks,ratio)=>{
+    const keep=[obs,[...cam],Float64Array.from(x),Float64Array.from(soft)];rows.forEach((q,j)=>{if(q.kind==='move')x[j]=0});mold();soft.fill(1)
+    obs=marks.slice(0,P).map(m=>[m.x*ratio,-m.y,-m.z*ratio]);const mx=obs.reduce((s,o)=>s+o[0],0)/P,my=obs.reduce((s,o)=>s+o[1],0)/P,sz=Math.sqrt(obs.reduce((s,o)=>s+(o[0]-mx)**2+(o[1]-my)**2,0)/P)
+    cam.splice(0,7,keep[1][0],keep[1][1],keep[1][2],mx,my,Math.log(sz/Math.sqrt(rms)),1/760);for(let i=0;i<10;i++)pose()
+    const s=Math.exp(cam[5]),rr=residual().r,dz=rr.map((q,i)=>obs[i][2]/s+(pts[i]?.[12]??0)-q[2][2]),mz=dz.reduce((a,b)=>a+b,0)/P,out=rr.map((q,i)=>[clamp(q[0],-7,7),clamp(q[1],-7,7),clamp(dz[i]-mz,-9,9)]),seen=[...cam];obs=keep[0];cam.splice(0,7,...keep[1]);x.set(keep[2]);soft.set(keep[3]);mold();return {out,seen}
+  }
+  return {gauge,person,sculpt,move,browPath:path,browThick:thick,error:err[err.length>>1],worst:err[Math.floor(err.length*.95)],pose:{yaw:cam[0],pitch:cam[1],roll:cam[2],distance:1/cam[6]}}
 }
 let table;export const landmarks=async()=>table??=await (await fetch(url('../assets/landmarks.json'))).json()
 
@@ -184,13 +193,14 @@ export function whiskers(ctx,marks){
   const N=ctx.canvas.width,img=ctx.getImageData(0,0,N,N).data,F=Math.hypot((marks[10].x-marks[152].x)*N,(marks[10].y-marks[152].y)*N),mid=(a,b,t)=>[marks[a].x*N*(1-t)+marks[b].x*N*t,marks[a].y*N*(1-t)+marks[b].y*N*t]
   const patch=list=>{const cols=[];let e=0,n=0;for(const [cx,cy] of list){const R=Math.max(3,F*.022);for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const X=Math.round(cx+x),Y=Math.round(cy+y);if(X<1||Y<1||X>N-3||Y>N-3)continue;const o=(Y*N+X)*4,g=q=>Math.log(16+img[q]*.3+img[q+1]*.59+img[q+2]*.11);cols.push([linear(img[o]),linear(img[o+1]),linear(img[o+2])]);const h=g(o+4)-g(o-4),v=g(o+N*4)-g(o-N*4);e+=h*h+v*v;n++}}const c=middle(cols);return {c,L:lum(c),sat:c[0]/Math.max(c[2],.004),e:e/n}}
   const cheek=patch([[50,1],[280,1]].map(([i])=>[marks[i].x*N,marks[i].y*N])),zone={must:patch([mid(0,2,.42),mid(39,165,.5),mid(269,391,.5)]),chin:patch([mid(152,17,.35),mid(148,17,.4),mid(377,17,.4)]),soul:patch([mid(17,18,.8)]),jaw:patch([mid(172,57,.18),mid(397,287,.18),mid(58,57,.2),mid(288,287,.2)])}
-  const hairy=z=>{const dark=clamp((.74-z.L/cheek.L)*2.6),rough=clamp((z.e/Math.max(cheek.e,4e-5)-2)/7)*clamp(z.e*260),pale=clamp((cheek.sat/z.sat-1.35)*1.6);return {v:clamp(Math.max(dark*(.15+.85*rough),rough*clamp((.92-z.L/cheek.L)*3),pale*rough*clamp((z.e*1e3-8)/6))*1.15),pale:pale*(z.L/cheek.L>.22&&z.e>.008?1:0)}}
+  const hairy=z=>{const dark=clamp((.74-z.L/cheek.L)*2.6),rough=clamp((z.e/Math.max(cheek.e,4e-5)-2)/7)*clamp(z.e*260),pale=clamp((cheek.sat/z.sat-1.35)*1.6);const shade=clamp((1.38-z.sat/cheek.sat)*4) // une ombre sature la peau, une barbe la ternit
+    return {v:shade*clamp(Math.max(dark*(.15+.85*rough),rough*clamp((.92-z.L/cheek.L)*3),pale*rough*clamp((z.e*1e3-8)/6))*1.15),pale:pale*(z.L/cheek.L>.22&&z.e>.008?1:0)}}
   const out=Object.fromEntries(Object.entries(zone).map(([k,z])=>[k,hairy(z)]));out.raw=Object.fromEntries(Object.entries({...zone,cheek}).map(([k,z])=>[k,[+(z.L/cheek.L).toFixed(2),+(z.sat/cheek.sat).toFixed(2),+(z.e*1e3).toFixed(2)]]));return out
 }
-export function shaveBack(w){
+export function shaveBack(w,grey=0){
   const top=Math.max(w.must.v,w.chin.v,w.jaw.v),bristle=Math.max(w.raw.must[2],w.raw.chin[2]);if(top<.30||bristle<4||w.chin.v<.2&&w.must.v<.35)return {beardStyle:'rase'}
-  const v={beardStyle:'courte',beard:clamp(.35+top*.65),beardMous:clamp(w.must.v/top*1.1),beardChin:clamp(w.chin.v/top*1.1),beardSoul:clamp(w.soul.v/top*1.1),beardCheek:w.jaw.v/top<.35?0:clamp(w.jaw.v/top),beardLength:.05+.13*top,beardGrey:clamp(Math.max(w.must.pale,w.chin.pale))}
-  if(v.beardCheek<.1)v.beardNeck=.1;return v
+  const pale=Math.max(w.must.pale,w.chin.pale),v={beardStyle:'courte',beard:clamp(.35+top*.65),beardMous:clamp(w.must.v/top*1.2),beardChin:clamp(w.chin.v/top*1.1),beardSoul:clamp(w.soul.v/top*1.1),beardCheek:w.jaw.v/top<.35?0:clamp(w.jaw.v/top),beardLength:Math.max(pale,grey)>.35?.17:lookup((w.raw.chin[0]+(w.jaw.v/top<.35?w.raw.must[0]:w.raw.jaw[0]))/2,[.45,.28,.15,.04],[.05,.075,.15,.28]),beardGrey:clamp(Math.max(w.must.pale,w.chin.pale))}
+  v.beardBurn=v.beardCheek;if(v.beardCheek<.1)v.beardNeck=.1;return v
 }
 
 /** La coupe, lue dans le masque des cheveux. Longueurs en hauteurs de visage (front → menton). */
@@ -238,17 +248,30 @@ export function haircut(z){
   if(z.fringe>.15)v.hairFringe=Math.max(v.hairFringe??0,clamp(z.fringe*2.2,.4,.85))
   if(z.color){
     const [r,g,b]=z.color,L=Math.log(Math.max(.004,lum(z.color)));v.hairTone=lookup(L,[.50,.31,.124,.05,.02,.007].map(Math.log),[0,.2,.42,.68,.93,1])
-    v.hairRed=clamp((r/Math.max(g,.002)-1.65)*.9);if(L>Math.log(.10)&&r/Math.max(b,.002)<1.45){v.hairGrey=.85;v.hairTone=.7}
+    v.hairRed=clamp((r/Math.max(g,.002)-1.65)*.9);if(L>Math.log(.10)&&r/Math.max(b,.002)<1.45){v.hairGrey=lookup(L,[.10,.22,.42].map(Math.log),[.42,.66,.88]);v.hairTone=.7}
   }
   return v
 }
 
 /** Photo → réglages de l'atelier. */
-export async function read(source,face,identity){
+export async function read(source,face,identity,shoot,rounds=3){
   const reading=await reader()
   try{
     const [found,table]=await Promise.all([frame(source,reading),landmarks()]);if(!found)return null
-    const g=found.canvas.getContext('2d',{willReadFrequently:true}),f=fit(found,1,face,identity,table,{trust:3}),seen=look(g,found.marks),beard=whiskers(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
-    return {...f,look:seen,hair,beard,count:found.count,pixels:found.pixels,values:{...colours(seen),...haircut(hair),...shaveBack(beard),...(hair.color?{beardGrey:haircut(hair).hairGrey??0}:{}),browThick:clamp(1.2+f.browThick*.3,.5,1.8),gender:0,person:f.person,...f.sculpt,browPath:f.browPath}}
+    const g=found.canvas.getContext('2d',{willReadFrequently:true}),seen=look(g,found.marks),beard=whiskers(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
+    const hues={...colours(seen),...haircut(hair),...shaveBack(beard,haircut(hair).hairGrey),...(hair.color?{beardGrey:haircut(hair).hairGrey??0}:{}),gender:0},values=f=>({...hues,browThick:clamp(1.2+f.browThick*.3,.5,1.8),person:f.person,...f.sculpt,browPath:f.browPath})
+    hues.brows=lookup(lum(seen.brow)/lum(seen.skin),[.12,.35,.75],[1,.85,.45])
+    let f=fit(found,1,face,identity,table,{trust:3}),bias=null,trail=[]
+    // Aller-retour : on dessine le visage trouvé, on le fait lire par le même détecteur, on corrige l'écart avec la photo.
+    for(let k=0;shoot&&k<rounds;k++){
+      const shot=await shoot(values(f),f.pose),again=await reading.face(shot);if(!again)break
+      const now=look(shot.getContext('2d'),again.marks),w=(l,c)=>c.map((v,i)=>v*l.white[i]),a=w(seen,seen.skin),b=w(now,now.skin)
+      // Mêmes mesures sur la photo et sur le rendu : la différence corrige directement les réglages.
+      hues.melanin=clamp(hues.melanin+.55*((b[1]/b[0]-a[1]/a[0])*1.05+Math.log(lum(b)/lum(a))*.3));hues.opening=clamp(hues.opening+(seen.open-now.open)*.95,.1,1);hues.redness=clamp((hues.redness??.6)+(b[1]/b[0]-a[1]/a[0])*2,.2,1.3)
+      hues.lipColor=clamp(hues.lipColor+(now.lips[1]/now.skin[1]-seen.lips[1]/seen.skin[1])*1.5,0,1.7)
+      const {out,seen:eye}=f.gauge(again.marks,shot.width/shot.height);bias=bias?bias.map((b,i)=>b.map((v,k)=>v*.35+out[i][k]*.65)):out
+      f=fit(found,1,face,identity,table,{trust:3,bias});trail.push([+hues.melanin.toFixed(2),+hues.opening.toFixed(2),+seen.open.toFixed(2),+now.open.toFixed(2),+(b[1]/b[0]).toFixed(2),+(a[1]/a[0]).toFixed(2),+lum(b).toFixed(2),+lum(a).toFixed(2),+f.error.toFixed(2),+f.worst.toFixed(2),+(eye[0]-f.pose.yaw).toFixed(3),+(eye[1]-f.pose.pitch).toFixed(3)])
+    }
+    return {...f,trail,look:seen,hair,beard,count:found.count,pixels:found.pixels,values:values(f)}
   }finally{reading.close()}
 }

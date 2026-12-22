@@ -162,9 +162,17 @@ export const app={
     return app.set({browPath:p})
   },
   /** Visage depuis une photo (image, vidéo ou canvas). La photo n'est ni gardée ni envoyée. */
-  async portrait(source){
+  async portrait(source,rounds){
     const {read}=await import('./portrait.js')
-    const id=await needIdentity(),got=await read(source,state.face,id);if(!got)return null
+    const id=await needIdentity(),held={},was=[state.paused,state.hold,state.cast],still={mode:'manual',mood:'neutre',shot:'visage',light:'studio',smile:0,mouthOpen:0,grain:0,depth:0,x:0,y:0,blink:0}
+    // Pose : le visage tient l'expression neutre et l'orientation de la photo pendant qu'on le relit.
+    const shoot=async(values,h)=>{
+      for(const k in still){if(!(k in held))held[k]=c[k]}
+      Object.assign(c,still);state.paused=state.posing=true;await app.set({...values,hairStyle:'rase',morph:Array(8).fill(0),seed:0,noseShape:''})
+      simulate(0);state.hold={yaw:h.yaw,pitch:h.pitch,roll:h.roll,x:0,y:0,z:0};draw();const o=document.createElement('canvas');o.width=canvas.width;o.height=canvas.height;o.getContext('2d').drawImage(canvas,0,0);return o
+    }
+    let got;try{got=await read(source,state.face,id,shoot,rounds)}finally{for(const k in held)c[k]=held[k];[state.paused,state.hold,state.cast]=was;state.posing=false;behaviour.invalidate();dirty=true}
+    if(!got)return null
     await app.set({...got.values,morph:Array(8).fill(0),seed:0,noseShape:''});return got
   },
   capture(){draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
@@ -203,7 +211,7 @@ function facePoint(seen){
 
 function simulate(dt){
   const manual=c.mode==='manual'?{x:c.x??0,y:c.y??0,blink:c.blink??0,near:c.near??.15,pupil:c.pupilAt??.40}:null
-  const live=eye?.live,seen=c.mode==='follow'?(live?eye.target:state.cast?.target)??null:null
+  const live=!state.posing&&eye?.live,seen=c.mode==='follow'?(live?eye.target:state.cast?.target)??null:null
   state.viewer.step(dt,seen?.viewer,screenRise())
   const target=c.mode==='pointer'&&pointer&&performance.now()-pointer.at<6000?touchPoint():seen?facePoint(seen):null
   const light=(c.light==='penombre'?.16:.45)*(live?clamp(.35+eye.light*1.5,.3,1.7):1)
@@ -258,7 +266,7 @@ function draw(){
   renderer.render({
     eye:cam.eye,target:cam.target,fov:cam.fov,head,light:L,back:L.back,time,viewMode:c.view,samples:state.samples,
     focus:V.dot(V.sub(cam.eye,front),cam.dir),aperture:cam.aperture*c.depth*(scale<.6?0:1),exposure:.92*c.exposure,grain:c.grain,scatter:c.scatter,
-    skin:{tone,grainGain:c.skinGrain,socketGain:c.socketShade,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores*lerp(.40,1.3,c.age),wrinkle:c.wrinkles*lerp(.05,2.8,c.age),age:c.age,freckles:c.freckles,beardShade:Math.min(1,c.beard*1.2)*lerp(.72,1,Math.min(1,c.beardLength*4))*(1-dark*.25),beardZone:[c.beardMous,c.beardChin,c.beardSoul,c.beardCheek],beardMore:[c.beardNeck,c.beardLine,lerp(.30,.55,c.beardGrey)*lerp(1,.8,Math.min(1,c.beardLength*4)),0],scalpShade:styled?Math.max(c.scalp,.9):c.scalp,scalpTint:[...V.mul(hc,.55),styled?.85*step(.012,.026,.012+c.hairLength**1.35*.5)*Math.min(1,c.hairDensity*1.4):0],hairEdge:[c.hairLine,c.hairTemple,c.hairCrown],earGlow:c.earGlow,lipWear:c.lipWear,lipBlend:c.lipBlend,lipMat:[c.lipColor,c.lipTone,c.lipGloss,c.lipLines],lipPaint:[...paints[c.paint],c.paint?c.paintAmount:0],oral:[c.teethWhite,c.gumTone,c.saliva,dark],flush:behaviour.flush*(1-.6*dark)},
+    skin:{tone,grainGain:c.skinGrain,socketGain:c.socketShade,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores*lerp(.40,1.3,c.age),wrinkle:c.wrinkles*lerp(.05,2.8,c.age),age:c.age,freckles:c.freckles,beardShade:Math.min(1,c.beard*1.2)*lerp(.72,1,Math.min(1,c.beardLength*4))*(1-dark*.25),beardZone:[c.beardMous,c.beardChin,c.beardSoul,c.beardCheek],beardMore:[c.beardNeck,c.beardLine,lerp(.30,.55,c.beardGrey)*lerp(1,.8,Math.min(1,c.beardLength*4)),c.beardBurn],scalpShade:styled?Math.max(c.scalp,.9):c.scalp,scalpTint:[...V.mul(hc,.55),styled?.85*step(.012,.026,.012+c.hairLength**1.35*.5)*Math.min(1,c.hairDensity*1.4):0],hairEdge:[c.hairLine,c.hairTemple,c.hairCrown],earGlow:c.earGlow,lipWear:c.lipWear,lipBlend:c.lipBlend,lipMat:[c.lipColor,c.lipTone,c.lipGloss,c.lipLines],lipPaint:[...paints[c.paint],c.paint?c.paintAmount:0],oral:[c.teethWhite,c.gumTone,c.saliva,dark],flush:behaviour.flush*(1-.6*dark)},
     iris:{pupil,irisR:c.irisSize*1e-3,wetness:f.wetness,irisTint:[...iris.c,iris.a],tissueTone:[c.irisTone,c.irisMelanin+iris.m,c.irisSaturation*iris.s,c.irisRelief],band:[c.limbus,c.limbusWidth,c.limbusSoft,c.chamber],white:[c.veins,c.sclera,c.scleraTone,0],gloss:[c.glints,c.windowSize,c.tears,c.caustic]},
     feed:eye?.live&&c.feed>0?{canvas:eye.view,version:eye.version,gain:c.feed}:state.feed,
     eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],...aperture(side===2?1:-1,pupil)}}),
@@ -269,9 +277,9 @@ function draw(){
     },
     hair:{
       scalp:{density:styled?c.scalp*(1-step(.02,.06,c.hairLength**1.35*.5)):c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
-      beard:{density:c.beard>0?1:0,hairColor:hairColor({...c,hairDye:0,hairTone:clamp(c.hairTone+c.beardTone)}),grey:c.beardGrey,opacity:.92,lengthGain:1,widthGain:1,sway:0},
+      beard:{density:c.beard>0?1:0,hairColor:V.mul(hairColor({...c,hairDye:0,hairGrey:0,hairTone:clamp(c.hairTone+c.beardTone)}),lerp(1,.5,step(.5,.95,c.hairTone))),grey:c.beardGrey,opacity:.92,lengthGain:1,widthGain:1,sway:0},
       vellus:{density:c.vellus,hairColor:mix3([.42,.32,.22],[.06,.04,.03],dark),opacity:.42,lengthGain:1,widthGain:1,sway:0},
-      brow:{density:c.brows,hairColor:V.mul(browTone,.8),opacity:.86,lengthGain:1,widthGain:1,sway:0},
+      brow:{density:c.brows,hairColor:V.mul(browTone,lerp(.8,.28,step(.4,.95,c.hairTone))),grey:c.hairGrey*.55,opacity:lerp(.86,.96,step(.4,.95,c.hairTone)),lengthGain:1,widthGain:1,sway:0},
       lash:{density:c.lashes,hairColor:V.mul(browTone,.85),opacity:.90,lengthGain:c.lashLength,widthGain:c.lashWidth,sway:c.lashCurl,follow:lash.slice(0,4),turn},
       lower:{density:c.lashes,hairColor:V.mul(browTone,.85),opacity:.72,lengthGain:c.lashLength*c.lashLower,widthGain:c.lashWidth,sway:c.lashCurl*.6,follow:lash.slice(4,8)}
     }

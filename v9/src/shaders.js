@@ -199,7 +199,8 @@ void main(){
   if(beardShade>0.&&part<.5&&Q.z>.03){vec2 q=vec2(abs(Q.x),Q.y)*1000.;float must=smoothstep(236.,240.,q.y)*(1.-smoothstep(26.,33.,q.x)),soul=(1.-smoothstep(5.,10.,q.x))*smoothstep(212.,217.,q.y)*(1.-smoothstep(232.,236.,q.y)),flank=1.-smoothstep(33.,41.,q.x+(q.y-215.)*.10),neck=1.-smoothstep(178.,190.,q.y),line=228.+26.*beardMore.y-.35*(60.-q.x);
     float cheek=(1.-flank)*(1.-smoothstep(line-3.,line+5.,q.y)),chin=flank*(1.-must)*(1.-soul)*(1.-smoothstep(5.,9.,max(0.,q.y-214.))*(1.-smoothstep(14.,21.,q.x)));
     float w=(1.-neck)*(must*beardZone.x+soul*beardZone.z+chin*beardZone.y+cheek*(1.-must)*beardZone.w)+neck*beardMore.x*max(beardZone.y,beardZone.w)*smoothstep(150.,172.,q.y)*(1.-smoothstep(48.,64.,q.x));
-    alb*=mix(vec3(1),beardMore.z*vec3(1.,.98,.98)+vec3(.0),min(1.,w)*max(smoothstep(.05,.4,beard),neck)*beardShade*(1.-lips));}
+    float burn=smoothstep(31.,38.,Q.z*1000.)*(1.-smoothstep(50.,63.,Q.z*1000.))*smoothstep(203.,216.,q.y)*(1.-smoothstep(292.,306.,q.y))*step(45.,q.x)*beardMore.w;w=max(w,burn);
+    alb*=mix(vec3(1),beardMore.z*vec3(1.,.98,.98)+vec3(.0),min(1.,w)*max(max(smoothstep(.05,.4,beard),neck),burn)*beardShade*(1.-lips));}
   alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
   // Sous une chevelure, le cuir prend la teinte des cheveux : aucun trou clair entre les mèches.
   alb=mix(alb,scalpTint.rgb,smoothstep(.10,.55,hair)*scalpTint.a*hairline());
@@ -464,7 +465,7 @@ void main(){
   }
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
-  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;ex=corner.y;
+  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;else if(kind>.5&&kind<1.5)p+=normalize(eye-p)*(casting>.5?.0009:.0013);ex=corner.y;
   vec3 S=normalize(cross(T,eye-p));p+=S*corner.y*W*.5;P=p;gl_Position=proj*view*vec4(p,1.);
 }`
 export const strandFS=head+light+`
