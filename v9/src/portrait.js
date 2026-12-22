@@ -88,6 +88,7 @@ const turn=([a,b,c])=>{ // lacet, tangage, roulis
   return [cy*cz+sy*sx*sz,-cy*sz+sy*sx*cz,sy*cx, cx*sz,cx*cz,-sx, -sy*cz+cy*sx*sz,sy*sz+cy*sx*cz,cy*cx]
 }
 
+// contour : au-delà de .5 l’écart mesuré par le détecteur baisse encore, mais la mâchoire s’éloigne de la vraie (visages connus).
 export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5,bias=null,contour=.5,relief=1}={}){
   const pts=table.points,P=pts.length,rows=basis(face,identity,table),M=rows.length,x=new Float64Array(M),mean=rows.map(r=>r.kind==='move'?clamp((found.scores[r.score]??0)*r.gain-.03):0)
   rows.forEach((r,i)=>{x[i]=mean[i]})
@@ -145,21 +146,24 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=.22,trust=1.5
   for(let i=0;i<7;i++){mould();for(let k=0;k<3;k++)pose();const {r}=residual();r.forEach(([a,b],i)=>{const e=Math.hypot(a,b);soft[i]=e<2.5?1:Math.sqrt(2.5/e)})}
   const {R,r}=residual(),err=r.filter((_,i)=>!browIds.has(i)).map(q=>Math.hypot(q[0],q[1])).sort((a,b)=>a-b)
   // Sourcils : ce que la peau n'explique pas devient le tracé, nœud par nœud.
-  const path=Array(20).fill(0),c=Math.cos(cam[2]),s=Math.sin(cam[2]);let thick=0
+  const path=Array(20).fill(0),c=Math.cos(cam[2]),s0=Math.sin(cam[2]);let thick=0
   for(const side of ['l','r'])brows[side].forEach(([u,d],k)=>{
     const o=(side==='l'?0:10)+k*2,ax=(r[u][0]+r[d][0])/2,ay=(r[u][1]+r[d][1])/2
-    path[o]=clamp((c*ax+s*ay)*(side==='l'?1:-1)*(k?.7:1),-8,8);path[o+1]=clamp(-s*ax+c*ay,-9,9);if(k<4)thick+=(r[u][1]-r[d][1])/8
+    path[o]=clamp((c*ax+s0*ay)*(side==='l'?1:-1)*(k?.7:1),-8,8);path[o+1]=clamp(-s0*ax+c*ay,-9,9);if(k<4)thick+=(r[u][1]-r[d][1])/8
   })
   const person=Array(identity.comps.length).fill(0),sculpt=Object.fromEntries(sculptKeys.map(k=>[k,0])),move={}
   rows.forEach((q,j)=>{if(q.kind==='person')person[q.key]=x[j];else if(q.kind==='sculpt')sculpt[q.key]=x[j];else move[q.key]=x[j]})
-  /** Lit le rendu de ce visage au repos : ce que le détecteur voit, moins ce qui y est vraiment (mm). */
+  /** Lit le rendu de ce visage, avec l'expression de la photo : ce que le détecteur voit, moins ce qui y est vraiment (mm). */
   const gauge=(marks,ratio)=>{
-    const keep=[obs,[...cam],Float64Array.from(x),Float64Array.from(soft)];rows.forEach((q,j)=>{if(q.kind==='move')x[j]=0});mold();soft.fill(1)
+    const keep=[obs,[...cam],Float64Array.from(x),Float64Array.from(soft)];mold();soft.fill(1)
     obs=marks.slice(0,P).map(m=>[m.x*ratio,-m.y,-m.z*ratio]);const mx=obs.reduce((s,o)=>s+o[0],0)/P,my=obs.reduce((s,o)=>s+o[1],0)/P,sz=Math.sqrt(obs.reduce((s,o)=>s+(o[0]-mx)**2+(o[1]-my)**2,0)/P)
     cam.splice(0,7,keep[1][0],keep[1][1],keep[1][2],mx,my,Math.log(sz/Math.sqrt(rms)),1/760);for(let i=0;i<10;i++)pose()
-    const s=Math.exp(cam[5]),rr=residual().r,dz=rr.map((q,i)=>obs[i][2]/s+(pts[i]?.[12]??0)-q[2][2]),mz=dz.reduce((a,b)=>a+b,0)/P,out=rr.map((q,i)=>[clamp(q[0],-7,7),clamp(q[1],-7,7),clamp(dz[i]-mz,-9,9)]),seen=[...cam];obs=keep[0];cam.splice(0,7,...keep[1]);x.set(keep[2]);soft.set(keep[3]);mold();return {out,seen}
+    const s=Math.exp(cam[5]),rr=residual().r,dz=rr.map((q,i)=>obs[i][2]/s+(pts[i]?.[12]??0)-q[2][2]),mz=dz.reduce((a,b)=>a+b,0)/P,out=rr.map((q,i)=>[clamp(q[0],-12,12),clamp(q[1],-12,12),clamp(dz[i]-mz,-9,9)]),seen=[...cam]
+    // Le tracé des sourcils déjà appliqué n'est pas une erreur du détecteur.
+    for(const side of ['l','r'])brows[side].forEach((pair,k)=>{const o=(side==='l'?0:10)+k*2,X=path[o]*(side==='l'?1:-1),Y=path[o+1];for(const i of pair){out[i][0]-=c*X-s0*Y;out[i][1]-=s0*X+c*Y}})
+    obs=keep[0];cam.splice(0,7,...keep[1]);x.set(keep[2]);soft.set(keep[3]);mold();return {out,seen}
   }
-  return {gauge,person,sculpt,move,browPath:path,browThick:thick,error:err[err.length>>1],worst:err[Math.floor(err.length*.95)],pose:{yaw:cam[0],pitch:cam[1],roll:cam[2],distance:1/cam[6]}}
+  return {gauge,person,sculpt,move,browPath:path,browThick:thick,error:err[err.length>>1],worst:err[Math.floor(err.length*.95)],pose:{yaw:cam[0],pitch:-cam[1],roll:cam[2],distance:1/cam[6]}}
 }
 let table;export const landmarks=async()=>table??=await (await fetch(url('../assets/landmarks.json'))).json()
 
@@ -236,19 +240,21 @@ export function colours(l){
 const metres=m=>clamp((m/.5)**(1/1.35),.04,1)
 /** Mesures de la chevelure → coupe la plus proche de l'atelier, puis ses curseurs. */
 export function haircut(z){
-  const v={},[a,b]=z.lows,low=Math.abs(a-b)>.45?Math.max(a,b):Math.min(a,b)
+  const v={},[a,b]=z.lows,apart=Math.abs(a-b)>.45,tucked=apart&&Math.min(a,b)<.1,low=apart&&!tucked?Math.max(a,b):Math.min(a,b)
   if(z.area<70||z.crown<.12)return {hairStyle:'rase',scalp:z.area<25?.1:.8}
   const curly=clamp((.50-z.order)*3)*clamp((z.energy-.02)*40),pick=n=>Object.assign(v,hairStyles[n].v,{hairStyle:n})
   if(low>.55){
-    if(curly>.5){pick('afro');v.hairSides=z.side>.10?.9:.22;v.hairLength=clamp(.10+(z.crown-.34)*.55,.06,.45)}
+    if(curly>.5&&z.side<.08&&z.crown>.49){pick('carree');v.hairLength=clamp(.11+(z.crown-.34)*.5,.10,.35)}
+    else if(curly>.5){pick('afro');v.hairSides=z.side>.10?.9:.22;v.hairLength=clamp(.10+(z.crown-.34)*.55,.06,.45)}
     else{pick(z.crown>.47?'brosse':'court');v.hairLength=clamp(.10+(z.crown-.34)*.5,.06,.24)}
   }else{
-    const n=curly>.45?'boucle':z.order<.58?'ondule':low>.3?(z.fringe>.15?'frange':'carre'):'long';pick(n);v.hairLength=metres((1.16-low)*.19);v.hairVolume=clamp(.25+(z.side-.10)*2,.2,1)
+    const n=curly>.45?'boucle':z.order<.58?'ondule':low>.3?(z.fringe>.15?'frange':'carre'):'long';pick(n);v.hairLength=metres((1.16-low)*(low>.3?.14:.19));v.hairVolume=clamp(.25+(z.side-.10)*2,.2,1)
   }
+  if(tucked)v.hairTuck=.8
   if(z.fringe>.15)v.hairFringe=Math.max(v.hairFringe??0,clamp(z.fringe*2.2,.4,.85))
   if(z.color){
     const [r,g,b]=z.color,L=Math.log(Math.max(.004,lum(z.color)));v.hairTone=lookup(L,[.50,.31,.124,.05,.02,.007].map(Math.log),[0,.2,.42,.68,.93,1])
-    v.hairRed=clamp((r/Math.max(g,.002)-1.65)*.9);if(L>Math.log(.10)&&r/Math.max(b,.002)<1.45){v.hairGrey=lookup(L,[.10,.22,.42].map(Math.log),[.42,.66,.88]);v.hairTone=.7}
+    v.hairRed=clamp((r/Math.max(g,.002)-1.8)*.6);if(L>Math.log(.10)&&r/Math.max(b,.002)<1.45){v.hairGrey=lookup(L,[.10,.22,.42].map(Math.log),[.42,.66,.88]);v.hairTone=.7}
   }
   return v
 }
@@ -259,18 +265,27 @@ export async function read(source,face,identity,shoot,rounds=3){
   try{
     const [found,table]=await Promise.all([frame(source,reading),landmarks()]);if(!found)return null
     const g=found.canvas.getContext('2d',{willReadFrequently:true}),seen=look(g,found.marks),beard=whiskers(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
-    const hues={...colours(seen),...haircut(hair),...shaveBack(beard,haircut(hair).hairGrey),...(hair.color?{beardGrey:haircut(hair).hairGrey??0}:{}),gender:0},values=f=>({...hues,browThick:clamp(1.2+f.browThick*.3,.5,1.8),person:f.person,...f.sculpt,browPath:f.browPath})
+    // Tête penchée en avant : le sommet paraît plus haut qu'il n'est.
+    const first=fit(found,1,face,identity,table,{trust:3}),lean=first.pose.pitch,cutHair=haircut({...hair,crown:hair.crown-.75*Math.max(0,lean)})
+    const hues={...colours(seen),...cutHair,...shaveBack(beard,cutHair.hairGrey),...(hair.color?{beardGrey:cutHair.hairGrey??0}:{}),gender:0},values=f=>({...hues,browThick:clamp(1.2+f.browThick*.3,.5,1.8),person:f.person,...f.sculpt,browPath:f.browPath,photoMove:f.move})
     hues.brows=lookup(lum(seen.brow)/lum(seen.skin),[.12,.35,.75],[1,.85,.45])
-    let f=fit(found,1,face,identity,table,{trust:3}),bias=null,trail=[]
+    let f=first,bias=null,trail=[]
     // Aller-retour : on dessine le visage trouvé, on le fait lire par le même détecteur, on corrige l'écart avec la photo.
     for(let k=0;shoot&&k<rounds;k++){
       const shot=await shoot(values(f),f.pose),again=await reading.face(shot);if(!again)break
       const now=look(shot.getContext('2d'),again.marks),w=(l,c)=>c.map((v,i)=>v*l.white[i]),a=w(seen,seen.skin),b=w(now,now.skin)
       // Mêmes mesures sur la photo et sur le rendu : la différence corrige directement les réglages.
-      hues.melanin=clamp(hues.melanin+.55*((b[1]/b[0]-a[1]/a[0])*1.05+Math.log(lum(b)/lum(a))*.3));hues.opening=clamp(hues.opening+(seen.open-now.open)*.95,.1,1);hues.redness=clamp((hues.redness??.6)+(b[1]/b[0]-a[1]/a[0])*2,.2,1.3)
-      hues.lipColor=clamp(hues.lipColor+(now.lips[1]/now.skin[1]-seen.lips[1]/seen.skin[1])*1.5,0,1.7)
+      // La teinte résiste mieux que la clarté à une photo sombre ou surexposée : elle décide aux deux tiers.
+      const plain=lookup(a[1]/a[0],[.30,.40,.50,.60,.72],[.22,.34,.44,.52,.64]),goal=lum(a)**.35*plain**.65
+      // Une photo est en moyenne un peu plus claire que notre studio (.35 en logarithme) : on vise l'écart, pas l'exposition.
+      const rg=c=>Math.log(c[0]/Math.max(.004,c[1])),rb=c=>Math.log(c[0]/Math.max(.004,c[2])),q=clamp(rb(a)/Math.max(.05,rb(b)),.6,1.6)
+      hues.melanin=clamp(hues.melanin+.38*(Math.log(lum(b)/goal)+.35));hues.skinTint=clamp((hues.skinTint??0)+(rg(b)*q-rg(a))*3.2,-1,1);hues.skinSat=clamp((hues.skinSat??1)*(1+(q-1)*.8),.7,1.8)
+      if(seen.iris&&now.iris)hues.irisMelanin=clamp((hues.irisMelanin??.12)+.38*Math.log(lum(w(now,now.iris))/lum(w(seen,seen.iris))),0,1.3)
+      hues.opening=clamp(hues.opening+(seen.open-now.open)*.95,.1,1)
+      hues.browTone=clamp((hues.browTone??0)+.45*Math.log((lum(now.brow)/lum(now.skin))/(lum(seen.brow)/lum(seen.skin))),-1,1)
+      hues.lipColor=clamp(hues.lipColor+(now.lips[1]/now.skin[1]-seen.lips[1]/seen.skin[1])*2.2,0,1.7)
       const {out,seen:eye}=f.gauge(again.marks,shot.width/shot.height);bias=bias?bias.map((b,i)=>b.map((v,k)=>v*.35+out[i][k]*.65)):out
-      f=fit(found,1,face,identity,table,{trust:3,bias});trail.push([+hues.melanin.toFixed(2),+hues.opening.toFixed(2),+seen.open.toFixed(2),+now.open.toFixed(2),+(b[1]/b[0]).toFixed(2),+(a[1]/a[0]).toFixed(2),+lum(b).toFixed(2),+lum(a).toFixed(2),+f.error.toFixed(2),+f.worst.toFixed(2),+(eye[0]-f.pose.yaw).toFixed(3),+(eye[1]-f.pose.pitch).toFixed(3)])
+      f=fit(found,1,face,identity,table,{trust:3,bias});trail.push([+hues.melanin.toFixed(2),+hues.opening.toFixed(2),+seen.open.toFixed(2),+now.open.toFixed(2),+(b[1]/b[0]).toFixed(2),+(a[1]/a[0]).toFixed(2),+lum(b).toFixed(2),+lum(a).toFixed(2),+f.error.toFixed(2),+f.worst.toFixed(2),+(eye[0]-f.pose.yaw).toFixed(3),+(eye[1]+f.pose.pitch).toFixed(3)])
     }
     return {...f,trail,look:seen,hair,beard,count:found.count,pixels:found.pixels,values:values(f)}
   }finally{reading.close()}
