@@ -1,0 +1,1337 @@
+{
+  "vaultSize": [
+    86,
+    118,
+    0.5
+  ],
+  "vaultWidth": [
+    -18,
+    22,
+    0.5
+  ],
+  "vaultHeight": [
+    -14,
+    18,
+    0.5
+  ],
+  "vaultLength": [
+    -16,
+    20,
+    0.5
+  ],
+  "vaultLink": [
+    0,
+    1.35
+  ],
+  "vaultRound": [
+    -1,
+    1
+  ],
+  "vaultApex": [
+    -18,
+    18,
+    0.5
+  ],
+  "vaultLean": [
+    -10,
+    10,
+    0.5
+  ],
+  "foreheadWidth": [
+    -14,
+    16,
+    0.5
+  ],
+  "foreheadSlope": [
+    -10,
+    16,
+    0.5
+  ],
+  "foreheadCurve": [
+    -6,
+    8,
+    0.25
+  ],
+  "foreheadStart": [
+    -6,
+    12,
+    0.25
+  ],
+  "occipitalDepth": [
+    -9,
+    11,
+    0.5
+  ],
+  "occipitalHeight": [
+    -10,
+    12,
+    0.5
+  ],
+  "occipitalCurve": [
+    -1,
+    1
+  ],
+  "browTiltL": [
+    -15,
+    15,
+    0.25
+  ],
+  "browInnerXL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browInnerYL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browPeakXL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browPeakYL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browTailXL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browTailYL": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browTiltR": [
+    -15,
+    15,
+    0.25
+  ],
+  "browInnerXR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browInnerYR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browPeakXR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browPeakYR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browTailXR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "browTailYR": [
+    -5.5,
+    5.5,
+    0.1
+  ],
+  "eyeTiltL": [
+    -12,
+    12,
+    0.25
+  ],
+  "eyeShiftL": [
+    -4,
+    4,
+    0.1
+  ],
+  "eyeRiseL": [
+    -4,
+    4,
+    0.1
+  ],
+  "eyeTiltR": [
+    -12,
+    12,
+    0.25
+  ],
+  "eyeShiftR": [
+    -4,
+    4,
+    0.1
+  ],
+  "eyeRiseR": [
+    -4,
+    4,
+    0.1
+  ],
+  "subject": [
+    {
+      "face": "Visage",
+      "cyclops": "Cyclope"
+    }
+  ],
+  "podWidth": [
+    23,
+    38,
+    0.1
+  ],
+  "podHeight": [
+    19,
+    33,
+    0.1
+  ],
+  "podDepth": [
+    17,
+    31,
+    0.1
+  ],
+  "podFold": [
+    0,
+    1.45
+  ],
+  "masculine": [
+    0
+  ],
+  "spacing": [
+    55,
+    67,
+    0.1
+  ],
+  "temple": [],
+  "templeRound": [
+    0,
+    1.5
+  ],
+  "jaw": [],
+  "chin": [],
+  "templeBlend": [
+    0,
+    1.2,
+    0.01
+  ],
+  "zygoma": [],
+  "malarHeight": [
+    -10,
+    6,
+    0.1
+  ],
+  "malarRound": [
+    0,
+    1.5
+  ],
+  "sideTurn": [
+    0,
+    1.5
+  ],
+  "turnStart": [
+    -4,
+    6,
+    0.1
+  ],
+  "templeInset": [
+    0,
+    1.35
+  ],
+  "faceOval": [
+    0,
+    1.35
+  ],
+  "orbitalWall": [
+    0,
+    1.25
+  ],
+  "canthusWrap": [
+    0,
+    1.25
+  ],
+  "canthusTilt": [
+    -1.5,
+    2,
+    0.02
+  ],
+  "glabellaProjection": [
+    -1,
+    7,
+    0.05
+  ],
+  "glabellaHeight": [
+    -4,
+    6,
+    0.1
+  ],
+  "radixDepth": [
+    -1,
+    4,
+    0.05
+  ],
+  "ridgeProjection": [
+    -1,
+    4,
+    0.05
+  ],
+  "ridgeHeight": [
+    -3,
+    5,
+    0.1
+  ],
+  "ridgeArch": [
+    -3,
+    4,
+    0.1
+  ],
+  "ridgeBreadth": [
+    0.6,
+    1.7,
+    0.01
+  ],
+  "ridgeInner": [
+    0,
+    2,
+    0.01
+  ],
+  "ridgeTail": [
+    0,
+    1.8,
+    0.01
+  ],
+  "lidTransition": [
+    0,
+    1.35
+  ],
+  "innerRim": [
+    0,
+    1.35
+  ],
+  "arch": [],
+  "radixFlow": [
+    0,
+    1.6
+  ],
+  "depth": [],
+  "size": [
+    0,
+    1.3
+  ],
+  "opening": [
+    0,
+    1.28
+  ],
+  "fullness": [],
+  "mouthX": [
+    -5,
+    5,
+    0.1
+  ],
+  "mouthY": [
+    -5,
+    5,
+    0.1
+  ],
+  "mouthZ": [
+    -5,
+    5,
+    0.1
+  ],
+  "bridge": [],
+  "noseLength": [],
+  "noseWidth": [],
+  "noseBack": [],
+  "humpHeight": [
+    -2,
+    5,
+    0.1
+  ],
+  "humpPosition": [
+    -8,
+    8,
+    0.25
+  ],
+  "humpSpan": [
+    3,
+    13,
+    0.25
+  ],
+  "tip": [],
+  "noseRotation": [],
+  "tipWidth": [],
+  "ala": [],
+  "alarHeight": [],
+  "alarFold": [
+    0,
+    1.4
+  ],
+  "columella": [],
+  "nostrilWidth": [],
+  "nostrilAngle": [],
+  "nostrilDepth": [
+    0,
+    1.6
+  ],
+  "earPlane": [
+    0,
+    1.6
+  ],
+  "earSize": [],
+  "earFlare": [],
+  "earLobe": [],
+  "smileLeft": [
+    0,
+    1.4
+  ],
+  "smileRight": [
+    0,
+    1.4
+  ],
+  "zygoLeft": [
+    0,
+    1.6
+  ],
+  "zygoRight": [
+    0,
+    1.6
+  ],
+  "cornerRiseLeft": [
+    0,
+    2
+  ],
+  "cornerRiseRight": [
+    0,
+    2
+  ],
+  "risoriusLeft": [
+    0,
+    1.6
+  ],
+  "risoriusRight": [
+    0,
+    1.6
+  ],
+  "levatorLeft": [
+    0,
+    1.6
+  ],
+  "levatorRight": [
+    0,
+    1.6
+  ],
+  "lipPressLeft": [
+    0,
+    1.6
+  ],
+  "lipPressRight": [
+    0,
+    1.6
+  ],
+  "depressorLeft": [
+    0,
+    1.6
+  ],
+  "depressorRight": [
+    0,
+    1.6
+  ],
+  "mentalisLeft": [
+    0,
+    1.6
+  ],
+  "mentalisRight": [
+    0,
+    1.6
+  ],
+  "cheekPullLeft": [
+    0,
+    1.6
+  ],
+  "cheekPullRight": [
+    0,
+    1.6
+  ],
+  "restHeightLeft": [
+    -1,
+    1
+  ],
+  "restHeightRight": [
+    -1,
+    1
+  ],
+  "smileDelay": [
+    -400,
+    400,
+    1
+  ],
+  "smileRelease": [
+    -250,
+    250,
+    1
+  ],
+  "smileStyle": [
+    {
+      "direct": "Sourire direct",
+      "held": "Sourire retenu"
+    }
+  ],
+  "restraint": [
+    0
+  ],
+  "rollUpper": [],
+  "rollLower": [],
+  "lipSeal": [
+    0
+  ],
+  "lipTransfer": [
+    0
+  ],
+  "frown": [
+    0
+  ],
+  "lift": [
+    0
+  ],
+  "cheek": [
+    0
+  ],
+  "smile": [
+    0
+  ],
+  "part": [
+    0
+  ],
+  "blink": [
+    0
+  ],
+  "neckMode": [
+    {
+      "rigid": "Suit la tête",
+      "fixed": "Base fixe"
+    }
+  ],
+  "headYaw": [
+    -38,
+    38,
+    0.5
+  ],
+  "headPitch": [
+    -20,
+    20,
+    0.5
+  ],
+  "headRoll": [
+    -20,
+    20,
+    0.5
+  ],
+  "puffL": [
+    0,
+    1,
+    0.01
+  ],
+  "puffR": [
+    0,
+    1,
+    0.01
+  ],
+  "perioralMobility": [
+    0,
+    1.8,
+    0.01
+  ],
+  "mouthWidth": [],
+  "mouthCorners": [],
+  "mouthCurve": [],
+  "upperLip": [],
+  "lowerLip": [],
+  "mouthOpen": [
+    0
+  ],
+  "cornerRoll": [
+    0,
+    1.4
+  ],
+  "lipBalance": [],
+  "cupid": [],
+  "protrusion": [],
+  "smileBias": [],
+  "smileEyes": [
+    0,
+    1.5
+  ],
+  "oralFinish": [
+    {
+      "detail": "Étude 22",
+      "classic": "Étude 18"
+    }
+  ],
+  "lipCover": [
+    -1,
+    3.2,
+    0.02
+  ],
+  "lipRake": [
+    -18,
+    18,
+    0.5
+  ],
+  "lipPitch": [
+    0,
+    1.35,
+    0.01
+  ],
+  "lipFascia": [
+    0,
+    1.8
+  ],
+  "lipWrap": [
+    0,
+    1.4
+  ],
+  "lipTension": [
+    0,
+    1.5
+  ],
+  "lipGloss": [
+    0
+  ],
+  "lipTexture": [
+    0,
+    1.6
+  ],
+  "enamelShade": [
+    0
+  ],
+  "upperSeat": [
+    -1.6,
+    1.6,
+    0.05
+  ],
+  "upperTubercle": [
+    -0.6,
+    1.1,
+    0.01
+  ],
+  "upperBorder": [
+    -0.14,
+    0.42,
+    0.01
+  ],
+  "upperMobility": [
+    0,
+    1.8,
+    0.01
+  ],
+  "upperEversion": [
+    0,
+    1.8,
+    0.01
+  ],
+  "upperTransfer": [
+    0,
+    1.8,
+    0.01
+  ],
+  "lipBite": [
+    0,
+    1,
+    0.01
+  ],
+  "lowerSeat": [
+    -2,
+    2,
+    0.05
+  ],
+  "lowerEversion": [
+    -1,
+    1,
+    0.01
+  ],
+  "lowerSulcus": [
+    -1.6,
+    1.6,
+    0.05
+  ],
+  "lowerMobility": [
+    0,
+    1.8,
+    0.01
+  ],
+  "lowerElasticity": [
+    0,
+    1.8,
+    0.01
+  ],
+  "lowerArc": [
+    0,
+    1.5,
+    0.01
+  ],
+  "lowerDrape": [
+    0,
+    1.5,
+    0.01
+  ],
+  "lowerTaper": [
+    0,
+    1.5,
+    0.01
+  ],
+  "lowerFan": [
+    0,
+    1.5,
+    0.01
+  ],
+  "lowerRecoil": [
+    0,
+    1.5,
+    0.01
+  ],
+  "lowerBrace": [
+    0,
+    1.8,
+    0.01
+  ],
+  "lowerSpread": [
+    0,
+    1.5
+  ],
+  "cheekCompression": [
+    0,
+    1.8
+  ],
+  "smilePad": [
+    0,
+    1.8
+  ],
+  "skinDepth": [
+    1,
+    7,
+    0.1
+  ],
+  "skinTension": [
+    0,
+    2
+  ],
+  "skinBending": [
+    0,
+    2
+  ],
+  "tissueBulk": [
+    0,
+    2
+  ],
+  "noseAnchor": [
+    0,
+    2
+  ],
+  "mouthAnchor": [
+    0,
+    2
+  ],
+  "fatMobility": [
+    0,
+    1.6
+  ],
+  "fatViscosity": [
+    0,
+    350,
+    1
+  ],
+  "fatElasticity": [
+    0.25,
+    2
+  ],
+  "fatSkinSlip": [
+    0,
+    1
+  ],
+  "fatMuscleSlip": [
+    0,
+    1
+  ],
+  "fatCohesion": [
+    0,
+    2
+  ],
+  "philtrumDepth": [],
+  "philtrumWidth": [],
+  "philtrumLength": [],
+  "philtrumRidge": [],
+  "modiolus": [
+    0,
+    1.6
+  ],
+  "lipAnchor": [
+    0,
+    1.6
+  ],
+  "lipRoll": [
+    0,
+    1.6
+  ],
+  "skinGlide": [
+    0,
+    1.6
+  ],
+  "skinViscosity": [
+    0,
+    1.6
+  ],
+  "smileClose": [
+    0,
+    1,
+    0.01
+  ],
+  "jawOpen": [
+    0
+  ],
+  "chinLift": [],
+  "jawFollow": [
+    0,
+    1.5
+  ],
+  "jawSlide": [
+    0,
+    1.8
+  ],
+  "toothSize": [
+    0.82,
+    1.12,
+    0.01
+  ],
+  "toothLength": [],
+  "toothVariation": [
+    0
+  ],
+  "tongueLift": [],
+  "tongueReach": [],
+  "tongueOut": [
+    0
+  ],
+  "tongueSide": [],
+  "tongueUp": [],
+  "gumHeight": [],
+  "gumFullness": [],
+  "gumScallop": [
+    0,
+    1.6,
+    0.01
+  ],
+  "oralWet": [
+    0,
+    1.5
+  ],
+  "oralBounce": [
+    0,
+    2.4
+  ],
+  "x": [],
+  "y": [],
+  "near": [
+    0
+  ],
+  "speed": [
+    0.1,
+    1.5,
+    0.05
+  ],
+  "grain": [
+    0,
+    2.7
+  ],
+  "pores": [
+    0,
+    2.5
+  ],
+  "poreSize": [
+    0.5,
+    2
+  ],
+  "skinTone": [
+    "color"
+  ],
+  "roughness": [
+    0.3,
+    0.8
+  ],
+  "azimuth": [
+    -80,
+    80,
+    1
+  ],
+  "focal": [
+    10,
+    55,
+    0.1
+  ],
+  "bokeh": [
+    0,
+    2,
+    0.01
+  ],
+  "fStop": [
+    0.7,
+    22,
+    0.1
+  ],
+  "focusTarget": [
+    {
+      "eyes": "Les deux yeux",
+      "left": "Œil gauche",
+      "right": "Œil droit",
+      "nose": "Pointe du nez",
+      "mouth": "Lèvre supérieure",
+      "pivot": "Pivot caméra",
+      "manual": "Distance fixe"
+    }
+  ],
+  "focusDistance": [
+    50,
+    1250,
+    0.5
+  ],
+  "focusOffset": [
+    -100,
+    100,
+    0.5
+  ],
+  "focusBand": [
+    0,
+    35,
+    0.25
+  ],
+  "apertureBlades": [
+    {
+      "round": "Circulaire",
+      "five": "5 lamelles",
+      "six": "6 lamelles",
+      "seven": "7 lamelles",
+      "eight": "8 lamelles",
+      "nine": "9 lamelles"
+    }
+  ],
+  "bokehLimit": [
+    2,
+    26,
+    0.5
+  ],
+  "corneaModel": [
+    {
+      "study": "Étude 19",
+      "classic": "Étude 18"
+    }
+  ],
+  "chamber": [
+    3,
+    6,
+    0.05
+  ],
+  "volume": [
+    0,
+    2
+  ],
+  "environment": [
+    0,
+    2
+  ],
+  "pupilShape": [
+    {
+      "human": "Humaine",
+      "cat": "Chat",
+      "snake": "Serpent",
+      "goat": "Chèvre",
+      "frog": "Grenouille",
+      "cuttlefish": "Seiche",
+      "gecko": "Gecko",
+      "square": "Carré arrondi",
+      "diamond": "Losange",
+      "triangle": "Triangle",
+      "cross": "Croix",
+      "hexagon": "Hexagone",
+      "ring": "Anneau",
+      "heart": "Cœur",
+      "star": "Étoile",
+      "flower": "Fleur",
+      "spiral": "Spirale",
+      "infinity": "Infini",
+      "crescent": "Croissant",
+      "double": "Double"
+    }
+  ],
+  "pupilOther": [
+    {
+      "linked": "Liée",
+      "human": "Humaine",
+      "cat": "Chat",
+      "snake": "Serpent",
+      "goat": "Chèvre",
+      "frog": "Grenouille",
+      "cuttlefish": "Seiche",
+      "gecko": "Gecko",
+      "square": "Carré arrondi",
+      "diamond": "Losange",
+      "triangle": "Triangle",
+      "cross": "Croix",
+      "hexagon": "Hexagone",
+      "ring": "Anneau",
+      "heart": "Cœur",
+      "star": "Étoile",
+      "flower": "Fleur",
+      "spiral": "Spirale",
+      "infinity": "Infini",
+      "crescent": "Croissant",
+      "double": "Double"
+    }
+  ],
+  "pupil": [
+    0.13,
+    0.85
+  ],
+  "morph": [
+    0
+  ],
+  "pupilAngle": [
+    -180,
+    180,
+    1
+  ],
+  "pupilX": [
+    0.25,
+    2
+  ],
+  "pupilY": [
+    0.25,
+    2
+  ],
+  "pupilRound": [
+    0
+  ],
+  "pupilSoft": [
+    0
+  ],
+  "pupilNoise": [
+    0
+  ],
+  "pupilOffsetX": [
+    -0.5,
+    0.5
+  ],
+  "pupilOffsetY": [
+    -0.5,
+    0.5
+  ],
+  "iris": [
+    0.29,
+    0.71,
+    0.005
+  ],
+  "irisTint": [],
+  "melanin": [
+    0,
+    1.5
+  ],
+  "saturation": [
+    0,
+    1.5
+  ],
+  "relief": [
+    0,
+    2
+  ],
+  "limbus": [
+    0
+  ],
+  "limbusWidth": [
+    0.01,
+    0.4,
+    0.005
+  ],
+  "limbusSoftness": [
+    0
+  ],
+  "sclera": [
+    0.25,
+    1.5
+  ],
+  "scleraTone": [],
+  "veins": [
+    0,
+    2
+  ],
+  "glints": [
+    0,
+    3
+  ],
+  "windowScale": [
+    0.15,
+    2
+  ],
+  "tearSpec": [
+    0,
+    3
+  ],
+  "hairColour": [
+    "color"
+  ],
+  "hairDensity": [
+    0
+  ],
+  "hairLength": [
+    2,
+    62,
+    1
+  ],
+  "hairLift": [
+    0
+  ],
+  "hairSweep": [],
+  "hairWave": [
+    0
+  ],
+  "hairLine": [
+    -12,
+    10,
+    0.5
+  ],
+  "browDensity": [
+    0,
+    2
+  ],
+  "browWidth": [
+    0.45,
+    2
+  ],
+  "browHeight": [
+    -5,
+    6,
+    0.1
+  ],
+  "browArc": [
+    -4,
+    5,
+    0.1
+  ],
+  "browRoot": [
+    -5,
+    5,
+    0.1
+  ],
+  "browInset": [
+    -4,
+    5,
+    0.1
+  ],
+  "lashDensity": [
+    0,
+    1.5
+  ],
+  "lashLength": [
+    0.25,
+    1.65
+  ],
+  "lashCurl": [
+    -0.36,
+    0.55
+  ],
+  "personality": [
+    {
+      "neutral": "Neutre",
+      "curious": "Curieuse",
+      "charming": "Charmeuse",
+      "uncanny": "Étrange"
+    }
+  ],
+  "curiosity": [
+    0
+  ],
+  "tension": [
+    0
+  ],
+  "fatigue": [
+    0
+  ],
+  "amplitude": [
+    0,
+    3
+  ],
+  "saccadeSpeed": [
+    0.05,
+    3
+  ],
+  "microGain": [
+    0,
+    5
+  ],
+  "tremorGain": [
+    0,
+    10,
+    0.1
+  ],
+  "vergence": [
+    0,
+    3
+  ],
+  "blinkRate": [
+    0,
+    4
+  ],
+  "blinkSpeed": [
+    0.1,
+    3
+  ],
+  "partials": [
+    0
+  ],
+  "skew": [
+    0,
+    3
+  ],
+  "lightLevel": [
+    0
+  ],
+  "contraction": [
+    0.005,
+    3,
+    0.005
+  ],
+  "dilation": [
+    0.01,
+    5
+  ],
+  "xDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "xManual": [
+    -1,
+    1
+  ],
+  "xStart": [
+    0,
+    1
+  ],
+  "xMiddle": [
+    0,
+    1
+  ],
+  "xEnd": [
+    0,
+    1
+  ],
+  "yDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "yManual": [
+    -1,
+    1
+  ],
+  "yStart": [
+    0,
+    1
+  ],
+  "yMiddle": [
+    0,
+    1
+  ],
+  "yEnd": [
+    0,
+    1
+  ],
+  "TLDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "TLManual": [
+    0,
+    1
+  ],
+  "TLStart": [
+    0,
+    1
+  ],
+  "TLMiddle": [
+    0,
+    1
+  ],
+  "TLEnd": [
+    0,
+    1
+  ],
+  "TRDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "TRManual": [
+    0,
+    1
+  ],
+  "TRStart": [
+    0,
+    1
+  ],
+  "TRMiddle": [
+    0,
+    1
+  ],
+  "TREnd": [
+    0,
+    1
+  ],
+  "BLDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "BLManual": [
+    0,
+    1
+  ],
+  "BLStart": [
+    0,
+    1
+  ],
+  "BLMiddle": [
+    0,
+    1
+  ],
+  "BLEnd": [
+    0,
+    1
+  ],
+  "BRDrive": [
+    {
+      "auto": "Moteur",
+      "manual": "Manuel"
+    }
+  ],
+  "BRManual": [
+    0,
+    1
+  ],
+  "BRStart": [
+    0,
+    1
+  ],
+  "BRMiddle": [
+    0,
+    1
+  ],
+  "BREnd": [
+    0,
+    1
+  ]
+}

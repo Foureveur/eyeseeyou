@@ -1,0 +1,425 @@
+{
+  "browser": "159.0.8154.107",
+  "viewport": {
+    "width": 1152,
+    "height": 720
+  },
+  "inputs": {
+    "assets/iris.webp": "3adeb3a0f2c1ff7a3a08dfd1862136bfc608d069423a09eeb887294ff37a7c7f",
+    "assets/skin.webp": "a8c82a33f102e72c0754557e13afb0f4c836a1e8e550433689c61b692d50163c",
+    "assets/skull/erectus-field.js": "488c0faed5f136e53b64fd93892f700bba9dd6c006ee1ce559a5d7f6a5fe8ab2",
+    "assets/skull/field.js": "eb5416823433db3e044348506f83bc4b9378fbd10eb9caef23f0437bb986e8ec",
+    "assets/skull/male-field.js": "ccbcbbf02ab98393e064f4b6133f517c5e2e1477d1e94678aee9b03c7721881d",
+    "assets/skull/neanderthal-field.js": "7a9594c87eb48eee61cdfd58d0aeee228849eecad6484c2c6350b60fe65ec2d4",
+    "src/config.js": "a60b6cc26147971401ab5798599247c085d037f6d04629b928bda3ad9722b702",
+    "src/cranial.js": "5ae690faf436c05b94fabc3be7263bc4f90bc0fc9e0c8f91a7a916a50b8223ee",
+    "src/distances.js": "a87a98d68906b38299c90344d657b33425e07966b5e7e86a15f642ef1e91bf0b",
+    "src/drawing.js": "4486584dae4a2e47a9c3f33772c0699710500be7384e3a53c700549aaf884007",
+    "src/presence/attention.js": "bab9ef9dd500f8299825c0b2392208b4ffa546aaddc5f437964e8fcf177a0d46",
+    "src/presence/eyemech.js": "b4aa4d10ea73e2cfded25604eb4759b5fb8490c261725a83607f836623ae3731",
+    "src/presence/index.js": "a479d029439aa5256cd4c1f61d97497cdd55cf923c004617aa0edbc6f953608e",
+    "src/presence/math.js": "1776627706cadbbd498598aa6d89ddd54c25f3ed8a4f72460ef0c1d37ee8a903",
+    "src/presence/mimic.js": "60c618406b3de960a61d03c062704d444f9b00ad3fab2c9cf97f3530e1039818",
+    "src/presence/motor.js": "32267a82db18811b106db662f212131a186044391b4c07ae40bc6b30eba2ba60",
+    "src/presence/physiology.js": "45384ef1060453a2f5595260650ba45d5423d5eb73b3e8706860474662b1a412",
+    "src/pupils.js": "5655470b90c43d9c5897f76d24f9e25e43a181bba60a57e522c26167beb83063",
+    "src/render/atlas-support.js": "eec8816636a1f034fed01f051fb5acef2191c841de60c7597e43d3df3df24f45",
+    "src/render/atlas.js": "bda2ae892d3ba9e287594851b852260888adc4a2f918d00f20ff99dae00508f7",
+    "src/render/bare.js": "3c18083f37e482ad7057cb0f9e16f7bd627a40d4b9d52ed569b979bb46061733",
+    "src/render/brow-motion.js": "45c116c10dfa1a04bbdbc8fb62871a72396e146c51abbd453c0af01eb8d18ae2",
+    "src/render/brow.js": "d97e514228d985654997c5f1587f096063e038577b2b6035af5fde2b05fcba4e",
+    "src/render/contour.js": "d1f56d863fb1820e9a36ccef0cf1bc6961d6c072a6d045db5c5eefd7874ab8fc",
+    "src/render/face.js": "7cb36242a26b932b757efbcf023d7067991613b7a188182c80b7c6784bb5c0f9",
+    "src/render/fibres-view.js": "9ceeddb959b8d50a313cd06a3e853bc7799580f3eb35e74ab3712dd4e34616b4",
+    "src/render/fibres.js": "09eb4fe63fcbe23bbcdd956abb28da0c97e968425a0e73ce26f69f42fb2d15b9",
+    "src/render/field.vert.glsl": "fe8c4322d667faa71d2b9653070f51f3e98c56990fb2c759db72fea611851204",
+    "src/render/follicles.js": "9aee5c560694e2291ec8a4afe9c4ddcf48c7b5357e4274c3f86e3636b6e3c157",
+    "src/render/glabella.js": "5615e30c5e6cc1a61be21718dd32dfbed3dfb11669a21656f1318155506e430d",
+    "src/render/globe.glsl": "ac1d1f753908f0a52cd8b9e615610a307fa76d2772c9fcba7791c37e44f1a1ad",
+    "src/render/lash.frag.glsl": "0f70d0dc6d20e76e53d5ba31a0b2af24ef581447f5f714ac7eab6cc7a5396ff0",
+    "src/render/lash.vert.glsl": "fc1c361fe1056959bfabf2a7e5ba2a825bd6689b1b54e4870f051b91db603267",
+    "src/render/legacy-globe.glsl": "08f63659a572895229af0256331c419bcc0cc5d60189a0d1b8051dd5fa94fc7b",
+    "src/render/legacy-lash.vert.glsl": "95999bf90352f9394dee7fa37ff17fb1633bb229a4a964245b154e7699df76a9",
+    "src/render/legacy-main.frag.glsl": "f8f379fd37ce5394ee14f881bbd80dc5f12171aca634c6cb9188bfdf381268bd",
+    "src/render/legacy-shape.glsl": "ffb3b622a481e0d907c10e53d6a420d45435f8fef97933230d0172b67b48a32f",
+    "src/render/legacy-skin.glsl": "74d5af15eb77a6324982c27093e0a4963ef0a6ff0411bc42a58375c4fc92e29d",
+    "src/render/main.frag.glsl": "36e8c442998a9a7a5b681d4852d44caec552a662e28f70e09a77b3c4782ab8c4",
+    "src/render/membrane.js": "8c05eb652f23dab24affa66635b22d755cf46412ffce579f29935f9ae975eb9b",
+    "src/render/periocular.js": "dcf452cb5d4b9f69e01dc9c45d0e65e4fc15b285280a974527dc7cae91aad646",
+    "src/render/project.js": "f9c8aecbd06d6eb4aad3749105ad33fcbdfd6481d0eda127a1547bb3a449a4ab",
+    "src/render/pupil.glsl": "ef3268eb0d1e1be57e74be603ee0ae93bb97aa77241936ef78811ded10b07223",
+    "src/render/renderer.js": "a37e0bfb49ab5e8ba6ebde68a80c8b1ce618b495f9c4f8d1f2bad3dde383098b",
+    "src/render/shape.glsl": "928cf1656fd0be2247903405272800d6afa33821e44247b6faaccc76b973fadd",
+    "src/render/sheet.js": "19e19813df71a205e495317be6146c84d580394dcbcb8e434fbc79ad1181eab5",
+    "src/render/skin.glsl": "a0169ac867023e5c0bb3a8029fbc3ce6f685c8b5433515ae027bc8f879f7e255",
+    "src/render/solid.js": "176c1c39492eb759c1cc68fcadca085dcc4bcf32091154e85d978b1ab12cb19d",
+    "src/render/strain.js": "4ec6002e208a3c12f04501619d567be82468d0e468ea1563f3ced06d49176b43",
+    "src/render/volume.js": "ff575138a77b5d43b31a7031f17a3dab3ac13934113941d762040d66065969de"
+  },
+  "poses": {
+    "open": {
+      "file": "naturel-515-open.png",
+      "sha256": "a1d67131e7db3aee14464f93322fc60be6df01437fa955d08a2a03d92c1eb84e",
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 0,
+        "pupil": 0.385
+      },
+      "frame": {
+        "time": 0,
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "pupil": 0.385,
+        "blink": 0,
+        "left": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0,
+          "upper": 0.11199999999999999,
+          "lower": 0.085
+        },
+        "right": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0,
+          "upper": 0.128,
+          "lower": 0.075
+        },
+        "state": "manuel",
+        "focus": "cible",
+        "curiosity": 0.45,
+        "tension": 0.32,
+        "fatigue": 0.15,
+        "arousal": 0.28,
+        "habituation": 0,
+        "attentionTime": 0,
+        "engagement": 0,
+        "movement": 0,
+        "breath": 0,
+        "wetness": 1,
+        "accommodation": 0,
+        "mech": {
+          "seq": 0,
+          "time": 0,
+          "x": 0,
+          "y": 0,
+          "TL": 0.888,
+          "TR": 0.872,
+          "BL": 0.915,
+          "BR": 0.925
+        },
+        "stats": {
+          "saccades": 0,
+          "microsaccades": 0,
+          "blinks": 0,
+          "partials": 0,
+          "reflexes": 0
+        }
+      },
+      "stats": {
+        "textureMiB": 26.34,
+        "draws": 3,
+        "compression": 0,
+        "convergence": 0,
+        "furrow": 0,
+        "bulge": 0,
+        "width": 1152,
+        "height": 720,
+        "scale": 1,
+        "strands": 474,
+        "steps": 14
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "viewport": [
+        39.5,
+        24.6875,
+        28.7,
+        1.75
+      ],
+      "camera": {
+        "focus": 1,
+        "zoom": 2.759493670886076,
+        "panX": 0.7,
+        "panY": 1.75
+      }
+    },
+    "pair": {
+      "file": "naturel-515-pair.png",
+      "sha256": "5fae9fbc356568060ac7d9e6cae79a87dfcc3adfb55acebfab64e05c1650d34c",
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 0,
+        "pupil": 0.385
+      },
+      "frame": {
+        "time": 0,
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "pupil": 0.385,
+        "blink": 0,
+        "left": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0,
+          "upper": 0.11199999999999999,
+          "lower": 0.085
+        },
+        "right": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0,
+          "upper": 0.128,
+          "lower": 0.075
+        },
+        "state": "manuel",
+        "focus": "cible",
+        "curiosity": 0.45,
+        "tension": 0.32,
+        "fatigue": 0.15,
+        "arousal": 0.28,
+        "habituation": 0,
+        "attentionTime": 0,
+        "engagement": 0,
+        "movement": 0,
+        "breath": 0,
+        "wetness": 1,
+        "accommodation": 0,
+        "mech": {
+          "seq": 0,
+          "time": 0,
+          "x": 0,
+          "y": 0,
+          "TL": 0.888,
+          "TR": 0.872,
+          "BL": 0.915,
+          "BR": 0.925
+        },
+        "stats": {
+          "saccades": 0,
+          "microsaccades": 0,
+          "blinks": 0,
+          "partials": 0,
+          "reflexes": 0
+        }
+      },
+      "stats": {
+        "textureMiB": 26.34,
+        "draws": 3,
+        "compression": 0,
+        "convergence": 0,
+        "furrow": 0,
+        "bulge": 0,
+        "width": 1152,
+        "height": 720,
+        "scale": 1,
+        "strands": 474,
+        "steps": 14
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "viewport": [
+        109,
+        68.125,
+        0,
+        0
+      ],
+      "camera": {
+        "focus": 0,
+        "zoom": 1,
+        "panX": 0,
+        "panY": 0
+      }
+    },
+    "half": {
+      "file": "naturel-515-half.png",
+      "sha256": "47d5aad41976c9019ff8c876c53702a1ca1b93a73120a03751ace8327e56b9bb",
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 0.5,
+        "pupil": 0.385
+      },
+      "frame": {
+        "time": 0,
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "pupil": 0.385,
+        "blink": 0.5,
+        "left": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0.5,
+          "upper": 0.556,
+          "lower": 0.5425
+        },
+        "right": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 0.5,
+          "upper": 0.5640000000000001,
+          "lower": 0.5375
+        },
+        "state": "manuel",
+        "focus": "cible",
+        "curiosity": 0.45,
+        "tension": 0.32,
+        "fatigue": 0.15,
+        "arousal": 0.28,
+        "habituation": 0,
+        "attentionTime": 0,
+        "engagement": 0,
+        "movement": 0,
+        "breath": 0,
+        "wetness": 1,
+        "accommodation": 0,
+        "mech": {
+          "seq": 0,
+          "time": 0,
+          "x": 0,
+          "y": 0,
+          "TL": 0.44399999999999995,
+          "TR": 0.43599999999999994,
+          "BL": 0.4575,
+          "BR": 0.4625
+        },
+        "stats": {
+          "saccades": 0,
+          "microsaccades": 0,
+          "blinks": 0,
+          "partials": 0,
+          "reflexes": 0
+        }
+      },
+      "stats": {
+        "textureMiB": 26.34,
+        "draws": 3,
+        "compression": 0,
+        "convergence": 0,
+        "furrow": 0,
+        "bulge": 0,
+        "width": 1152,
+        "height": 720,
+        "scale": 1,
+        "strands": 474,
+        "steps": 14
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "viewport": [
+        39.5,
+        24.6875,
+        28.7,
+        1.75
+      ],
+      "camera": {
+        "focus": 1,
+        "zoom": 2.759493670886076,
+        "panX": 0.7,
+        "panY": 1.75
+      }
+    },
+    "closed": {
+      "file": "naturel-515-closed.png",
+      "sha256": "7d15ae66cc90f22e454ca4299fbf7f26da7a1e5ad4ee12cce1661c6ad6481278",
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 1,
+        "pupil": 0.385
+      },
+      "frame": {
+        "time": 0,
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "pupil": 0.385,
+        "blink": 1,
+        "left": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 1,
+          "upper": 1,
+          "lower": 1
+        },
+        "right": {
+          "x": 0,
+          "y": 0,
+          "pupil": 0.385,
+          "blink": 1,
+          "upper": 1,
+          "lower": 1
+        },
+        "state": "manuel",
+        "focus": "cible",
+        "curiosity": 0.45,
+        "tension": 0.32,
+        "fatigue": 0.15,
+        "arousal": 0.28,
+        "habituation": 0,
+        "attentionTime": 0,
+        "engagement": 0,
+        "movement": 0,
+        "breath": 0,
+        "wetness": 1,
+        "accommodation": 0,
+        "mech": {
+          "seq": 0,
+          "time": 0,
+          "x": 0,
+          "y": 0,
+          "TL": 0,
+          "TR": 0,
+          "BL": 0,
+          "BR": 0
+        },
+        "stats": {
+          "saccades": 0,
+          "microsaccades": 0,
+          "blinks": 0,
+          "partials": 0,
+          "reflexes": 0
+        }
+      },
+      "stats": {
+        "textureMiB": 26.34,
+        "draws": 3,
+        "compression": 0,
+        "convergence": 0,
+        "furrow": 0,
+        "bulge": 0,
+        "width": 1152,
+        "height": 720,
+        "scale": 1,
+        "strands": 474,
+        "steps": 14
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "viewport": [
+        39.5,
+        24.6875,
+        28.7,
+        1.75
+      ],
+      "camera": {
+        "focus": 1,
+        "zoom": 2.759493670886076,
+        "panX": 0.7,
+        "panY": 1.75
+      }
+    }
+  }
+}

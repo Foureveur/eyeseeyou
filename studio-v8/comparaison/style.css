@@ -1,0 +1,216 @@
+@font-face {
+  font-family: Space;
+  src: url(../assets/fonts/space-mono-latin-400-normal.woff2) format("woff2");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --ink: #eeede9;
+  --accent: #f4c597;
+  --gap: clamp(12px, 2.4vw, 36px);
+  font: 14px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: #101113;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  padding: max(8px,env(safe-area-inset-top)) max(var(--gap),env(safe-area-inset-right))
+           max(10px,env(safe-area-inset-bottom)) max(var(--gap),env(safe-area-inset-left));
+}
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100%,1152px);
+  height: 100%;
+  min-height: 250px;
+  margin: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+header, h1, a, button, [role=group], footer {
+  display: flex;
+  align-items: center;
+}
+header, footer {
+  flex: none;
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+}
+header { padding-bottom: clamp(8px,1.7vh,18px) }
+h1 {
+  gap: 12px;
+  margin: 0;
+  font: 15px Space, monospace;
+  letter-spacing: 3px;
+}
+h1 span {
+  border-left: 1px solid #47474a;
+  padding-left: 16px;
+  margin-left: 3px;
+  color: #b1b1b4;
+  font: 500 14px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: normal;
+}
+a {
+  min-height: 40px;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round }
+#stage {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 8/5;
+  overflow: hidden;
+  isolation: isolate;
+  background: #09090a;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#images, img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+img:last-child { clip-path: inset(0 var(--crop,50%) 0 0) }
+#stage.pan { cursor: grab }
+#stage.dragging { cursor: grabbing }
+.label {
+  position: absolute;
+  top: 16px;
+  border: 1px solid #ffffff27;
+  border-radius: 6px;
+  background: #0b0c0fc9;
+  padding: 4px 10px;
+  font: 12px Space, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#left { left: 16px }
+#right { right: 16px }
+#cut {
+  position: absolute;
+  inset: 0 auto 0 var(--cut,50%);
+  margin-left: -22px;
+  width: 44px;
+  outline: 0;
+  cursor: ew-resize;
+}
+#cut::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 22px;
+  width: 1px;
+  background: #fffaf0ea;
+  box-shadow: 0 0 2px #15131066;
+}
+#cut span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 4px;
+  bottom: 10%;
+  width: 36px;
+  height: 36px;
+  color: #201d19;
+  background: #fbf8f2;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #0005;
+}
+#cut.edge { opacity: 0 }
+#stage:has(#cut:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px }
+#cut:focus-visible span { background: var(--accent) }
+#stage[aria-busy=true] #images:not(:empty) ~ #status {
+  animation: wait .15s steps(1);
+}
+@keyframes wait { from { opacity: 0 } }
+#status:not([hidden]) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  color: #c4c4c6;
+  background: #101113;
+}
+footer { padding-top: clamp(12px,2.4vh,24px) }
+[role=group], #pixels {
+  padding: 3px;
+  gap: 2px;
+  background: #1b1c1f;
+  border: 1px solid #343539;
+  border-radius: 11px;
+}
+button {
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  height: 36px;
+  padding: 0 16px;
+  justify-content: center;
+  gap: 8px;
+  color: #c6c6c9;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#modes button, #pixels { font: 13px Space, monospace }
+#modes span { font-size: 11px; opacity: .8 }
+#pixels { padding: 0 15px; gap: 8px; height: 44px }
+button[aria-pressed=true], #pixels[aria-pressed=true] { color: #f7ceaa; background: #48372c }
+#poses [aria-pressed=true] { background: var(--ink); color: #1b1c1f }
+:is(a,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+@media (hover:hover) {
+  button[aria-pressed=false]:hover, #pixels[aria-pressed=false]:hover { color: white; background: #2b2c2f }
+  a:hover { color: #fff }
+  #cut:hover span { background: var(--accent) }
+}
+@media (max-width: 860px) {
+  button { padding: 0 9px; gap: 6px }
+  #pixels { padding: 0 10px }
+}
+@media (max-width: 690px) {
+  footer { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px }
+  #poses { grid-column: span 2 }
+  [role=group] button { flex: 1; padding-inline: 5px }
+  h1 { font-size: 13px; letter-spacing: 2px; gap: 8px }
+  h1 span { display: none }
+  h1 svg { width: 30px }
+  .label { top: 9px; font-size: 11px; padding: 3px 7px }
+  #left { left: 9px }
+  #right { right: 9px }
+  #cut span { bottom: 7%; left: 7px; width: 30px; height: 30px }
+}
+@media (max-width: 370px), (max-height: 500px) and (max-width: 740px) {
+  .label { font-size: 10px; padding-inline: 5px }
+  #pixels svg, #poses svg { display: none }
+  #modes button, button { font-size: 12px; padding-inline: 5px; gap: 4px }
+  #modes span { font-size: 10px }
+}
+@media (max-height: 500px) and (min-width: 520px) {
+  header { padding-bottom: 4px }
+  h1 span { display: none }
+  a { min-height: 32px }
+  footer { display: flex; padding-top: 6px; gap: 6px }
+  button { height: 30px; padding-inline: 7px }
+  #pixels { height: 38px }
+}
+
+#falloff { margin-left:auto; border:1px solid #47474a; padding-inline:12px }
+#falloff::before { content:""; width:9px; height:9px; border-radius:50%; border:1px solid currentColor }
+#falloff[aria-pressed=true]::before { background:var(--accent) }
+@media(max-width:540px){
+  header { gap:8px }
+  header a span { display:none }
+  header a { justify-content:center; width:36px }
+  #falloff { font-size:12px; padding-inline:9px }
+}

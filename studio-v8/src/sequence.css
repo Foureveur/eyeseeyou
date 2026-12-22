@@ -1,0 +1,33 @@
+/* Playback shares the compact framing bar. The camera, canvas, lighting
+   and backdrop are unchanged throughout the shot. */
+#framingTray #sequenceToggle {
+  display:inline-flex;
+  gap:7px;
+  align-items:center;
+  justify-content:center;
+  color:var(--accent);
+}
+#sequenceToggle svg {width:15px;height:15px;fill:currentColor}
+#framingTray #sequenceToggle[aria-pressed=true] {
+  background:#47382d;
+  color:#ffddbb;
+}
+.sequencing :is(#referenceEye,#framingTray [data-frame],#exitFrame) {display:none!important}
+#sequenceTime {
+  width:clamp(96px,18vw,220px);
+  height:36px;
+  margin:0 10px;
+}
+#framingTray #sequencePause {min-width:94px}
+@media (max-width:680px) {
+  #framingTray button {padding-inline:9px}
+  #framingTray #sequenceToggle[aria-pressed=false] span {display:none}
+  #framingTray #sequenceToggle[aria-pressed=false] {min-width:32px}
+}
+@media (max-width:580px) {
+  #framingTray button {padding-inline:3px}
+  #framingTray #sequenceToggle[aria-pressed=false] {flex:0 0 34px}
+  #framingTray #sequencePause {min-width:72px}
+  #framingTray #sequenceTime {flex:1.55;min-width:60px}
+  #framingTray #sequenceToggle[aria-pressed=true] {padding-inline:9px}
+}

@@ -2,6 +2,8 @@
 
 [Ouvrir EyeSeeYou V8](https://eyes.partiqle.studio/) · [Cyclope](https://eyes.partiqle.studio/?lab=cyclops) · [V5.15](https://eyes.partiqle.studio/v5.15/)
 
+**Développement V8** · [Guide de lecture et tests](studio-v8/LECTURE.md) · [Code source](studio-v8/src/) · [Entrée de l’application](studio-v8/src/app.js) · [Tests](studio-v8/tests/)
+
 L’expérience s’ouvre sur un œil en gros plan. Le pointeur dirige le regard. Les cinq cadrages permettent de passer de l’œil au visage complet avec le cou.
 
 - **Suivi visage** dirige les yeux vers toi. **Miroir** reproduit tes expressions. La caméra s’active à ta demande, sans micro. Le traitement se fait dans le navigateur.
@@ -11,6 +13,8 @@ L’expérience s’ouvre sur un œil en gros plan. Le pointeur dirige le regard
 - **Atelier** ouvre les réglages. Choisis **Cyclope** pour isoler un œil. Le suivi caméra et le miroir restent réservés au visage complet.
 
 ## Lancer localement
+
+Pour modifier la V8, suivre le [guide de développement](studio-v8/LECTURE.md). Le dossier `src/` à la racine correspond à la V5.15.
 
 Depuis la racine du dépôt, lance `python3 -m http.server 5185 --bind 127.0.0.1`, puis ouvre [la V8](http://127.0.0.1:5185/), [le Cyclope](http://127.0.0.1:5185/?lab=cyclops) ou [la V5.15](http://127.0.0.1:5185/v5.15/). Le rendu utilise WebGL 2. La caméra nécessite une adresse locale ou HTTPS.
 

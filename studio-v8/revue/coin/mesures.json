@@ -1,0 +1,329 @@
+{
+  "browser": "159.0.8154.110",
+  "reference": "06376ae3e23cbf31c8540972003be826d6ee7c0f6d527951bdab7bb80efc9220",
+  "candidate": "11ec514ff2c1d47b4096b658fd25d314938c8fcb8b29d10688e2ddb3f46e0f75",
+  "poses": {
+    "repro": {
+      "pose": {
+        "angle": 54,
+        "elevation": -6,
+        "y": 0.7
+      },
+      "v8": "96718da18c6140c6001a93005bec0fa321a315270b38fd308b96cc9db7f25e6a",
+      "limbe": "0cd95182f3ae6f08dc3a8e67fff1e539eeb48d3f019137c6eba643a1a0a32b4f",
+      "affine": "b56fbcde92082c131e455620c919e5e9cb5e0633a4ece292515d2aac7f64a9b8",
+      "optics": {
+        "changed": 13095,
+        "max": 147,
+        "mae": 0.07166883680555555,
+        "maeRGB": 0.09555844907407407,
+        "over5": 1108
+      },
+      "fold": {
+        "changed": 6854,
+        "max": 81,
+        "mae": 0.12057864342206791,
+        "maeRGB": 0.1607715245627572,
+        "over5": 4047
+      }
+    },
+    "angle52": {
+      "pose": {
+        "angle": 52,
+        "elevation": -6,
+        "y": 0.7
+      },
+      "v8": "8f3d171c81873766d89c765ea94b74ee2d574241a2fa07ae80e7140091814ee3",
+      "limbe": "320b3434e80a5a5e831fd95fd42aa25f12a522b29878ee3d75193f0e20e39533",
+      "affine": "e8c807ed2ee03437b20f85c1b83a1f400941dd0da8eb94823519ece5500c3054",
+      "optics": {
+        "changed": 14184,
+        "max": 147,
+        "mae": 0.07494996624228395,
+        "maeRGB": 0.09993328832304527,
+        "over5": 1218
+      },
+      "fold": {
+        "changed": 7581,
+        "max": 79,
+        "mae": 0.13378815827546298,
+        "maeRGB": 0.1783842110339506,
+        "over5": 4579
+      }
+    },
+    "angle56": {
+      "pose": {
+        "angle": 56,
+        "elevation": -6,
+        "y": 0.7
+      },
+      "v8": "9a61952fd302e0b40c701f621295b8c6836202ae3491147120d376e2dd808872",
+      "limbe": "1f1d4e5b051465491607f3cc1fb308959af9706c67a32955ada4c13d01e76a79",
+      "affine": "109d0dd93a425ec47e143cb9395d91f1a09b414393bb8f851ce156597487243b",
+      "optics": {
+        "changed": 11923,
+        "max": 146,
+        "mae": 0.0664746696566358,
+        "maeRGB": 0.0886328928755144,
+        "over5": 953
+      },
+      "fold": {
+        "changed": 6177,
+        "max": 85,
+        "mae": 0.09971848476080247,
+        "maeRGB": 0.13295797968106995,
+        "over5": 3403
+      }
+    },
+    "front": {
+      "pose": {},
+      "v8": "cf5b60d3eea6dc4f0b86dbb7233dd199574bb7d2027dcaec9fe6a6e772881e3e",
+      "limbe": "cf5b60d3eea6dc4f0b86dbb7233dd199574bb7d2027dcaec9fe6a6e772881e3e",
+      "affine": "8bada4d086d3b807b557bb088dd919e2bc32764378cdcdd10d38a7d08d5723c4",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 16414,
+        "max": 53,
+        "mae": 0.10943407600308643,
+        "maeRGB": 0.14591210133744856,
+        "over5": 8065
+      },
+      "changedBox": [
+        143,
+        327,
+        310,
+        522
+      ]
+    },
+    "spot-front": {
+      "pose": {},
+      "v8": "b19167e9a869e17248b22c1c5450ddf9ac609e2621b665d74e537d37a173cca6",
+      "limbe": "b19167e9a869e17248b22c1c5450ddf9ac609e2621b665d74e537d37a173cca6",
+      "affine": "3aed3a213e4bf40083af74065c4591bfc4371a764707d013708a4d99de817a4a",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 16456,
+        "max": 53,
+        "mae": 0.10982017988040123,
+        "maeRGB": 0.14642690650720164,
+        "over5": 8106
+      },
+      "changedBox": [
+        140,
+        327,
+        310,
+        522
+      ]
+    },
+    "mi": {
+      "pose": {
+        "blink": 0.5
+      },
+      "v8": "a2541969dc0cca9eb9130499b48c8bdccb93944c13b6ea60f813d938ee2a86ac",
+      "limbe": "a2541969dc0cca9eb9130499b48c8bdccb93944c13b6ea60f813d938ee2a86ac",
+      "affine": "14cf4e43b25650d142c1ca890fe99dce1481907747d7632b619ec45fceef5bb7",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 9472,
+        "max": 52,
+        "mae": 0.057671742380401236,
+        "maeRGB": 0.07689565650720165,
+        "over5": 4384
+      }
+    },
+    "clos": {
+      "pose": {
+        "blink": 1
+      },
+      "v8": "d758e160efec3a386cf760c459e31de3dfb8f66179c5eb498e5bd7f9dd071963",
+      "limbe": "d758e160efec3a386cf760c459e31de3dfb8f66179c5eb498e5bd7f9dd071963",
+      "affine": "d758e160efec3a386cf760c459e31de3dfb8f66179c5eb498e5bd7f9dd071963",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      }
+    },
+    "haut": {
+      "pose": {
+        "y": 1
+      },
+      "v8": "fc28127f9e3246a4ad53bf54901da40e94bd352e3b9a1dfbec03f351e9ed8153",
+      "limbe": "fc28127f9e3246a4ad53bf54901da40e94bd352e3b9a1dfbec03f351e9ed8153",
+      "affine": "fa39d608fdefc28b72949d67d6adf9c7569cf8dea17861bd45c0890c1972e2e1",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 17700,
+        "max": 92,
+        "mae": 0.14628966531635804,
+        "maeRGB": 0.19505288708847737,
+        "over5": 9485
+      }
+    },
+    "bas": {
+      "pose": {
+        "y": -1
+      },
+      "v8": "5827781b5f31f601888eeb44ecb981a4394b53b52bb4f41d88732dcad9b9cae1",
+      "limbe": "5827781b5f31f601888eeb44ecb981a4394b53b52bb4f41d88732dcad9b9cae1",
+      "affine": "dc73320e458d8fd59894d1c2d1ee561b5bb91c6a488f75784eb09206f9247df3",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 12749,
+        "max": 51,
+        "mae": 0.06726285204475309,
+        "maeRGB": 0.08968380272633746,
+        "over5": 5620
+      }
+    },
+    "nasal": {
+      "pose": {
+        "x": -1
+      },
+      "v8": "81c28bb40133c6d9014978e9b7e096fa7f5ea7b59f73224849d5c2292a7b436a",
+      "limbe": "e2420d76c68fa24aa0b255b5a297cffca12071c7ef1fa7070b559d5ec29e30fc",
+      "affine": "4aaa8b651aa4cd109a2bb6a6d400f4e4fc4a87488be53ff7a81168a516669260",
+      "optics": {
+        "changed": 1752,
+        "max": 5,
+        "mae": 0.002701220100308642,
+        "maeRGB": 0.003601626800411523,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 16598,
+        "max": 53,
+        "mae": 0.10760904947916666,
+        "maeRGB": 0.14347873263888888,
+        "over5": 7315
+      }
+    },
+    "tempe": {
+      "pose": {
+        "x": 1
+      },
+      "v8": "5fd639f8d239ab8a291e7ad82c9c9d9b0cb5b41a6f442dfc9f53df6275dd62b8",
+      "limbe": "84471b49301dc57a01744cd44a101b16779e6c6029c11076c07499716a33aa34",
+      "affine": "e8ea75b2a156430d6184e20a76951b7bc847cf62c3aeaed10d207d384972a452",
+      "optics": {
+        "changed": 1356,
+        "max": 4,
+        "mae": 0.0018910349151234568,
+        "maeRGB": 0.0025213798868312758,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 16610,
+        "max": 53,
+        "mae": 0.11102430555555555,
+        "maeRGB": 0.14803240740740742,
+        "over5": 8287
+      }
+    },
+    "trois": {
+      "pose": {
+        "angle": 45
+      },
+      "v8": "ecb0584a807ec36aaaa7373e664072eb79125021d48d8be8519ff225482736c2",
+      "limbe": "68be676cb9ce599380279a3fbad91b23d4592a60fccf65fc7edddae0dee160f3",
+      "affine": "0d471df9fe44d342f0f105ca467918bd563facfac2d31639e7a7079b5a274747",
+      "optics": {
+        "changed": 14134,
+        "max": 63,
+        "mae": 0.057141866801697534,
+        "maeRGB": 0.0761891557355967,
+        "over5": 2174
+      },
+      "fold": {
+        "changed": 9269,
+        "max": 75,
+        "mae": 0.12343870563271606,
+        "maeRGB": 0.1645849408436214,
+        "over5": 5645
+      }
+    },
+    "profil": {
+      "pose": {
+        "angle": 78
+      },
+      "v8": "32f70be8040c5ea4ee7fb2f22300fd07e31a5304cd73157cf6520feebea9a845",
+      "limbe": "51e0a66be28832fca44541767363769d5822cb8c494c14cbca6339c56260045a",
+      "affine": "51e0a66be28832fca44541767363769d5822cb8c494c14cbca6339c56260045a",
+      "optics": {
+        "changed": 2740,
+        "max": 20,
+        "mae": 0.006807906539351852,
+        "maeRGB": 0.009077208719135803,
+        "over5": 639
+      },
+      "fold": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      }
+    },
+    "regard": {
+      "pose": {
+        "frame": "pair"
+      },
+      "v8": "e4bcfff3c0ce4d02c20b6400ab80ac53594e09341e879d45cbac8166d2fdd870",
+      "limbe": "e4bcfff3c0ce4d02c20b6400ab80ac53594e09341e879d45cbac8166d2fdd870",
+      "affine": "964fcccb79c5836232e19738473a1671de0c5e2962a0c2330467a20251fda631",
+      "optics": {
+        "changed": 0,
+        "max": 0,
+        "mae": 0,
+        "maeRGB": 0,
+        "over5": 0
+      },
+      "fold": {
+        "changed": 3651,
+        "max": 50,
+        "mae": 0.02295705536265432,
+        "maeRGB": 0.030609407150205763,
+        "over5": 1865
+      }
+    }
+  }
+}

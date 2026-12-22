@@ -1,0 +1,720 @@
+{
+  "mode": "5.15 avec fondu et F avec spot 3D",
+  "description": "Écarts absolus par canal sRGB sur 255. RMS vertical de luminance entre pixels voisins pour le détail local. Poses indépendantes. Aucun recalage.",
+  "viewport": {
+    "width": 1152,
+    "height": 720
+  },
+  "areas": {
+    "image": [
+      0,
+      0,
+      1152,
+      720
+    ],
+    "orbite": [
+      90,
+      86,
+      904,
+      550
+    ],
+    "pli": [
+      160,
+      97,
+      690,
+      161
+    ],
+    "arcade": [
+      490,
+      65,
+      205,
+      90
+    ],
+    "hautExterne": [
+      863,
+      116,
+      132,
+      112
+    ],
+    "coinExterne": [
+      937,
+      366,
+      80,
+      93
+    ],
+    "tempe": [
+      1030,
+      145,
+      108,
+      435
+    ],
+    "coinInterne": [
+      92,
+      374,
+      143,
+      147
+    ],
+    "cilsSuperieurs": [
+      240,
+      171,
+      700,
+      236
+    ],
+    "cilsFermes": [
+      200,
+      456,
+      765,
+      173
+    ],
+    "iris": [
+      391,
+      274,
+      333,
+      268
+    ],
+    "bordHumide": [
+      190,
+      466,
+      627,
+      98
+    ],
+    "grainInterne": [
+      12,
+      12,
+      100,
+      174
+    ],
+    "grainExterne": [
+      880,
+      132,
+      100,
+      124
+    ],
+    "grainSousOeil": [
+      556,
+      613,
+      225,
+      100
+    ],
+    "angleSombre": [
+      1090,
+      2,
+      60,
+      117
+    ],
+    "frange": [
+      700,
+      230,
+      180,
+      73
+    ]
+  },
+  "poses": {
+    "open": {
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 0,
+        "pupil": 0.385
+      },
+      "left": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 0,
+        "upper": 0.11199999999999999,
+        "lower": 0.085
+      },
+      "right": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 0,
+        "upper": 0.128,
+        "lower": 0.075
+      },
+      "geometry": [
+        {
+          "center": [
+            -27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        },
+        {
+          "center": [
+            27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        }
+      ],
+      "original": "a1d67131e7db3aee14464f93322fc60be6df01437fa955d08a2a03d92c1eb84e",
+      "candidate": "bc98b326c11b8aa5f79fa2e5b2f3d1b874912bf5f267035ba090a6b54580a373",
+      "regions": {
+        "image": {
+          "mae": 6.123,
+          "rmse": 10.206,
+          "p95": 23,
+          "yRef": 65.99,
+          "y3D": 69.82,
+          "rmsDyRef": 4.51,
+          "rmsDy3D": 4.39
+        },
+        "orbite": {
+          "mae": 3.496,
+          "rmse": 5.434,
+          "p95": 10,
+          "yRef": 72.79,
+          "y3D": 74.27,
+          "rmsDyRef": 4.79,
+          "rmsDy3D": 4.83
+        },
+        "pli": {
+          "mae": 4.306,
+          "rmse": 5.465,
+          "p95": 10,
+          "yRef": 59.35,
+          "y3D": 63.11,
+          "rmsDyRef": 3.68,
+          "rmsDy3D": 3.78
+        },
+        "arcade": {
+          "mae": 3.653,
+          "rmse": 4.144,
+          "p95": 7,
+          "yRef": 44.38,
+          "y3D": 48.02,
+          "rmsDyRef": 2.67,
+          "rmsDy3D": 2.76
+        },
+        "hautExterne": {
+          "mae": 3.297,
+          "rmse": 4.102,
+          "p95": 8,
+          "yRef": 51.37,
+          "y3D": 50.73,
+          "rmsDyRef": 3.19,
+          "rmsDy3D": 3.13
+        },
+        "coinExterne": {
+          "mae": 3.875,
+          "rmse": 5.365,
+          "p95": 10,
+          "yRef": 71.63,
+          "y3D": 69.79,
+          "rmsDyRef": 4.33,
+          "rmsDy3D": 4.74
+        },
+        "tempe": {
+          "mae": 7.93,
+          "rmse": 10.736,
+          "p95": 23,
+          "yRef": 27.7,
+          "y3D": 32.26,
+          "rmsDyRef": 1.94,
+          "rmsDy3D": 1.97
+        },
+        "coinInterne": {
+          "mae": 4.574,
+          "rmse": 6.154,
+          "p95": 11,
+          "yRef": 68.7,
+          "y3D": 70.09,
+          "rmsDyRef": 3.87,
+          "rmsDy3D": 3.87
+        },
+        "cilsSuperieurs": {
+          "mae": 2.988,
+          "rmse": 4.928,
+          "p95": 10,
+          "yRef": 65.07,
+          "y3D": 66.27,
+          "rmsDyRef": 4.93,
+          "rmsDy3D": 5.06
+        },
+        "cilsFermes": {
+          "mae": 2.676,
+          "rmse": 5.307,
+          "p95": 10,
+          "yRef": 94.4,
+          "y3D": 94.46,
+          "rmsDyRef": 5.87,
+          "rmsDy3D": 5.82
+        },
+        "iris": {
+          "mae": 1.256,
+          "rmse": 3.367,
+          "p95": 4,
+          "yRef": 66.77,
+          "y3D": 66.62,
+          "rmsDyRef": 7.48,
+          "rmsDy3D": 7.48
+        },
+        "bordHumide": {
+          "mae": 2.783,
+          "rmse": 5.97,
+          "p95": 10,
+          "yRef": 100.41,
+          "y3D": 99.87,
+          "rmsDyRef": 7.23,
+          "rmsDy3D": 7.17
+        },
+        "grainInterne": {
+          "mae": 16.611,
+          "rmse": 18.227,
+          "p95": 29,
+          "yRef": 93.19,
+          "y3D": 109.83,
+          "rmsDyRef": 3.32,
+          "rmsDy3D": 3.69
+        },
+        "grainExterne": {
+          "mae": 2.865,
+          "rmse": 3.649,
+          "p95": 7,
+          "yRef": 55.66,
+          "y3D": 54.93,
+          "rmsDyRef": 3.36,
+          "rmsDy3D": 3.29
+        },
+        "grainSousOeil": {
+          "mae": 2.308,
+          "rmse": 3.34,
+          "p95": 7,
+          "yRef": 86.08,
+          "y3D": 86.55,
+          "rmsDyRef": 3.17,
+          "rmsDy3D": 3.14
+        },
+        "angleSombre": {
+          "mae": 3.322,
+          "rmse": 4.288,
+          "p95": 9,
+          "yRef": 3.73,
+          "y3D": 6.89,
+          "rmsDyRef": 0.56,
+          "rmsDy3D": 0.67
+        },
+        "frange": {
+          "mae": 3.143,
+          "rmse": 7.585,
+          "p95": 17,
+          "yRef": 71.04,
+          "y3D": 70.87,
+          "rmsDyRef": 5.99,
+          "rmsDy3D": 5.92
+        }
+      },
+      "ombreCils": {
+        "distanceMM": 0.75,
+        "yRef": 76.96,
+        "y3D": 76.82
+      }
+    },
+    "half": {
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 0.5,
+        "pupil": 0.385
+      },
+      "left": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 0.5,
+        "upper": 0.556,
+        "lower": 0.5425
+      },
+      "right": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 0.5,
+        "upper": 0.5640000000000001,
+        "lower": 0.5375
+      },
+      "geometry": [
+        {
+          "center": [
+            -27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        },
+        {
+          "center": [
+            27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        }
+      ],
+      "original": "47d5aad41976c9019ff8c876c53702a1ca1b93a73120a03751ace8327e56b9bb",
+      "candidate": "6911ae69f531439f236fe8483184fb707b97191d876cdc758a4a0ce8b29f1f80",
+      "regions": {
+        "image": {
+          "mae": 6.17,
+          "rmse": 10.039,
+          "p95": 22,
+          "yRef": 62.35,
+          "y3D": 66.22,
+          "rmsDyRef": 4.09,
+          "rmsDy3D": 3.94
+        },
+        "orbite": {
+          "mae": 3.764,
+          "rmse": 5.941,
+          "p95": 10,
+          "yRef": 68.3,
+          "y3D": 70.22,
+          "rmsDyRef": 4.27,
+          "rmsDy3D": 4.3
+        },
+        "pli": {
+          "mae": 4.254,
+          "rmse": 4.992,
+          "p95": 9,
+          "yRef": 51.34,
+          "y3D": 55.38,
+          "rmsDyRef": 3.06,
+          "rmsDy3D": 3.16
+        },
+        "arcade": {
+          "mae": 3.74,
+          "rmse": 4.221,
+          "p95": 7,
+          "yRef": 37.87,
+          "y3D": 41.69,
+          "rmsDyRef": 2.5,
+          "rmsDy3D": 2.65
+        },
+        "hautExterne": {
+          "mae": 3.713,
+          "rmse": 4.587,
+          "p95": 9,
+          "yRef": 50.21,
+          "y3D": 49.28,
+          "rmsDyRef": 3.24,
+          "rmsDy3D": 3.17
+        },
+        "coinExterne": {
+          "mae": 4.751,
+          "rmse": 6.792,
+          "p95": 11,
+          "yRef": 70.86,
+          "y3D": 67.97,
+          "rmsDyRef": 4.36,
+          "rmsDy3D": 4.68
+        },
+        "tempe": {
+          "mae": 7.65,
+          "rmse": 10.187,
+          "p95": 22,
+          "yRef": 27.43,
+          "y3D": 30.85,
+          "rmsDyRef": 1.92,
+          "rmsDy3D": 1.89
+        },
+        "coinInterne": {
+          "mae": 3.949,
+          "rmse": 5.374,
+          "p95": 10,
+          "yRef": 66,
+          "y3D": 68.61,
+          "rmsDyRef": 3.87,
+          "rmsDy3D": 3.88
+        },
+        "cilsSuperieurs": {
+          "mae": 3.075,
+          "rmse": 4.682,
+          "p95": 9,
+          "yRef": 73.45,
+          "y3D": 75.2,
+          "rmsDyRef": 3.74,
+          "rmsDy3D": 3.77
+        },
+        "cilsFermes": {
+          "mae": 2.951,
+          "rmse": 6.581,
+          "p95": 10,
+          "yRef": 83.4,
+          "y3D": 83.77,
+          "rmsDyRef": 5.47,
+          "rmsDy3D": 5.47
+        },
+        "iris": {
+          "mae": 2.549,
+          "rmse": 6.551,
+          "p95": 9,
+          "yRef": 75.13,
+          "y3D": 75.36,
+          "rmsDyRef": 6.13,
+          "rmsDy3D": 6.25
+        },
+        "bordHumide": {
+          "mae": 3.658,
+          "rmse": 8.687,
+          "p95": 14,
+          "yRef": 86.5,
+          "y3D": 86.47,
+          "rmsDyRef": 6.81,
+          "rmsDy3D": 6.9
+        },
+        "grainInterne": {
+          "mae": 16.398,
+          "rmse": 18.04,
+          "p95": 29,
+          "yRef": 92.03,
+          "y3D": 108.45,
+          "rmsDyRef": 3.3,
+          "rmsDy3D": 3.68
+        },
+        "grainExterne": {
+          "mae": 3.226,
+          "rmse": 4.084,
+          "p95": 8,
+          "yRef": 55.37,
+          "y3D": 54.26,
+          "rmsDyRef": 3.46,
+          "rmsDy3D": 3.36
+        },
+        "grainSousOeil": {
+          "mae": 2.495,
+          "rmse": 3.62,
+          "p95": 8,
+          "yRef": 85.17,
+          "y3D": 85.05,
+          "rmsDyRef": 3.2,
+          "rmsDy3D": 2.61
+        },
+        "angleSombre": {
+          "mae": 3.033,
+          "rmse": 3.96,
+          "p95": 9,
+          "yRef": 3.65,
+          "y3D": 6.52,
+          "rmsDyRef": 0.55,
+          "rmsDy3D": 0.64
+        },
+        "frange": {
+          "mae": 0.889,
+          "rmse": 1.22,
+          "p95": 2,
+          "yRef": 68.06,
+          "y3D": 67.91,
+          "rmsDyRef": 3.86,
+          "rmsDy3D": 3.81
+        }
+      }
+    },
+    "closed": {
+      "pose": {
+        "x": 0,
+        "y": 0,
+        "near": 0,
+        "blink": 1,
+        "pupil": 0.385
+      },
+      "left": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 1,
+        "upper": 1,
+        "lower": 1
+      },
+      "right": {
+        "x": 0,
+        "y": 0,
+        "pupil": 0.385,
+        "blink": 1,
+        "upper": 1,
+        "lower": 1
+      },
+      "geometry": [
+        {
+          "center": [
+            -27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        },
+        {
+          "center": [
+            27.96675682067871,
+            -0.5799999833106995,
+            -3.623464584350586
+          ],
+          "radius": 15.7468
+        }
+      ],
+      "original": "7d15ae66cc90f22e454ca4299fbf7f26da7a1e5ad4ee12cce1661c6ad6481278",
+      "candidate": "e2e9fef74060de8ec4fa03892431cecc65624d91e4f39665e17874abe8aeac83",
+      "regions": {
+        "image": {
+          "mae": 6.406,
+          "rmse": 10.034,
+          "p95": 22,
+          "yRef": 60.22,
+          "y3D": 63.76,
+          "rmsDyRef": 3.6,
+          "rmsDy3D": 3.44
+        },
+        "orbite": {
+          "mae": 4.266,
+          "rmse": 6.667,
+          "p95": 11,
+          "yRef": 66.26,
+          "y3D": 67.97,
+          "rmsDyRef": 3.62,
+          "rmsDy3D": 3.64
+        },
+        "pli": {
+          "mae": 4.452,
+          "rmse": 5.139,
+          "p95": 9,
+          "yRef": 41.9,
+          "y3D": 46.12,
+          "rmsDyRef": 2.95,
+          "rmsDy3D": 3.08
+        },
+        "arcade": {
+          "mae": 4.37,
+          "rmse": 4.732,
+          "p95": 7,
+          "yRef": 32.88,
+          "y3D": 37.34,
+          "rmsDyRef": 2.62,
+          "rmsDy3D": 2.8
+        },
+        "hautExterne": {
+          "mae": 4.128,
+          "rmse": 5.082,
+          "p95": 10,
+          "yRef": 48.77,
+          "y3D": 47.51,
+          "rmsDyRef": 3.33,
+          "rmsDy3D": 3.25
+        },
+        "coinExterne": {
+          "mae": 4.93,
+          "rmse": 6.107,
+          "p95": 11,
+          "yRef": 71.61,
+          "y3D": 67.71,
+          "rmsDyRef": 3.52,
+          "rmsDy3D": 3.32
+        },
+        "tempe": {
+          "mae": 7.469,
+          "rmse": 9.742,
+          "p95": 20,
+          "yRef": 27.17,
+          "y3D": 29.4,
+          "rmsDyRef": 1.92,
+          "rmsDy3D": 1.81
+        },
+        "coinInterne": {
+          "mae": 3.762,
+          "rmse": 4.655,
+          "p95": 9,
+          "yRef": 60.34,
+          "y3D": 63.99,
+          "rmsDyRef": 3.14,
+          "rmsDy3D": 3.21
+        },
+        "cilsSuperieurs": {
+          "mae": 3.275,
+          "rmse": 4.2,
+          "p95": 8,
+          "yRef": 77.62,
+          "y3D": 79.19,
+          "rmsDyRef": 3.31,
+          "rmsDy3D": 3.3
+        },
+        "cilsFermes": {
+          "mae": 4.792,
+          "rmse": 9.501,
+          "p95": 22,
+          "yRef": 64.32,
+          "y3D": 64.51,
+          "rmsDyRef": 4.39,
+          "rmsDy3D": 4.42
+        },
+        "iris": {
+          "mae": 3.103,
+          "rmse": 6.654,
+          "p95": 9,
+          "yRef": 95.37,
+          "y3D": 94.9,
+          "rmsDyRef": 3.79,
+          "rmsDy3D": 3.72
+        },
+        "bordHumide": {
+          "mae": 5.763,
+          "rmse": 11.441,
+          "p95": 28,
+          "yRef": 52.32,
+          "y3D": 52.33,
+          "rmsDyRef": 4.58,
+          "rmsDy3D": 4.42
+        },
+        "grainInterne": {
+          "mae": 16.157,
+          "rmse": 17.834,
+          "p95": 29,
+          "yRef": 90.75,
+          "y3D": 106.91,
+          "rmsDyRef": 3.28,
+          "rmsDy3D": 3.66
+        },
+        "grainExterne": {
+          "mae": 3.604,
+          "rmse": 4.551,
+          "p95": 9,
+          "yRef": 54.75,
+          "y3D": 53.16,
+          "rmsDyRef": 3.57,
+          "rmsDy3D": 3.46
+        },
+        "grainSousOeil": {
+          "mae": 3.021,
+          "rmse": 4.572,
+          "p95": 10,
+          "yRef": 85.37,
+          "y3D": 84.41,
+          "rmsDyRef": 3.23,
+          "rmsDy3D": 2.78
+        },
+        "angleSombre": {
+          "mae": 2.741,
+          "rmse": 3.629,
+          "p95": 8,
+          "yRef": 3.58,
+          "y3D": 6.14,
+          "rmsDyRef": 0.54,
+          "rmsDy3D": 0.62
+        },
+        "frange": {
+          "mae": 1.274,
+          "rmse": 1.731,
+          "p95": 4,
+          "yRef": 59.77,
+          "y3D": 59.88,
+          "rmsDyRef": 3.71,
+          "rmsDy3D": 3.65
+        }
+      }
+    }
+  },
+  "browser": "159.0.8154.110"
+}

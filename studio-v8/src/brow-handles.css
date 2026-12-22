@@ -1,0 +1,44 @@
+/* Keep the guide in the editor layer only. No geometry enters the capture. */
+#faceAnchors svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  pointer-events:none;
+  fill:none;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#faceAnchors .browPath {
+  stroke:#ffd0a3;
+  stroke-width:1.55;
+  filter:drop-shadow(0 1px 1.5px #1a0e06);
+}
+#faceAnchors .browLever {
+  stroke:#d4fcff;
+  stroke-width:1.3;
+  stroke-dasharray:3 3;
+  filter:drop-shadow(0 1px 1px #111);
+}
+#faceAnchors .brow[aria-pressed=true]:after {
+  background:#ffd2a5;
+  box-shadow:0 0 0 2px #332416,0 0 0 4px #ffe2c037;
+}
+#faceAnchors button.browHandle {
+  width:23px;
+  height:23px;
+  z-index:1;
+}
+#faceAnchors .browHandle:after {
+  width:10px;
+  height:10px;
+  border:1.5px solid #103538;
+  border-radius:3px;
+  background:#b9f4f6;
+  box-shadow:0 0 0 1px #e6ffffa0,0 1px 4px #09070696;
+}
+#faceAnchors .browHandle:is(:hover,:focus-visible,.held):after {
+  background:white;
+  box-shadow:0 0 0 2px #8df9ff9e;
+}

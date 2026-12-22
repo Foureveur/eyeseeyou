@@ -1,0 +1,222 @@
+{
+  "copyright": "Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0 | BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan",
+  "source": "https://github.com/Z-Anatomy/Models-of-human-anatomy",
+  "sourceOriginXYZmm": [
+    -3.725290298461914e-06,
+    -63.94948805090742,
+    1590.6753803335432
+  ],
+  "left": [
+    30.538680795824387,
+    0.0,
+    0.0
+  ],
+  "right": [
+    -30.538680795824387,
+    0.0,
+    0.0
+  ],
+  "extraction": "Illustrative original fat volumes fitted to Z-Anatomy, not atlas segmentations. Coordinates in mm as in head.json. See CREDITS.md.",
+  "objects": [
+    {
+      "index": 0,
+      "name": "Medial SOOF.l",
+      "layer": "fat",
+      "compartment": "soof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        20.728389739990234,
+        -18.717496871948242,
+        2.2378628253936768
+      ],
+      "max": [
+        32.3504638671875,
+        -15.20640754699707,
+        8.229536056518555
+      ],
+      "volumeMm3": 55.010544052917794,
+      "modifiers": []
+    },
+    {
+      "index": 1,
+      "name": "Lateral SOOF.l",
+      "layer": "fat",
+      "compartment": "soof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        32.68727493286133,
+        -18.222915649414062,
+        -4.088813781738281
+      ],
+      "max": [
+        45.42914581298828,
+        -8.128026962280273,
+        5.289012908935547
+      ],
+      "volumeMm3": 129.94436583845933,
+      "modifiers": []
+    },
+    {
+      "index": 2,
+      "name": "Deep medial cheek fat.l",
+      "layer": "fat",
+      "compartment": "deep",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        25.543785095214844,
+        -41.513519287109375,
+        2.3661274909973145
+      ],
+      "max": [
+        36.8663444519043,
+        -25.051424026489258,
+        9.514036178588867
+      ],
+      "volumeMm3": 251.98428338142517,
+      "modifiers": []
+    },
+    {
+      "index": 3,
+      "name": "Superficial infraorbital fat.l",
+      "layer": "fat",
+      "compartment": "iof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        15.464173316955566,
+        -18.39999008178711,
+        1.0521154403686523
+      ],
+      "max": [
+        50.53582763671875,
+        -8.897336959838867,
+        16.57874298095703
+      ],
+      "volumeMm3": 604.4210253687894,
+      "modifiers": []
+    },
+    {
+      "index": 4,
+      "name": "Superficial medial cheek fat.l",
+      "layer": "fat",
+      "compartment": "smc",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        18.12033462524414,
+        -44.518524169921875,
+        5.078230857849121
+      ],
+      "max": [
+        49.87966537475586,
+        -18.30410385131836,
+        21.462186813354492
+      ],
+      "volumeMm3": 3052.1658148015335,
+      "modifiers": []
+    },
+    {
+      "index": 5,
+      "name": "Medial SOOF.r",
+      "layer": "fat",
+      "compartment": "soof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        -32.3504638671875,
+        -18.717496871948242,
+        2.2378652095794678
+      ],
+      "max": [
+        -20.728389739990234,
+        -15.20640754699707,
+        8.229538917541504
+      ],
+      "volumeMm3": 55.010584206685735,
+      "modifiers": []
+    },
+    {
+      "index": 6,
+      "name": "Lateral SOOF.r",
+      "layer": "fat",
+      "compartment": "soof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        -45.42914581298828,
+        -18.222915649414062,
+        -4.088809490203857
+      ],
+      "max": [
+        -32.68727493286133,
+        -8.128026962280273,
+        5.2890167236328125
+      ],
+      "volumeMm3": 129.94434374772413,
+      "modifiers": []
+    },
+    {
+      "index": 7,
+      "name": "Deep medial cheek fat.r",
+      "layer": "fat",
+      "compartment": "deep",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        -36.8663444519043,
+        -41.513519287109375,
+        2.3661274909973145
+      ],
+      "max": [
+        -25.543785095214844,
+        -25.051424026489258,
+        9.514036178588867
+      ],
+      "volumeMm3": 251.98446282690102,
+      "modifiers": []
+    },
+    {
+      "index": 8,
+      "name": "Superficial infraorbital fat.r",
+      "layer": "fat",
+      "compartment": "iof",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        -50.53582763671875,
+        -18.39999008178711,
+        1.0521098375320435
+      ],
+      "max": [
+        -15.464173316955566,
+        -8.897336959838867,
+        16.578744888305664
+      ],
+      "volumeMm3": 604.4204106571648,
+      "modifiers": []
+    },
+    {
+      "index": 9,
+      "name": "Superficial medial cheek fat.r",
+      "layer": "fat",
+      "compartment": "smc",
+      "vertices": 954,
+      "triangles": 1904,
+      "min": [
+        -49.87966537475586,
+        -44.518524169921875,
+        5.078227519989014
+      ],
+      "max": [
+        -18.12033462524414,
+        -18.30410385131836,
+        21.462188720703125
+      ],
+      "volumeMm3": 3052.1650560047874,
+      "modifiers": []
+    }
+  ]
+}

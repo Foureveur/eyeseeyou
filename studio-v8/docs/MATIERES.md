@@ -1,0 +1,15 @@
+# Cartes de matière
+
+Deux images créées pour ce projet avec l’outil intégré ImageGen, encodées en WebP qualité 95, sans recadrage. Il s’agit de pigmentation synthétique et de texture cutanée. Elles ne représentent ni un scan clinique ni des données du spectateur. Aucune image de visage ne sert de plan animé. Les contours, la pupille, les cils, la vascularisation, l’éclairage et la réfraction sont calculés dans le moteur. Les micro-ombres présentes dans les deux cartes restreignent la fidélité du rééclairage.
+
+## assets/iris.webp
+
+Use case: scientific-educational. Create an original square full-bleed high resolution PBR diffuse texture of ONE real human iris, optically centered, straight-on orthographic flat scan, electron-level detail in sharp focus. The entire iris circular perimeter is visible filling 94 percent of the square edge to edge, outside the limbus is uniform near black. Matte diffuse polarized light equally bright in all directions with no shadows. Circular black pupil centered, about 30% diameter. Haunting, complex adult hazel iris, desaturated sea-glass grey sage and olive periphery with soft charcoal limbal ring, irregular ochre and amber honey sunburst around pupil and scattered warm flecks. Realistic layered stroma fibers forming thousands of delicate radial intertwining feathered threads, natural jagged collarette, complex Fuchs crypts, irregular contraction furrows and sparks of melanin. Authentic macro iris photography, no artistic drawing. Absolutely NO catchlights, no flash, no specular reflections, no eyelids, no skin, no sclera, no labels, no border, no gradient illumination. This will provide pigmentation data on a virtual cornea model.
+
+## assets/skin.webp
+
+Use case: photorealistic-natural. A single square full-bleed cross-polarized dermatology macro photograph for a PBR skin diffuse texture scan. An uninterrupted small area of thin delicate luminous human periorbital skin, of a 32-year-old adult, warm light medium skin tone. The image covers just a 32 mm square area of skin below the eyelid. Flat tangential neutral lighting, identical exposure from edge to edge, orthographic, extremely sharp microrelief, visible minute pores and fine lines in irregular reticulated pattern, subtle diagonal creases, tiny natural freckles, faint cool capillaries under the surface, slight downy vellus. Very believable natural translucent variation, light golden apricot with pink and cool undertones. Nothing but clean bare human skin. NO eye, NO iris, NO lashes, no folds of the eyelid itself, no nose, no ears, no anatomy landmarks or other objects, no lighting gradient, no specular, no highlights, no shadows, no hair clumps, no dramatic wrinkles, no frame or text.
+
+## Tiny Eye
+
+La [licence publiée par tinynocky](https://tinynocky.gumroad.com/l/tinyeye) autorise notamment l’intégration et le remix commerciaux, conserve à l’auteur la propriété de la ressource et interdit sa revente autonome ou sa revendication comme création personnelle. Par choix d’indépendance, aucun des bakes, fichiers Blender ou GLB du dossier historique n’entre dans cette V5.
