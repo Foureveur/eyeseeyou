@@ -135,7 +135,7 @@ $('time').oninput=()=>{transport(false);now=+$('time').value/1000}
 function describe(){
   const local=on('corners')&&!on('mesh')
   $('cornerPanel').hidden=!local
-  $('lab').href=(location.protocol==='file:'?'./EyeSeeYou.html':'../')+'?lab='+(local?'wrinkles':'glabella')
+  $('lab').href=(location.protocol==='file:'?'./EyeSeeYou.html':'../v5.15/')+'?lab='+(local?'wrinkles':'glabella')
   $('about').textContent=local?
     'Compare les plis à l’arrêt. Pour la viscosité, lance la lecture au ralenti. Salutation soulève le front, Concentration resserre les paupières.':hints[key]
 }

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111214">
+<title>Coin interne et cornée · V8</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: dark;
+    --accent: #f4c597;
+    --muted: #b6b6bc;
+    --line: #38393d;
+    --panel: #1a1b1e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    background: #111214;
+    color: #eeede9;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center }
+  main {
+    width: min(1152px, calc(100% - 32px), max(760px, 160vh - 224px));
+    width: min(1152px, calc(100% - 32px), max(760px, 160dvh - 224px));
+    min-width: 0;
+    padding-block: 12px;
+  }
+  header, footer, h1, .views, .field, button, .modes { display: flex; align-items: center }
+  header, footer { gap: 12px; justify-content: space-between }
+  h1 { margin: 0 auto 0 0; gap: 10px; font-size: 16px; font-weight: 500; letter-spacing: -.15px; white-space: nowrap }
+  h1 span { color: var(--accent); font: 13px var(--mono); letter-spacing: 1px }
+  svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round }
+  button, select {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    min-height: 42px;
+    border-radius: 7px;
+    touch-action: manipulation;
+  }
+  button { justify-content: center; gap: 10px; padding: 0 14px; white-space: nowrap }
+  button:hover, select:hover { background: #28292e; color: white }
+  :is(button, select):focus-visible, .stage:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    z-index: 1;
+  }
+  .views, .versions, .modes {
+    border-radius: 9px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  .field { position: relative; min-width: 0 }
+  .field svg { position: absolute; right: 12px; color: var(--muted); pointer-events: none }
+  select {
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    padding: 0 34px 0 13px;
+    text-overflow: ellipsis;
+    background: var(--panel);
+  }
+  .views .field { flex: 1; width: 208px; border-inline: 1px solid var(--line) }
+  .views select { border-radius: 0 }
+  .views button { flex: none; width: 42px; padding: 0 }
+  .versions { width: 213px }
+  .versions select { color: var(--accent) }
+  .stage {
+    --cut: 50%;
+    position: relative;
+    aspect-ratio: 8 / 5;
+    margin: 14px 0;
+    overflow: hidden;
+    background: #0b0c0e;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage img, #images, #notice, #slider { position: absolute; inset: 0; width: 100%; height: 100% }
+  .stage img { display: block; pointer-events: none }
+  #images img:first-child { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  #images img:last-child { clip-path: inset(0 0 0 var(--cut)) }
+  #marker {
+    position: absolute;
+    top: 0;
+    left: var(--cut);
+    width: 1px;
+    height: 100%;
+    background: #fff8f1;
+    box-shadow: 0 0 2px #19120cb3;
+    pointer-events: none;
+  }
+  #marker svg {
+    position: absolute;
+    left: -18px;
+    bottom: 8%;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    padding: 7px;
+    background: #fff5eb;
+    color: #201914;
+    box-shadow: 0 1px 5px #0005;
+  }
+  .stage:has(input:focus-visible) #marker svg { background: var(--accent) }
+  /* Le centre du curseur natif parcourt toute la largeur de la photo. */
+  #slider {
+    margin: 0;
+    left: -12px;
+    width: calc(100% + 24px);
+    appearance: none;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y pinch-zoom;
+  }
+  #slider::-webkit-slider-thumb { appearance: none; width: 24px; height: 100% }
+  #slider::-moz-range-thumb { border: 0; width: 24px; height: 100% }
+  #notice {
+    display: grid;
+    place-content: center;
+    margin: 0;
+    padding: 14px;
+    background: #0b0c0e;
+    color: var(--muted);
+    text-align: center;
+  }
+  #active { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  footer > button { border: 1px solid transparent; min-width: 160px }
+  footer > button:first-child { justify-content: flex-start }
+  footer > button:last-child { justify-content: flex-end }
+  footer small { font: 11px var(--mono); text-transform: uppercase; letter-spacing: 1px; color: var(--muted) }
+  button[aria-pressed=true] { color: var(--accent); background: #44352b }
+  button[aria-pressed=true] small { color: inherit }
+  .modes { padding: 3px; gap: 3px }
+  .modes button { min-height: 36px; font-size: 13px }
+  kbd { font: 12px var(--mono); color: var(--muted); padding: 1px 5px; border: 1px solid #525359; border-radius: 4px }
+  @media (max-width: 790px) {
+    header { flex-wrap: wrap }
+    h1 { width: 100%; justify-content: center; padding: 6px 0 }
+    .views, .versions { flex: 1 1 0; min-width: 0 }
+    .views { flex-grow: 1.16 }
+    footer > button { min-width: 0; padding: 0 9px }
+  }
+  @media (max-width: 630px) {
+    main { width: calc(100% - 20px) }
+    header { flex-direction: column; gap: 8px }
+    .views, .versions { width: 100%; flex: auto }
+    select { font-size: 16px; text-align: center; padding-inline: 28px }
+    footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+    footer > button { border-color: var(--line); font-size: 13px; gap: 6px }
+    footer > button:is(:first-child, :last-child) { justify-content: center }
+    footer small { font-size: 10px }
+    footer > button { flex-wrap: wrap; gap: 0 6px; padding-block: 4px }
+    .modes { grid-column: 1 / -1; grid-row: 2 }
+    .modes button { flex: 1; min-height: 42px }
+    .stage { margin: 10px 0 }
+    #marker svg { width: 30px; height: 30px; left: -15px; padding: 5px }
+  }
+  @media (pointer: coarse) { kbd { display: none } }
+  @media (forced-colors: active) {
+    button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px }
+    #marker { background: Highlight }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg viewBox="0 0 42 23" width="36" aria-hidden="true">
+        <path d="M1 11.5Q21-9 41 11.5Q21 32 1 11.5Z"/>
+        <circle cx="21" cy="11.5" r="7"/><circle cx="21" cy="11.5" r="3" fill="currentColor"/>
+      </svg>
+      Coin interne et cornée<span>· V8</span>
+    </h1>
+    <label class="field versions">
+      <select id="versions" aria-label="Versions à comparer">
+        <option value="v8,affine" selected>V8 ↔ V8 affinée</option>
+        <option value="v8,limbe">V8 ↔ Limbe seul</option>
+        <option value="limbe,affine">Limbe seul ↔ V8 affinée</option>
+      </select>
+      <svg width="12" viewBox="0 0 14 8" aria-hidden="true"><path d="m1 1 6 6 6-6"/></svg>
+    </label>
+    <div class="views" role="group" aria-label="Choix de la vue">
+      <button id="prev" aria-label="Vue précédente" title="Vue précédente">
+        <svg width="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m13 3-7 7 7 7"/></svg>
+      </button>
+      <label class="field">
+        <select id="pose" aria-label="Vue">
+          <optgroup label="Coin interne">
+            <option value="repro" selected>54° · Regard vers le haut</option>
+            <option value="angle52">Angle de 52°</option>
+            <option value="angle56">Angle de 56°</option>
+          </optgroup>
+          <optgroup label="Œil et paupières">
+            <option value="front">De face</option>
+            <option value="spot-front">De face avec spot</option>
+            <option value="mi">Œil mi-clos</option>
+            <option value="clos">Œil fermé</option>
+          </optgroup>
+          <optgroup label="Direction du regard">
+            <option value="haut">Regard vers le haut</option>
+            <option value="bas">Regard vers le bas</option>
+            <option value="nasal">Vers le nez</option>
+            <option value="tempe">Vers la tempe</option>
+          </optgroup>
+          <optgroup label="Autres vues">
+            <option value="trois">Trois quarts</option>
+            <option value="profil">Profil</option>
+            <option value="regard">Regard</option>
+          </optgroup>
+        </select>
+        <svg width="12" viewBox="0 0 14 8" aria-hidden="true"><path d="m1 1 6 6 6-6"/></svg>
+      </label>
+      <button id="next" aria-label="Vue suivante" title="Vue suivante">
+        <svg width="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 7-7 7"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stage" aria-label="Comparaison avant et après">
+    <div id="images"></div>
+    <div id="marker" aria-hidden="true">
+      <svg viewBox="0 0 22 22"><path d="m8 7-4 4 4 4m6-8 4 4-4 4"/></svg>
+    </div>
+    <input id="slider" type="range" min="0" max="100" step="0.1" value="50"
+           aria-label="Part de l’image avant, à gauche" aria-controls="images">
+    <p id="notice" role="status"><noscript>Activez JavaScript pour comparer les rendus.</noscript></p>
+    <span id="active" role="status"></span>
+  </section>
+
+  <footer>
+    <button id="before" aria-pressed="false"><small>Avant</small><span>V8</span></button>
+    <div class="modes" role="group" aria-label="Affichage">
+      <button id="split" aria-pressed="true" title="Recentrer le volet">
+        <svg width="17" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M7 3H2v14h5m6 0h5V3h-5M10 1v18"/>
+        </svg>
+        Volet
+      </button>
+      <button id="swap" aria-keyshortcuts="B" title="Basculer entre les deux rendus (B)">
+        Basculer <kbd aria-hidden="true">B</kbd>
+      </button>
+    </div>
+    <button id="after" aria-pressed="false"><small>Après</small><span>V8 affinée</span></button>
+  </footer>
+</main>
+<script src="compare.js"></script>
+</body>
+</html>

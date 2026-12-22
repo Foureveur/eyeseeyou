@@ -1,0 +1,188 @@
+{
+  "browser": "159.0.8154.110",
+  "reference": "ccb92b04a6888d44233fa82f1b3d412b74fbe464d9104da8845b62d5362f2b17",
+  "candidate": "06376ae3e23cbf31c8540972003be826d6ee7c0f6d527951bdab7bb80efc9220",
+  "pass": "retour",
+  "poses": {
+    "open": {
+      "reference": "9eb0d252b7651e3f3478939c5e07bcbd2cbc8c0ec362c71249151d99e4050fc6",
+      "candidate": "9eb0d252b7651e3f3478939c5e07bcbd2cbc8c0ec362c71249151d99e4050fc6",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "down": {
+      "reference": "aeaa606f3297d0a7b262b425d3788f273dc04694ee39c6e99bc507af9149babb",
+      "candidate": "aeaa606f3297d0a7b262b425d3788f273dc04694ee39c6e99bc507af9149babb",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "up": {
+      "reference": "de2fc233bc8a29731521199070f6fc58b29ab23ce11205cacf93c3ecbb360a0b",
+      "candidate": "de2fc233bc8a29731521199070f6fc58b29ab23ce11205cacf93c3ecbb360a0b",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "half": {
+      "reference": "3c7517e1211a2416313a984e56a536a4459eb2db6ab3f20c4e679eb783ed543f",
+      "candidate": "3c7517e1211a2416313a984e56a536a4459eb2db6ab3f20c4e679eb783ed543f",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "closed": {
+      "reference": "cad741488c4340e025d2d443014b0d165a95e6351e7622115b2df067278cb355",
+      "candidate": "cad741488c4340e025d2d443014b0d165a95e6351e7622115b2df067278cb355",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "side": {
+      "reference": "d4439c62fbbecb785ae5fee689a6a7e92de56a6a6ee61881e7a3a1739b1c5081",
+      "candidate": "d4439c62fbbecb785ae5fee689a6a7e92de56a6a6ee61881e7a3a1739b1c5081",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "oblique": {
+      "reference": "acc62811df0ffa90bf3bc48d7576aa3b547732f21c03563ffc74f9a2315386b5",
+      "candidate": "acc62811df0ffa90bf3bc48d7576aa3b547732f21c03563ffc74f9a2315386b5",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil": {
+      "reference": "863fb883ef2b7e481ffc33cf832595657f08ed8b4c47f3a643b712bb3eb20ecc",
+      "candidate": "863fb883ef2b7e481ffc33cf832595657f08ed8b4c47f3a643b712bb3eb20ecc",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil-bas": {
+      "reference": "7c0ed951ef4fd5da92b01d61930da71a76a1e9569ecdb1fdf39ef179fe414600",
+      "candidate": "7c0ed951ef4fd5da92b01d61930da71a76a1e9569ecdb1fdf39ef179fe414600",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "pair": {
+      "reference": "062472524b6735d0a7a1f988e07ef2c0139f44f6fb67bbdd168a2aa18f452836",
+      "candidate": "062472524b6735d0a7a1f988e07ef2c0139f44f6fb67bbdd168a2aa18f452836",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "head": {
+      "reference": "4a165ff83cdb3252986847cec311a06312ffb81e8ff143a40481d676a34e29c2",
+      "candidate": "4a165ff83cdb3252986847cec311a06312ffb81e8ff143a40481d676a34e29c2",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil-ferme": {
+      "reference": "f5ba1a80a5da2085f3236d3b3ad8c5b5bdce3e5138a39681e2de9cb71dc9fc43",
+      "candidate": "f5ba1a80a5da2085f3236d3b3ad8c5b5bdce3e5138a39681e2de9cb71dc9fc43",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil-mi": {
+      "reference": "041832e609e29df64857a02c2a94cec7ab20a517a565a48f6fa0d4562c4b25e0",
+      "candidate": "041832e609e29df64857a02c2a94cec7ab20a517a565a48f6fa0d4562c4b25e0",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil-regard": {
+      "reference": "bad2e234f295e72bc43df0daac62813a7028cdd3a5a7e745c1a2c5c4aa5b2a55",
+      "candidate": "bad2e234f295e72bc43df0daac62813a7028cdd3a5a7e745c1a2c5c4aa5b2a55",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "profil-oppose": {
+      "reference": "fe212863f7fd36ab10600d7d5870fb5820512d2dd841c0a0de6a901b59208ffd",
+      "candidate": "fe212863f7fd36ab10600d7d5870fb5820512d2dd841c0a0de6a901b59208ffd",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "pair-bas": {
+      "reference": "d97cf6697a445c29c01bad9d39bd490e5e0dfa406fa5d4b302701c50b0072250",
+      "candidate": "d97cf6697a445c29c01bad9d39bd490e5e0dfa406fa5d4b302701c50b0072250",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "retour": {
+      "reference": "9eb0d252b7651e3f3478939c5e07bcbd2cbc8c0ec362c71249151d99e4050fc6",
+      "candidate": "9eb0d252b7651e3f3478939c5e07bcbd2cbc8c0ec362c71249151d99e4050fc6",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "spot-open": {
+      "reference": "965ec11fb459c0ff84a374269614f3427cb45aa9bccb75563d9a5eb8ddcc7fc3",
+      "candidate": "965ec11fb459c0ff84a374269614f3427cb45aa9bccb75563d9a5eb8ddcc7fc3",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "spot-half": {
+      "reference": "92930b8d7863716774de7bd05aed68f602038905db6bead8dcf8bed8dec2deb7",
+      "candidate": "92930b8d7863716774de7bd05aed68f602038905db6bead8dcf8bed8dec2deb7",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    },
+    "spot-closed": {
+      "reference": "79c3a122b6ef257866f4d0a1b4ebca1d059512f5093cf708d16d40297d7dae83",
+      "candidate": "79c3a122b6ef257866f4d0a1b4ebca1d059512f5093cf708d16d40297d7dae83",
+      "changed": 0,
+      "max": 0,
+      "mae": 0,
+      "maeRGB": 0,
+      "over5": 0
+    }
+  }
+}

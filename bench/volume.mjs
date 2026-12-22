@@ -456,7 +456,7 @@ function tabs(name){
   tab=name
   noseTab=name==='nose'
   faceTab=name==='face'
-  el('labLink').href='../?lab='+(name==='lids'?'volume':name)
+  el('labLink').href='../v5.15/?lab='+(name==='lids'?'volume':name)
   paired=noseTab||faceTab
   if(changed)recenter()
   document.querySelector('.study').classList.toggle('face',faceTab)

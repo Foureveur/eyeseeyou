@@ -1,0 +1,148 @@
+{
+  "browser": "159.0.8154.110",
+  "reference": "06376ae3e23cbf31c8540972003be826d6ee7c0f6d527951bdab7bb80efc9220",
+  "candidate": "11ec514ff2c1d47b4096b658fd25d314938c8fcb8b29d10688e2ddb3f46e0f75",
+  "viewport": {
+    "width": 1152,
+    "height": 720
+  },
+  "elevation": -6,
+  "gaze": {
+    "x": 0,
+    "y": 0.7,
+    "near": 0,
+    "blink": 0,
+    "pupil": 0.385
+  },
+  "yMin": 385,
+  "yMax": 445,
+  "span": 10,
+  "redMinusBlue": 22,
+  "measures": [
+    {
+      "azimuth": 52,
+      "referencePeak": {
+        "x": 466.8276,
+        "y": 395,
+        "above": 0.0808,
+        "below": 0.4883,
+        "degrees": 21.4086
+      },
+      "candidatePeak": {
+        "x": 468.7857,
+        "y": 406,
+        "above": 0.0038,
+        "below": 0.1608,
+        "degrees": 8.9167
+      },
+      "peakDeltaDegrees": -12.4919,
+      "candidateAtReferenceY": {
+        "x": 468.6,
+        "y": 395,
+        "above": 0.066,
+        "below": 0.0108,
+        "degrees": 3.1568
+      }
+    },
+    {
+      "azimuth": 53,
+      "referencePeak": {
+        "x": 468.85,
+        "y": 403,
+        "above": 0.1032,
+        "below": 0.6223,
+        "degrees": 26.0031
+      },
+      "candidatePeak": {
+        "x": 470.8421,
+        "y": 409,
+        "above": 0.0096,
+        "below": 0.162,
+        "degrees": 8.647
+      },
+      "peakDeltaDegrees": -17.3561,
+      "candidateAtReferenceY": {
+        "x": 470.75,
+        "y": 403,
+        "above": 0.107,
+        "below": 0.0992,
+        "degrees": 0.4434
+      }
+    },
+    {
+      "azimuth": 54,
+      "referencePeak": {
+        "x": 471,
+        "y": 410,
+        "above": 0.1317,
+        "below": 0.6289,
+        "degrees": 24.662
+      },
+      "candidatePeak": {
+        "x": 476.8846,
+        "y": 430,
+        "above": 0.2271,
+        "below": 0.3563,
+        "degrees": 6.8143
+      },
+      "peakDeltaDegrees": -17.8478,
+      "candidateAtReferenceY": {
+        "x": 472.6957,
+        "y": 410,
+        "above": 0.0957,
+        "below": 0.1701,
+        "degrees": 4.1829
+      }
+    },
+    {
+      "azimuth": 55,
+      "referencePeak": {
+        "x": 474.9394,
+        "y": 420,
+        "above": 0.2125,
+        "below": 0.7492,
+        "degrees": 24.8459
+      },
+      "candidatePeak": {
+        "x": 474.1429,
+        "y": 395,
+        "above": 0.1432,
+        "below": -0.024,
+        "degrees": 9.5244
+      },
+      "peakDeltaDegrees": -15.3215,
+      "candidateAtReferenceY": {
+        "x": 476.1176,
+        "y": 420,
+        "above": 0.1527,
+        "below": 0.2044,
+        "degrees": 2.874
+      }
+    },
+    {
+      "azimuth": 56,
+      "referencePeak": {
+        "x": 477.9143,
+        "y": 426,
+        "above": 0.2731,
+        "below": 0.8543,
+        "degrees": 25.2358
+      },
+      "candidatePeak": {
+        "x": 477.7111,
+        "y": 420,
+        "above": 0.1327,
+        "below": 0.2319,
+        "degrees": 5.4948
+      },
+      "peakDeltaDegrees": -19.741,
+      "candidateAtReferenceY": {
+        "x": 478.7949,
+        "y": 426,
+        "above": 0.1805,
+        "below": 0.2563,
+        "degrees": 4.1448
+      }
+    }
+  ]
+}

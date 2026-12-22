@@ -1,0 +1,2467 @@
+{
+  "Bucinator.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 444,
+    "depth": 0.0,
+    "worst": [
+      31.15,
+      -52.53,
+      -8.22
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Bucinator.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 444,
+    "depth": 0.0,
+    "worst": [
+      -31.15,
+      -52.53,
+      -8.22
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Common tendinous ring.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 181,
+    "depth": 0.0,
+    "worst": [
+      18.99,
+      9.3,
+      -31.47
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Common tendinous ring.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 181,
+    "depth": 0.0,
+    "worst": [
+      -18.99,
+      9.3,
+      -31.47
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Corrugator supercilii.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 141,
+    "depth": 0.0,
+    "worst": [
+      30.28,
+      20.9,
+      13.2
+    ],
+    "normal": [
+      0.464,
+      0.307,
+      0.831
+    ],
+    "crossings": 0
+  },
+  "Corrugator supercilii.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 141,
+    "depth": 0.0,
+    "worst": [
+      -30.28,
+      20.9,
+      13.2
+    ],
+    "normal": [
+      -0.466,
+      0.306,
+      0.83
+    ],
+    "crossings": 0
+  },
+  "Deep part of masseter.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 497,
+    "depth": 0.0,
+    "worst": [
+      56.34,
+      -23.33,
+      -37.34
+    ],
+    "normal": [
+      0.979,
+      -0.145,
+      0.145
+    ],
+    "crossings": 0
+  },
+  "Deep part of masseter.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 497,
+    "depth": 0.0,
+    "worst": [
+      -56.34,
+      -23.33,
+      -37.34
+    ],
+    "normal": [
+      -0.979,
+      -0.145,
+      0.145
+    ],
+    "crossings": 0
+  },
+  "Depressor anguli oris.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 299,
+    "depth": 0.0,
+    "worst": [
+      29.52,
+      -66.2,
+      -8.09
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Depressor anguli oris.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 299,
+    "depth": 0.0,
+    "worst": [
+      -29.52,
+      -66.2,
+      -8.09
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Depressor labii inferioris.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 418,
+    "depth": 0.0,
+    "worst": [
+      24.98,
+      -71.08,
+      -4.49
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Depressor labii inferioris.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 418,
+    "depth": 0.0,
+    "worst": [
+      -24.98,
+      -71.08,
+      -4.49
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Depressor septi nasi.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 140,
+    "depth": 0.0,
+    "worst": [
+      15.12,
+      -48.06,
+      17.88
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Depressor septi nasi.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 140,
+    "depth": 0.0,
+    "worst": [
+      -15.12,
+      -48.06,
+      17.88
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Epicranial aponeurosis.l": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 10055,
+    "depth": 0.0,
+    "worst": [
+      49.66,
+      70.98,
+      -84.17
+    ],
+    "normal": [
+      0.822,
+      0.545,
+      -0.164
+    ],
+    "crossings": 0
+  },
+  "Epicranial aponeurosis.r": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 10055,
+    "depth": 0.0,
+    "worst": [
+      -49.66,
+      70.98,
+      -84.17
+    ],
+    "normal": [
+      -0.822,
+      0.545,
+      -0.164
+    ],
+    "crossings": 0
+  },
+  "Ethmoid bone": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 5082,
+    "depth": 0.0,
+    "worst": [
+      8.0,
+      -8.16,
+      -21.1
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Frontal bone": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 3902,
+    "depth": 0.0,
+    "worst": [
+      -54.24,
+      43.34,
+      -28.49
+    ],
+    "normal": [
+      -0.942,
+      0.168,
+      0.289
+    ],
+    "crossings": 0
+  },
+  "Frontalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 2933,
+    "depth": 0.0,
+    "worst": [
+      53.18,
+      39.7,
+      -11.31
+    ],
+    "normal": [
+      0.89,
+      0.166,
+      0.424
+    ],
+    "crossings": 0
+  },
+  "Frontalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 2933,
+    "depth": 0.0,
+    "worst": [
+      -53.18,
+      39.7,
+      -11.31
+    ],
+    "normal": [
+      -0.89,
+      0.166,
+      0.424
+    ],
+    "crossings": 0
+  },
+  "Inferior head of lateral pterygoid muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 164,
+    "depth": 0.0,
+    "worst": [
+      40.27,
+      -22.11,
+      -52.58
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior head of lateral pterygoid muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 164,
+    "depth": 0.0,
+    "worst": [
+      -40.27,
+      -22.11,
+      -52.58
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior nasal concha bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 238,
+    "depth": 0.0,
+    "worst": [
+      7.98,
+      -18.58,
+      -3.98
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior nasal concha bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 238,
+    "depth": 0.0,
+    "worst": [
+      -7.98,
+      -18.58,
+      -3.98
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior oblique muscle.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 576,
+    "depth": 0.0,
+    "worst": [
+      43.23,
+      -4.38,
+      -3.9
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior oblique muscle.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 576,
+    "depth": 0.0,
+    "worst": [
+      -43.23,
+      -4.38,
+      -3.9
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior rectus muscle.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 870,
+    "depth": 0.0,
+    "worst": [
+      34.46,
+      -14.47,
+      4.46
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior rectus muscle.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 870,
+    "depth": 0.0,
+    "worst": [
+      -34.46,
+      -14.47,
+      4.46
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior tarsus.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 56,
+    "depth": 0.0,
+    "worst": [
+      20.58,
+      -8.58,
+      9.84
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Inferior tarsus.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 56,
+    "depth": 0.0,
+    "worst": [
+      -20.58,
+      -8.58,
+      9.84
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lacrimal bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 296,
+    "depth": 0.0,
+    "worst": [
+      16.8,
+      -14.13,
+      1.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lacrimal bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 296,
+    "depth": 0.0,
+    "worst": [
+      -16.8,
+      -14.13,
+      1.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lateral process of nasal septal cartilage.l": {
+    "layer": "cartilage",
+    "nOutside": 0,
+    "nVertices": 174,
+    "depth": 0.0,
+    "worst": [
+      12.34,
+      -30.0,
+      15.2
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lateral process of nasal septal cartilage.r": {
+    "layer": "cartilage",
+    "nOutside": 0,
+    "nVertices": 174,
+    "depth": 0.0,
+    "worst": [
+      -12.34,
+      -30.0,
+      15.2
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lateral rectus muscle.l": {
+    "layer": "orbit",
+    "nOutside": 7,
+    "nVertices": 802,
+    "depth": 3.106,
+    "worst": [
+      40.62,
+      0.58,
+      3.97
+    ],
+    "normal": [
+      -0.953,
+      -0.112,
+      -0.281
+    ],
+    "crossings": 0
+  },
+  "Lateral rectus muscle.r": {
+    "layer": "orbit",
+    "nOutside": 7,
+    "nVertices": 802,
+    "depth": 3.105,
+    "worst": [
+      -40.75,
+      -0.8,
+      3.76
+    ],
+    "normal": [
+      0.954,
+      0.066,
+      -0.291
+    ],
+    "crossings": 0
+  },
+  "Levator anguli oris.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 165,
+    "depth": 0.0,
+    "worst": [
+      26.17,
+      -50.13,
+      2.33
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Levator anguli oris.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 165,
+    "depth": 0.0,
+    "worst": [
+      -26.17,
+      -50.13,
+      2.33
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Levator labii superioris.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 272,
+    "depth": 0.0,
+    "worst": [
+      37.84,
+      -21.3,
+      2.92
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Levator labii superioris.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 272,
+    "depth": 0.0,
+    "worst": [
+      -37.84,
+      -21.3,
+      2.92
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Levator nasolabialis.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 88,
+    "depth": 0.0,
+    "worst": [
+      14.76,
+      -24.17,
+      13.76
+    ],
+    "normal": [
+      0.495,
+      0.106,
+      0.862
+    ],
+    "crossings": 0
+  },
+  "Levator nasolabialis.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 88,
+    "depth": 0.0,
+    "worst": [
+      -14.76,
+      -24.17,
+      13.76
+    ],
+    "normal": [
+      -0.495,
+      0.106,
+      0.862
+    ],
+    "crossings": 0
+  },
+  "Levator palpebrae superioris.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 1078,
+    "depth": 0.0,
+    "worst": [
+      43.13,
+      2.27,
+      5.81
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Levator palpebrae superioris.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 1078,
+    "depth": 0.0,
+    "worst": [
+      -43.13,
+      2.27,
+      5.81
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower canine.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 640,
+    "depth": 0.0,
+    "worst": [
+      12.26,
+      -67.56,
+      13.14
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower canine.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 640,
+    "depth": 0.0,
+    "worst": [
+      -12.26,
+      -67.56,
+      13.14
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower first molar tooth.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 2260,
+    "depth": 0.0,
+    "worst": [
+      23.71,
+      -68.24,
+      -12.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower first molar tooth.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 2260,
+    "depth": 0.0,
+    "worst": [
+      -23.71,
+      -68.24,
+      -12.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower first premolar.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 613,
+    "depth": 0.0,
+    "worst": [
+      15.08,
+      -70.71,
+      9.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower first premolar.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 613,
+    "depth": 0.0,
+    "worst": [
+      -15.08,
+      -70.71,
+      9.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower lateral incisor.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 522,
+    "depth": 0.0,
+    "worst": [
+      8.52,
+      -67.13,
+      17.74
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower lateral incisor.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 522,
+    "depth": 0.0,
+    "worst": [
+      -8.52,
+      -67.13,
+      17.74
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower medial incisor.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 494,
+    "depth": 0.0,
+    "worst": [
+      -3.86,
+      -69.35,
+      16.03
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower medial incisor.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 494,
+    "depth": 0.0,
+    "worst": [
+      3.86,
+      -69.35,
+      16.03
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower second molar tooth.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 840,
+    "depth": 0.0,
+    "worst": [
+      27.61,
+      -62.25,
+      -21.52
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower second molar tooth.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 840,
+    "depth": 0.0,
+    "worst": [
+      -27.61,
+      -62.25,
+      -21.52
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower second premolar.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 592,
+    "depth": 0.0,
+    "worst": [
+      18.55,
+      -71.77,
+      -1.98
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lower second premolar.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 592,
+    "depth": 0.0,
+    "worst": [
+      -18.55,
+      -71.77,
+      -1.98
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Major alar cartilage.l": {
+    "layer": "cartilage",
+    "nOutside": 0,
+    "nVertices": 174,
+    "depth": 0.0,
+    "worst": [
+      13.74,
+      -34.65,
+      20.09
+    ],
+    "normal": [
+      0.837,
+      -0.062,
+      0.544
+    ],
+    "crossings": 0
+  },
+  "Major alar cartilage.r": {
+    "layer": "cartilage",
+    "nOutside": 0,
+    "nVertices": 174,
+    "depth": 0.0,
+    "worst": [
+      -13.74,
+      -34.65,
+      20.09
+    ],
+    "normal": [
+      -0.837,
+      -0.062,
+      0.544
+    ],
+    "crossings": 0
+  },
+  "Mandible": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 9388,
+    "depth": 0.0,
+    "worst": [
+      -0.98,
+      -82.95,
+      15.45
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Masseteric fascia.l": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 226,
+    "depth": 0.0,
+    "worst": [
+      57.76,
+      -14.71,
+      -53.89
+    ],
+    "normal": [
+      0.98,
+      -0.023,
+      0.195
+    ],
+    "crossings": 0
+  },
+  "Masseteric fascia.r": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 226,
+    "depth": 0.0,
+    "worst": [
+      -57.76,
+      -14.71,
+      -53.89
+    ],
+    "normal": [
+      -0.98,
+      -0.023,
+      0.195
+    ],
+    "crossings": 0
+  },
+  "Maxilla.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 2399,
+    "depth": 0.0,
+    "worst": [
+      41.57,
+      -37.48,
+      -5.9
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Maxilla.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 2399,
+    "depth": 0.0,
+    "worst": [
+      -41.57,
+      -37.48,
+      -5.9
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Medial pterygoid muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 249,
+    "depth": 0.0,
+    "worst": [
+      33.51,
+      -52.48,
+      -50.37
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Medial pterygoid muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 249,
+    "depth": 0.0,
+    "worst": [
+      -33.51,
+      -52.48,
+      -50.37
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Medial rectus muscle.l": {
+    "layer": "orbit",
+    "nOutside": 86,
+    "nVertices": 628,
+    "depth": 3.345,
+    "worst": [
+      21.31,
+      -2.12,
+      8.61
+    ],
+    "normal": [
+      0.934,
+      -0.332,
+      -0.136
+    ],
+    "crossings": 0
+  },
+  "Medial rectus muscle.r": {
+    "layer": "orbit",
+    "nOutside": 86,
+    "nVertices": 628,
+    "depth": 3.327,
+    "worst": [
+      -21.31,
+      -2.12,
+      8.61
+    ],
+    "normal": [
+      -0.921,
+      -0.362,
+      -0.144
+    ],
+    "crossings": 0
+  },
+  "Mentalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 85,
+    "depth": 0.0,
+    "worst": [
+      9.95,
+      -79.16,
+      11.41
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Mentalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 85,
+    "depth": 0.0,
+    "worst": [
+      -9.95,
+      -79.16,
+      11.41
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Nasal bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 148,
+    "depth": 0.0,
+    "worst": [
+      8.06,
+      -14.82,
+      22.19
+    ],
+    "normal": [
+      0.746,
+      0.417,
+      0.519
+    ],
+    "crossings": 0
+  },
+  "Nasal bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 148,
+    "depth": 0.0,
+    "worst": [
+      -8.06,
+      -14.82,
+      22.19
+    ],
+    "normal": [
+      -0.747,
+      0.413,
+      0.52
+    ],
+    "crossings": 0
+  },
+  "Nasal septal cartilage": {
+    "layer": "cartilage",
+    "nOutside": 0,
+    "nVertices": 182,
+    "depth": 0.0,
+    "worst": [
+      -2.29,
+      -37.43,
+      17.63
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Nasalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 352,
+    "depth": 0.0,
+    "worst": [
+      14.69,
+      -25.12,
+      13.18
+    ],
+    "normal": [
+      0.495,
+      0.106,
+      0.862
+    ],
+    "crossings": 0
+  },
+  "Nasalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 352,
+    "depth": 0.0,
+    "worst": [
+      -14.69,
+      -25.12,
+      13.18
+    ],
+    "normal": [
+      -0.495,
+      0.106,
+      0.862
+    ],
+    "crossings": 0
+  },
+  "Occipital bone": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 3753,
+    "depth": 0.0,
+    "worst": [
+      -48.31,
+      -4.89,
+      -108.99
+    ],
+    "normal": [
+      -0.894,
+      -0.231,
+      -0.384
+    ],
+    "crossings": 0
+  },
+  "Occipitalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 1297,
+    "depth": 0.0,
+    "worst": [
+      47.41,
+      10.16,
+      -116.08
+    ],
+    "normal": [
+      0.873,
+      -0.12,
+      -0.473
+    ],
+    "crossings": 0
+  },
+  "Occipitalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 1297,
+    "depth": 0.0,
+    "worst": [
+      -47.41,
+      10.16,
+      -116.08
+    ],
+    "normal": [
+      -0.873,
+      -0.12,
+      -0.473
+    ],
+    "crossings": 0
+  },
+  "Orbicularis oris muscle.l": {
+    "layer": "muscle",
+    "nOutside": 3,
+    "nVertices": 940,
+    "depth": 2.157,
+    "worst": [
+      11.49,
+      -56.43,
+      24.11
+    ],
+    "normal": [
+      0.196,
+      0.964,
+      0.178
+    ],
+    "crossings": 0
+  },
+  "Orbicularis oris muscle.r": {
+    "layer": "muscle",
+    "nOutside": 3,
+    "nVertices": 940,
+    "depth": 2.157,
+    "worst": [
+      -11.49,
+      -56.43,
+      24.11
+    ],
+    "normal": [
+      -0.196,
+      0.964,
+      0.178
+    ],
+    "crossings": 0
+  },
+  "Palatine bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 732,
+    "depth": 0.0,
+    "worst": [
+      24.58,
+      -43.65,
+      -22.41
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Palatine bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 732,
+    "depth": 0.0,
+    "worst": [
+      -24.58,
+      -43.65,
+      -22.41
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Parietal bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 3443,
+    "depth": 0.0,
+    "worst": [
+      -3.49,
+      93.37,
+      -50.74
+    ],
+    "normal": [
+      -0.063,
+      0.992,
+      0.111
+    ],
+    "crossings": 0
+  },
+  "Parietal bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 3386,
+    "depth": 0.0,
+    "worst": [
+      -57.61,
+      33.54,
+      -71.45
+    ],
+    "normal": [
+      -0.994,
+      0.106,
+      -0.006
+    ],
+    "crossings": 0
+  },
+  "Procerus muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 273,
+    "depth": 0.0,
+    "worst": [
+      23.06,
+      21.66,
+      15.92
+    ],
+    "normal": [
+      0.314,
+      0.216,
+      0.925
+    ],
+    "crossings": 0
+  },
+  "Procerus muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 273,
+    "depth": 0.0,
+    "worst": [
+      -23.06,
+      21.66,
+      15.92
+    ],
+    "normal": [
+      -0.314,
+      0.218,
+      0.924
+    ],
+    "crossings": 0
+  },
+  "Risorius muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 296,
+    "depth": 0.0,
+    "worst": [
+      41.15,
+      -49.58,
+      -17.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Risorius muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 296,
+    "depth": 0.0,
+    "worst": [
+      -41.15,
+      -49.58,
+      -17.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Sphenoid bone": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 3650,
+    "depth": 0.0,
+    "worst": [
+      14.34,
+      -10.34,
+      -51.95
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Orbital part of orbicularis oculi.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 1195,
+    "depth": 0.0,
+    "worst": [
+      51.53,
+      10.77,
+      -3.43
+    ],
+    "normal": [
+      0.904,
+      0.08,
+      0.42
+    ],
+    "crossings": 0
+  },
+  "Orbital part of orbicularis oculi.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 1195,
+    "depth": 0.0,
+    "worst": [
+      -51.53,
+      10.77,
+      -3.43
+    ],
+    "normal": [
+      -0.904,
+      0.08,
+      0.42
+    ],
+    "crossings": 0
+  },
+  "Palpebral part of orbicularis oculi.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 415,
+    "depth": 0.0,
+    "worst": [
+      47.22,
+      -6.16,
+      -0.22
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Palpebral part of orbicularis oculi.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 415,
+    "depth": 0.0,
+    "worst": [
+      -47.22,
+      -6.16,
+      -0.22
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superficial layer of temporal fascia.l": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 378,
+    "depth": 0.0,
+    "worst": [
+      53.05,
+      -14.22,
+      -19.67
+    ],
+    "normal": [
+      0.988,
+      -0.031,
+      0.153
+    ],
+    "crossings": 0
+  },
+  "Superficial layer of temporal fascia.r": {
+    "layer": "fascia",
+    "nOutside": 0,
+    "nVertices": 378,
+    "depth": 0.0,
+    "worst": [
+      -53.05,
+      -14.22,
+      -19.67
+    ],
+    "normal": [
+      -0.988,
+      -0.031,
+      0.153
+    ],
+    "crossings": 0
+  },
+  "Superficial part of masseter.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 702,
+    "depth": 0.0,
+    "worst": [
+      57.16,
+      -22.38,
+      -28.97
+    ],
+    "normal": [
+      0.986,
+      -0.134,
+      0.094
+    ],
+    "crossings": 0
+  },
+  "Superficial part of masseter.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 702,
+    "depth": 0.0,
+    "worst": [
+      -57.16,
+      -22.38,
+      -28.97
+    ],
+    "normal": [
+      -0.986,
+      -0.134,
+      0.094
+    ],
+    "crossings": 0
+  },
+  "Superior head of lateral pterygoid muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 115,
+    "depth": 0.0,
+    "worst": [
+      40.97,
+      -18.84,
+      -52.96
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior head of lateral pterygoid muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 115,
+    "depth": 0.0,
+    "worst": [
+      -40.97,
+      -18.84,
+      -52.96
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior oblique muscle.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 877,
+    "depth": 0.0,
+    "worst": [
+      14.86,
+      12.15,
+      -30.1
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior oblique muscle.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 877,
+    "depth": 0.0,
+    "worst": [
+      -14.86,
+      12.15,
+      -30.1
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior rectus muscle.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 644,
+    "depth": 0.0,
+    "worst": [
+      36.67,
+      7.17,
+      7.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior rectus muscle.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 644,
+    "depth": 0.0,
+    "worst": [
+      -36.67,
+      7.17,
+      7.39
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior tarsus.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 91,
+    "depth": 0.0,
+    "worst": [
+      43.13,
+      3.5,
+      7.75
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superior tarsus.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 91,
+    "depth": 0.0,
+    "worst": [
+      -43.13,
+      3.5,
+      7.75
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Temporal bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 7051,
+    "depth": 0.0,
+    "worst": [
+      57.61,
+      25.16,
+      -63.84
+    ],
+    "normal": [
+      0.993,
+      0.063,
+      0.1
+    ],
+    "crossings": 0
+  },
+  "Temporal bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 7051,
+    "depth": 0.0,
+    "worst": [
+      -57.61,
+      25.16,
+      -63.84
+    ],
+    "normal": [
+      -0.993,
+      0.063,
+      0.1
+    ],
+    "crossings": 0
+  },
+  "Temporalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 5126,
+    "depth": 0.0,
+    "worst": [
+      58.1,
+      34.61,
+      -77.21
+    ],
+    "normal": [
+      0.993,
+      0.105,
+      -0.059
+    ],
+    "crossings": 0
+  },
+  "Temporalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 5126,
+    "depth": 0.0,
+    "worst": [
+      -58.1,
+      34.61,
+      -77.21
+    ],
+    "normal": [
+      -0.993,
+      0.105,
+      -0.059
+    ],
+    "crossings": 0
+  },
+  "Temporoparietalis muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 5974,
+    "depth": 0.0,
+    "worst": [
+      62.02,
+      32.4,
+      -71.59
+    ],
+    "normal": [
+      0.995,
+      0.097,
+      0.003
+    ],
+    "crossings": 0
+  },
+  "Temporoparietalis muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 5974,
+    "depth": 0.0,
+    "worst": [
+      -62.02,
+      32.4,
+      -71.59
+    ],
+    "normal": [
+      -0.995,
+      0.097,
+      0.003
+    ],
+    "crossings": 0
+  },
+  "Trochlea of superior oblique muscle.l": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 98,
+    "depth": 0.0,
+    "worst": [
+      16.38,
+      13.05,
+      10.81
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Trochlea of superior oblique muscle.r": {
+    "layer": "orbit",
+    "nOutside": 0,
+    "nVertices": 98,
+    "depth": 0.0,
+    "worst": [
+      -16.38,
+      13.05,
+      10.81
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper canine.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 737,
+    "depth": 0.0,
+    "worst": [
+      17.02,
+      -60.65,
+      12.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper canine.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 737,
+    "depth": 0.0,
+    "worst": [
+      -17.02,
+      -60.65,
+      12.06
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper first molar tooth.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 1090,
+    "depth": 0.0,
+    "worst": [
+      25.85,
+      -56.81,
+      -7.28
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper first molar tooth.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 1090,
+    "depth": 0.0,
+    "worst": [
+      -25.85,
+      -56.81,
+      -7.28
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper first premolar.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 844,
+    "depth": 0.0,
+    "worst": [
+      20.03,
+      -60.41,
+      9.15
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper first premolar.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 844,
+    "depth": 0.0,
+    "worst": [
+      -20.03,
+      -60.41,
+      9.15
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper lateral incisor.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 729,
+    "depth": 0.0,
+    "worst": [
+      12.11,
+      -62.44,
+      16.88
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper lateral incisor.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 729,
+    "depth": 0.0,
+    "worst": [
+      -12.11,
+      -62.44,
+      16.88
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper medial incisor.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 686,
+    "depth": 0.0,
+    "worst": [
+      6.9,
+      -61.09,
+      20.49
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper medial incisor.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 686,
+    "depth": 0.0,
+    "worst": [
+      -6.9,
+      -61.09,
+      20.49
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper second molar tooth.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 924,
+    "depth": 0.0,
+    "worst": [
+      25.54,
+      -53.58,
+      -17.32
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper second molar tooth.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 924,
+    "depth": 0.0,
+    "worst": [
+      -25.54,
+      -53.58,
+      -17.32
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper second premolar.l": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 779,
+    "depth": 0.0,
+    "worst": [
+      23.03,
+      -59.79,
+      1.55
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Upper second premolar.r": {
+    "layer": "teeth",
+    "nOutside": 0,
+    "nVertices": 779,
+    "depth": 0.0,
+    "worst": [
+      -23.03,
+      -59.79,
+      1.55
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Vomer": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 513,
+    "depth": 0.0,
+    "worst": [
+      4.87,
+      -17.88,
+      -35.79
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Zygomatic bone.l": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 666,
+    "depth": 0.0,
+    "worst": [
+      53.71,
+      -23.38,
+      -19.53
+    ],
+    "normal": [
+      0.983,
+      -0.151,
+      0.103
+    ],
+    "crossings": 0
+  },
+  "Zygomatic bone.r": {
+    "layer": "bone",
+    "nOutside": 0,
+    "nVertices": 666,
+    "depth": 0.0,
+    "worst": [
+      -53.71,
+      -23.38,
+      -19.53
+    ],
+    "normal": [
+      -0.983,
+      -0.151,
+      0.103
+    ],
+    "crossings": 0
+  },
+  "Zygomaticus major muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 397,
+    "depth": 0.0,
+    "worst": [
+      50.02,
+      -22.73,
+      -10.57
+    ],
+    "normal": [
+      0.944,
+      -0.097,
+      0.314
+    ],
+    "crossings": 0
+  },
+  "Zygomaticus major muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 397,
+    "depth": 0.0,
+    "worst": [
+      -50.02,
+      -22.73,
+      -10.57
+    ],
+    "normal": [
+      -0.944,
+      -0.097,
+      0.314
+    ],
+    "crossings": 0
+  },
+  "Zygomaticus minor muscle.l": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 218,
+    "depth": 0.0,
+    "worst": [
+      47.75,
+      -21.23,
+      -2.23
+    ],
+    "normal": [
+      0.84,
+      -0.008,
+      0.543
+    ],
+    "crossings": 0
+  },
+  "Zygomaticus minor muscle.r": {
+    "layer": "muscle",
+    "nOutside": 0,
+    "nVertices": 218,
+    "depth": 0.0,
+    "worst": [
+      -47.75,
+      -21.23,
+      -2.23
+    ],
+    "normal": [
+      -0.84,
+      -0.008,
+      0.543
+    ],
+    "crossings": 0
+  },
+  "Medial SOOF.l": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      25.92,
+      -16.7,
+      5.11
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lateral SOOF.l": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      38.5,
+      -16.79,
+      0.11
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Deep medial cheek fat.l": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      28.43,
+      -33.7,
+      5.1
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superficial infraorbital fat.l": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      32.5,
+      -16.84,
+      10.61
+    ],
+    "normal": [
+      0.243,
+      0.106,
+      0.964
+    ],
+    "crossings": 0
+  },
+  "Superficial medial cheek fat.l": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      33.41,
+      -33.47,
+      12.82
+    ],
+    "normal": [
+      0.433,
+      -0.025,
+      0.901
+    ],
+    "crossings": 0
+  },
+  "Medial SOOF.r": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      -25.92,
+      -16.7,
+      5.11
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Lateral SOOF.r": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      -38.5,
+      -16.79,
+      0.11
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Deep medial cheek fat.r": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      -28.43,
+      -33.7,
+      5.1
+    ],
+    "normal": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossings": 0
+  },
+  "Superficial infraorbital fat.r": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      -32.5,
+      -16.84,
+      10.61
+    ],
+    "normal": [
+      -0.243,
+      0.106,
+      0.964
+    ],
+    "crossings": 0
+  },
+  "Superficial medial cheek fat.r": {
+    "layer": "fat",
+    "nOutside": 0,
+    "nVertices": 954,
+    "depth": 0.0,
+    "worst": [
+      -33.41,
+      -33.47,
+      12.82
+    ],
+    "normal": [
+      -0.433,
+      -0.025,
+      0.901
+    ],
+    "crossings": 0
+  }
+}

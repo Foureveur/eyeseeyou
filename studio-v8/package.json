@@ -1,0 +1,28 @@
+{
+  "name": "eyeseeyou-v8",
+  "version": "8.0.0-alpha.1",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check.mjs",
+    "test:v8": "node scripts/build.mjs && node scripts/compare-v8.mjs v8 && node scripts/compare-v8.mjs retour && node scripts/compare-v8.mjs coin && node scripts/check-limbus.mjs > revue/coin/limbe.json && node scripts/check-v8.mjs",
+    "test:eye": "node scripts/build.mjs --dev && node scripts/check-zoom.mjs",
+    "test:face": "node scripts/build.mjs --dev && node scripts/check-character.mjs",
+    "test:sculpt": "node scripts/check-sculpt.mjs",
+    "verify": "npm test && npm run build && node reference/landmarks.mjs --verify && node scripts/check-zoom.mjs && node scripts/check-zoom.mjs --fondu && npm run test:sequence && npm run test:sculpt && npm run test:recovery && npm run test:skin && npm run test:turn",
+    "test:sequence": "node scripts/check-sequence.mjs",
+    "test:recovery": "node scripts/check-recovery.mjs",
+    "test:turn": "node scripts/check-turn.mjs",
+    "test:home": "node scripts/build.mjs --dev && node scripts/check-home.mjs",
+    "test:skin": "node scripts/check-skin.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "three": "0.170.0"
+  }
+}
