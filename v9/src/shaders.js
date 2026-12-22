@@ -65,7 +65,7 @@ void main(){
 export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
-uniform sampler2D relief,pores,mottle;
+uniform sampler2D relief,pores,mottle,plis;uniform vec4 plisArea,plisMove;uniform vec3 plisGain;
 uniform vec3 tone,canthusL,canthusR;uniform vec3 socketL,socketR;uniform vec4 beardMore;uniform float grainGain,socketGain,redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;uniform vec4 scalpTint;in vec3 Q;
 // Même formule que hairline() dans hair.js.
 float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
@@ -117,14 +117,20 @@ void main(){
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
   float uvd=ux.x*uy.y-uy.x*ux.y;
-  vec3 g=vec3(0),derm=vec3(0);vec2 dslope=vec2(0);float cav=0.,mot=.5,pig=.5,crease=0.,even=1.;
+  vec3 g=vec3(0),derm=vec3(0);vec2 dslope=vec2(0);float cav=0.,sulcus=0.,bend=0.,mot=.5,pig=.5,crease=0.,even=1.;
   if(part<.5&&wet<.9){
     float e=1./2048.;
     float squeeze=clamp(-strain*4.2,0.,1.);
     vec2 k=vec2(clamp(squeeze*1.25+.10,0.,1.),.62)*wrinkle*(1.-.85*max(tip,smoothstep(.02,.3,halo)));
     vec3 c=texture(relief,st).rgb,cx=texture(relief,st+vec2(e,0)).rgb,cy=texture(relief,st+vec2(0,e)).rgb;
+    // Front et glabelle ont leurs propres plis (plis.js) : présents au repos, creusés par le muscle de chaque côté.
+    float own_=smoothstep(.6383,.6447,st.y)*(1.-smoothstep(.081,.089,abs(st.x-.5)));c.r*=1.-own_;cx.r*=1.-own_;cy.r*=1.-own_;
+    float sd=smoothstep(-.012,.012,st.x-.5);vec3 pk=plisGain+vec3(mix(plisMove.y,plisMove.x,sd),mix(plisMove.w,plisMove.z,sd),0.);
+    vec2 pt=(st-plisArea.xy)/plisArea.zw,pe=1./vec2(1024.,640.);
+    float f0_=dot(texture(plis,pt).xyz,pk);vec2 df=(vec2(dot(texture(plis,pt+vec2(pe.x,0)).xyz,pk),dot(texture(plis,pt+vec2(0,pe.y)).xyz,pk))-f0_)/(pe*plisArea.zw);
+    bend=clamp(length(df)*.0075,0.,1.);df/=1.+1.9*length(df)*.00213; // pente adoucie : trop raide, un versant ne garderait que le rouge diffusé
     float h=-dot(c.rg,k),hx=-dot(cx.rg,k),hy=-dot(cy.rg,k);pig=c.b;crease=-h;
-    vec2 dh=vec2(hx-h,hy-h)/e*.00050;
+    vec2 dh=vec2(hx-h,hy-h)/e*.00050-df*.001;crease+=clamp(f0_*1.1,0.,.7);sulcus=clamp(f0_*1.7,0.,1.);
     // Grain : deux échelles tournées pour casser la répétition.
     vec2 t1=st*19.6,t2=mat2(.8,.6,-.6,.8)*st*31.;float e2=1./1024.;
     vec3 d1=texture(pores,t1).rgb,d2=texture(pores,t2).rgb;
@@ -204,6 +210,7 @@ void main(){
   // Sous une chevelure, le cuir prend la teinte des cheveux : aucun trou clair entre les mèches.
   alb=mix(alb,scalpTint.rgb,smoothstep(.10,.55,hair)*scalpTint.a*hairline());
   alb*=1.-cav*.34;
+  alb*=mix(vec3(1),vec3(.87,.83,.81),sulcus);
   float rough=mix(.47,.36,oil*sebum)+(mot-.5)*.09;
   float inner=min(length(P-canthusL),length(P-canthusR))*1e3,moist=1.-smoothstep(.2,2.6,inner);
   alb=mix(alb,alb*vec3(.97,.70,.66),.62*moist+.24*(1.-smoothstep(1.,7.,inner)));rough=mix(rough,.30,moist);
@@ -230,7 +237,7 @@ void main(){
   vec3 L=keyDir;float sh=shadow(P,n0);
   float nl=dot(nd,L);
   float wrap=clamp((nl+.12)/1.12,0.,1.);float base=clamp((dot(n0,L)+.16)/1.16,0.,1.);
-  vec3 dif=keyColor*sh*mix(vec3(wrap),vec3(base,wrap,wrap),vec3(.5-.35*orb,0.,0.));
+  vec3 dif=keyColor*sh*mix(vec3(wrap),vec3(base,wrap,wrap),vec3((.5-.35*orb)*(1.-.85*bend),0.,0.));
   vec3 F=normalize(vec3(.86,.12,.5));
   float fl=clamp(dot(nd,F)*.5+.5,0.,1.);dif+=fillColor*fl*fl*ao;
   // Tempe et contour du crâne : la chevelure y arrête la lumière arrière.

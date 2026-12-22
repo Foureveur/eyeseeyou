@@ -1,6 +1,7 @@
 import {bed,shell} from './lids.js'
 import {vessels} from './optics.js'
 import * as S from './shaders.js'
+import {AREA,folds} from './plis.js'
 import {STRIDE} from './strands.js'
 import {lockTexture} from './hair.js'
 
@@ -66,6 +67,13 @@ export async function createRenderer(canvas,face,strands,base){
   }
   const [relief,pores,mottle,iris]=await Promise.all([picture('assets/relief.webp',gl.CLAMP_TO_EDGE),picture('assets/pores.webp',gl.REPEAT),picture('assets/skin.webp',gl.REPEAT),picture('../assets/iris.webp',gl.CLAMP_TO_EDGE)])
 
+  // Plis du front et de la glabelle : redessinés quand on change leur tracé.
+  const plis=tex(gl.LINEAR),plisArea=[.5+AREA.u/AREA.span,AREA.w/AREA.span,AREA.U/AREA.span,AREA.W/AREA.span]
+  let creased=null
+  function crease(seed){
+    seed=Math.round(seed);if(seed===creased)return;creased=seed;const {data,width,height}=folds(seed);gl.bindTexture(gl.TEXTURE_2D,plis);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,width,height,0,gl.RGBA,gl.FLOAT,data)
+    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4)
+  }
   const veinsMap=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,vessels())
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
 
@@ -159,7 +167,7 @@ export async function createRenderer(canvas,face,strands,base){
   const mouth=m=>{const o=face.mouth(),[x,y,z]=o.at,axis=k=>V.norm([m[k*4],m[k*4+1],m[k*4+2]]);return {mouthC:[0,1,2].map(i=>m[i]*x+m[4+i]*y+m[8+i]*z+m[12+i]),mouthX:axis(0),mouthY:axis(1),mouthS:o.size}}
   return {
     gl,stats,
-    update(){upload();version++},plant,repaint,dress,
+    update(){upload();version++},plant,repaint,dress,crease,
     /** scene : caméra, tête, regards, matière et lumière déjà résolus. */
     render(c){
       const w=canvas.width,h=canvas.height,near=.03,far=2.5
@@ -193,7 +201,7 @@ export async function createRenderer(canvas,face,strands,base){
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,c.feed.canvas);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
       }
       gl.enable(gl.CULL_FACE)
-      withRaw('skin',{...bones,...shade,socketL:c.eyes[0].center,socketR:c.eyes[1].center,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
+      withRaw('skin',{...bones,...shade,socketL:c.eyes[0].center,socketR:c.eyes[1].center,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,plis,plisArea,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
       for(const e of c.eyes)withRaw('eye',{feed,feedGain:c.feed?c.feed.gain:0,view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(mane&&(c.viewMode<.5||c.viewMode>3.5)){

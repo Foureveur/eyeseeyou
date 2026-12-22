@@ -446,6 +446,7 @@ export class Face{
   }
   /** Plis des paupières, posés après la membrane pour rester indépendants du bourrelet. */
   creases(){const {folds:f,data:d}=this,g=f.gain;for(const i of f.lid){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}}
+  furrow=[0,0,0,0]
   applyFolds(w){
     const {folds:f,index:x,data:d}=this;if(!f)return
     const [lid,bag,naso]=this.foldAmount
@@ -455,6 +456,8 @@ export class Face{
       g[5+i]=g[i]*Math.min(1,this.lid?.[2+i].full??1)
       g[3+i]=naso*Math.min(1.3,.16+1.5*W('lip_corner_puller_',s)+.9*W('nose_wrinkler_',s)+.6*W('upper_lip_raiser_',s)+.5*W('cheek_raiser_',s))
     })
+    // Muscles qui creusent le front (relevés) et la glabelle (froncés), à gauche puis à droite.
+    ;['l','r'].forEach((s,i)=>{this.furrow[i]=Math.min(1.1,.65*W('inner_brow_raiser_',s)+.55*W('outer_brow_raiser_',s));this.furrow[2+i]=Math.min(1.1,W('brow_lowerer_',s)+.35*W('nose_wrinkler_',s))})
     g[7]=this.earRelief??1
     g[2]=bag*(.7+.5*(W('cheek_raiser_','l')+W('cheek_raiser_','r')))
     for(const i of f.rest){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
