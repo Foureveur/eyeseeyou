@@ -1,3 +1,4 @@
+import {bed,shell} from './lids.js'
 import {vessels} from './optics.js'
 import * as S from './shaders.js'
 import {STRIDE} from './strands.js'
@@ -8,6 +9,8 @@ export const V={
   dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
   norm(a){const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l]}
 }
+/** Coin interne de l'œil dans le monde : la peau y rosit avant de devenir muqueuse. */
+const canthus=(e,m)=>{const [u,y]=e.lac,z=shell(e.R*1e3,u*u+y*y)+bed(u),p=[e.center[0]+u*e.side*1e-3,e.center[1]+y*1e-3,e.center[2]+z*1e-3];return [0,1,2].map(i=>m[i]*p[0]+m[i+4]*p[1]+m[i+8]*p[2]+m[i+12])}
 const look=(e,c)=>{const z=V.norm(V.sub(e,c)),x=V.norm(V.cross([0,1,0],z)),y=V.cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1])}
 const persp=(fov,a,n,f)=>{const t=1/Math.tan(fov/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
 const ortho=(s,n,f)=>new Float32Array([1/s,0,0,0,0,1/s,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])
@@ -168,7 +171,7 @@ export async function createRenderer(canvas,face,strands,base){
         draw();if(unit>=0)gl.bindSampler(unit,null)
       }
       gl.enable(gl.CULL_FACE)
-      withRaw('skin',{...bones,...shade,relief,pores,mottle,...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
+      withRaw('skin',{...bones,...shade,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
       for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(c.viewMode<.5||c.viewMode>3.5){

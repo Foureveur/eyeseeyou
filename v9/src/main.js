@@ -19,7 +19,7 @@ export const defaults={
   iris:0,irisSize:5.95,irisTone:-.22,irisMelanin:.12,irisSaturation:.70,irisRelief:1,limbus:.60,limbusWidth:.125,limbusSoft:.76,chamber:3.3,caustic:1,
   pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
   veins:.70,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
-  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,
+  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,
   lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),seed:0,view:0,
   exposure:1,depth:1,grain:.012,quality:'auto'
 }
@@ -42,7 +42,7 @@ export const shots={
 const eyesCenter=()=>V.mul(V.add(state.face.joints[2],state.face.joints[3]),.5)
 const shapeId=new Map(pupils.map(([k],i)=>[k,i]))
 export const pupilChoices=pupils.map(([k,l])=>[k,l])
-const lidKeys={lidWidth:'width',lidTilt:'tilt',upperArc:'upperArc',lowerArc:'lowerArc',lidPeak:'peak',nasalTaper:'nasalTaper',temporalTaper:'temporalTaper',caruncle:'caruncle'}
+const lidKeys={lidWidth:'width',lidTilt:'tilt',upperArc:'upperArc',lowerArc:'lowerArc',lidPeak:'peak',nasalTaper:'nasalTaper',temporalTaper:'temporalTaper',caruncle:'caruncle',lidFull:'full'}
 /** Ouverture analytique de la V8 : forme, axes, bord et décentrement, par œil. */
 function aperture(side,pupil){
   const id=shapeId.get(side<0||c.pupilOther==='linked'?c.pupilShape:c.pupilOther)??0,a=c.pupilAngle*Math.PI/180
@@ -80,6 +80,7 @@ export const app={
     Object.assign(c,values)
     if(values.shot){orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0};c.shot=values.shot}
     if(values.morph||'seed' in values){if(c.seed||c.morph.some(Boolean))await needIdentity();identity()}
+    if('lidFold' in values||Object.keys(lidKeys).some(k=>k in values))state.reshaped=true
     if('lidFold' in values||'nasolabial' in values||'age' in values){state.face.foldAmount=[c.lidFold,lerp(.05,2.1,c.age),c.nasolabial*lerp(.35,1.6,c.age)];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
     dirty=true;ui?.sync()
@@ -89,7 +90,7 @@ export const app={
     await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.45,.85),age:r()**1.4,iris:Math.floor(r()*irises.length),
       beard:r()<.3?r(.35,1):0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
       irisTone:r(-.5,.35),irisMelanin:r(0,.22),irisSaturation:r(.55,.9),irisSize:r(5.7,6.25),limbus:r(.35,.76),limbusWidth:r(.085,.16),
-      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0)})
+      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0)})
     if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5
     ui?.sync()
   },
@@ -114,7 +115,7 @@ function simulate(dt){
   const f=engine.step(dt,{target,light:c.light==='penombre'?.16:.45},{reduced:reduced.matches,manual,fatigue:.12})
   time+=dt
   const level=behaviour.step(manual&&!dt?0:dt,f,{...c,life:manual?0:c.life})
-  if(level){state.face.pose(applied(),behaviour.gaze,level==='full');if(level==='full')state.hood=[2,3].map(k=>state.face.overhang(k));renderer.update();dirty=true}
+  if(level){state.face.pose(applied(),behaviour.gaze,level==='full');if(level==='full'||state.reshaped){state.hood=[2,3].map(k=>state.face.overhang(k));state.reshaped=false}renderer.update();dirty=true}
   state.frame=f;swing(manual?0:dt,f)
 }
 const step=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
@@ -124,7 +125,7 @@ function swing(dt,f){
   for(const up of [1,0])for(const axis of [0,1])[f.right,f.left].forEach((e,i)=>{
     const b=clamp(e.blink),[x,y]=behaviour.gaze[2+i],open=1-b
     // Paupière tombante : les cils sortent sous le pli. Un regard levé ou un arc ouvert n'en est pas une.
-    const hood=clamp(((state.hood?.[i]??0)-1.8-2.6*Math.max(0,y)-1.1*Math.max(0,c.upperArc))*1.15,0,.55)
+    const hood=clamp(((state.hood?.[i]??0)-1.35-2.6*Math.max(0,y)-1.1*Math.max(0,c.upperArc))*1.15,0,.55)
     goal.push(axis?x/.55*(up?.13:.07)*g*open:up?-.84*b+(y/.42*(y<0?.30:.22)*g-hood)*open:y/.42*.10*g*open-.02*b)
   })
   const s=state.lash??=goal.slice(),v=state.lashV??=goal.map(()=>0)

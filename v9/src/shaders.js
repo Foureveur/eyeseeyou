@@ -61,7 +61,7 @@ export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
-uniform vec3 tone;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;
+uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;
 vec2 dhx,dhy;
 vec3 bump(vec3 n,vec3 g){return normalize(n-g+n*dot(n,g));}
 float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
@@ -116,6 +116,8 @@ void main(){
   alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95);
   alb*=1.-cav*.34;
   float rough=mix(.47,.36,oil*sebum)+(mot-.5)*.09;
+  float inner=min(length(P-canthusL),length(P-canthusR))*1e3,moist=1.-smoothstep(.2,2.6,inner);
+  alb=mix(alb,alb*vec3(.97,.70,.66),.62*moist+.24*(1.-smoothstep(1.,7.,inner)));rough=mix(rough,.30,moist);
   float f0=.028,mask=1.;
   if(part>.5){ // dents, gencives, langue
     if(part<1.5){alb=vec3(.62,.55,.43);rough=.2;f0=.045;mask=.35;}else{alb=part<2.5?vec3(.45,.13,.12):vec3(.46,.17,.15);rough=.28;}
@@ -283,7 +285,7 @@ void main(){
   scl*=mix(vec3(.52,.57,.62),vec3(1.),smoothstep(.95,1.22,rim));
   // Caroncule et repli : chair humide, rose, vascularisée, à grain fin.
   float d=in_+.25*(grain(hp*3.)-.5),fleshy=(1.-smoothstep(2.1,4.4,d))*lac.z;fleshy=clamp(fleshy,0.,1.);
-  vec3 pink=mix(vec3(.50,.205,.165),vec3(.60,.36,.32),smoothstep(1.2,4.,d))*(.86+.30*grain(hp*5.+3.));
+  vec3 pink=mix(vec3(.55,.27,.225),vec3(.60,.36,.32),smoothstep(1.2,4.,d))*(.86+.30*grain(hp*5.+3.));
   scl=mix(scl,pink,fleshy);
   float cover=1.-smoothstep(.937,1.074,rim+.019*(grain(H.xy*6.)-.5));
   // --- ombre de la paupière, contact, puis ombre portée réelle
@@ -305,14 +307,14 @@ void main(){
   vec3 sp=window_(r_,N,rough,L)*seen*mix(.10,1.,zone)*gloss.x*power;
   float trail=grain(vec2(H.x*1.1,side*11.)),speck=grain(vec2(H.x*14.+side,2.7*edge.y)),shine=.35+.55*bell((t+.61*L.x*side)/.45)+.23*bell((t-.83)/.18),am=.62+.49*wetness;
   float men=bell((edge.y-am*(.125+.045*trail))/(.034*am+mm*.42));
-  float line=(.03+pow(trail,2.)*(.30+.65*speck))*men*shine+.014*bell(edge.x/.12);
-  float pool=.147*corner*bell((edge.y-.16*am)/(.046*am+.62*mm))*sq(.22+.89*speck);
+  float line=(.03+pow(trail,2.)*(.30+.65*speck))*men*shine*mix(1.,.35,fleshy)+.014*bell(edge.x/.12);
+  float pool=.07*corner*bell((edge.y-.16*am)/(.046*am+.62*mm))*sq(.22+.89*speck);
   // Perles spéculaires sur la caroncule.
   float g=pow(saturate1(dot(normalize(ns+vec3(grain(hp*7.)-.5,grain(hp*7.+5.)-.5,0.)*.35),normalize(L+V))),90.);
   sp+=vec3(1.,.93,.84)*gloss.z*power*((line+pool)*smoothstep(.11,.72,edge.x)+fleshy*g*.30*smoothstep(.03,.38,near));
   // Liseré conjonctival chaud au contact des bords et des commissures.
   float wet=bell((edge.y-.2)/.23)*smoothstep(0.,.42,edge.x);scl=mix(scl,vec3(.50,.25,.21),wet*.55);
-  float tip=.83*exp(-5.*near)*corner;scl=mix(scl,vec3(.30,.095,.075),tip);cover*=1.-tip;
+  float tip=.62*exp(-3.2*near)*corner;scl=mix(scl,vec3(.40,.165,.135),tip);cover*=1.-tip;
   if(viewMode>.5&&viewMode<3.5){scl=vec3(.5);col=mix(vec3(.10),vec3(.32),smoothstep(pupil-.02,pupil+.02,rim));sp*=.3;}
   oDiffuse=vec4(clamp(dif,0.,12.)*(1.-cover),1.);oSpecular=vec4(clamp(sp+col*cover,0.,8.),1.);oAlbedo=vec4(sqrt(clamp(scl,0.,1.)),.55);
 }`

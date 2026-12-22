@@ -2,7 +2,7 @@
 // Une image courante ne recalcule que le tour des yeux. Le visage entier n'est
 // réévalué que si une expression ou la morphologie change.
 
-import {apply,design,lidDefaults,spread} from './lids.js'
+import {apply,drape,design,lidDefaults,spread} from './lids.js'
 
 const types={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array,f4:Float32Array}
 export async function unpack(url){
@@ -184,7 +184,7 @@ export class Face{
     for(const s of [1,-1]){
       const j=E[s>0?2:3],o=([x,y])=>[(j[0]*s*1e3+x)*s,j[1]*1e3+y]
       // Pli palpébral : creux net, tissu préaponévrotique qui surplombe.
-      lines.push([s,[[-10.5,.6],[-7,4.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.52*Math.exp(-((t/.95)**2))+(t>0?.62*Math.exp(-(((t-2.3)/2)**2)):.08*Math.exp(-(((t+1.6)/1.1)**2))),s>0?0:1])
+      lines.push([s,[[-9.2,4],[-6.5,5.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.52*Math.exp(-((t/.95)**2))+(t>0?0:.08*Math.exp(-(((t+1.6)/1.1)**2))),s>0?0:1],[s,[[-9.2,4],[-6.5,5.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>t>0?.62*Math.exp(-(((t-2.3)/2)**2)):0,s>0?5:6])
       // Sillon palpébro-malaire et poche infra-orbitaire.
       lines.push([s,[[-12,-5],[-7,-9],[0,-11.3],[7,-10.6],[12.5,-7.5]].map(o),t=>-.30*Math.exp(-((t/1.5)**2))+.22*Math.exp(-(((t-2.8)/2)**2)),2])
       lines.push([s,[[18.5*s,262],[24.5*s,252],[30*s,241],[33*s,230]],t=>-1.15*Math.exp(-((t/1.9)**2))+.55*Math.exp(-(((t-4)/3)**2)),s>0?3:4])
@@ -201,28 +201,31 @@ export class Face{
         if(best>7)continue
         const a=c[Math.max(0,at-1)],b=c[Math.min(c.length-1,at+1)],tx=b[0]-a[0],ty=b[1]-a[1],l=Math.hypot(tx,ty)
         // Côté positif : au-dessus du pli, ou vers la joue pour le sillon nasogénien.
-        let side=((x-c[at][0])*-ty+(y-c[at][1])*tx)/l*s;if(driver>2)side=-side
+        let side=((x-c[at][0])*-ty+(y-c[at][1])*tx)/l*s;if(driver===3||driver===4)side=-side
         const fade=Math.sin(Math.PI*Math.min(1,Math.max(0,at/48*.94+.03)))**.55,k=profile(Math.sign(side)*best)*fade
         if(Math.abs(k)<.004)continue
         const e=this.normal[v],f=[Math.floor(e/4096)/4095*2-1,e%4096/4095*2-1],n=[f[0],f[1],1-Math.abs(f[0])-Math.abs(f[1])],m=Math.hypot(...n)
         V.push(v);A.push(k*1e-3,driver);N.push(n[0]/m,n[1]/m,n[2]/m)
       }
     }
-    this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(5)}
+    this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(7)}
+    const lid=i=>[0,1,5,6].includes(A[i*2+1]),all=V.map((_,i)=>i);this.folds.lid=all.filter(lid);this.folds.rest=all.filter(i=>!lid(i))
   }
   /** Peau de l'orbite, au niveau fin, et bords à garder hors du globe. */
   setupWarp(){
     this.lid={2:{...lidDefaults},3:{...lidDefaults}}
-    const d=this.data,mark=new Uint8Array(this.total);this.orbit={};this.rims={};this.shapeOf={}
+    const d=this.data,mark=new Uint8Array(this.total);this.orbit={};this.dry={};this.bent={};this.hidden={2:0,3:0};this.rims={};this.shapeOf={}
     for(const side of [2,3]){
       const j=this.joints[side],s=side===2?1:-1,list=[],rim=[]
       for(let v=0;v<this.total;v++){
         const o=v*4,u=(d[o]-j[0])*s*1e3,y=(d[o+1]-j[1])*1e3,z=(d[o+2]-j[2])*1e3
-        if(this.masks[v*16+13]>10||z<-4||u<-24||u>29||y<-18||y>15)continue
+        if(this.masks[v*16+13]>10||z<(u>14?-14:-4)||u<-29||u>29||y<-18||y>21)continue
         list.push(v);mark[v]=1
         const l=Math.hypot(u,y,z);if(z>.5&&l>this.radius*1e3-.02&&l<this.radius*1e3+4&&Math.hypot(u,y)<19)rim.push(v)
       }
-      this.orbit[side]=Uint32Array.from(list);this.rims[side]=Uint32Array.from(rim)
+      // Peau (255) ou doublure muqueuse (0) : seule la peau suit la membrane jusque sous un repli.
+      this.dry[side]=Uint8Array.from(list,v=>Math.max(0,Math.min(255,(70-this.masks[v*16+4])*6)))
+      this.orbit[side]=Uint32Array.from(list);this.bent[side]=new Float32Array(list.length*3);this.rims[side]=Uint32Array.from(rim)
     }
     // Les normales de toute l'orbite suivent la déformation, même en mise à jour partielle.
     const faces=new Set(this.nFaces),verts=new Uint8Array(this.total);for(const v of this.nVerts)verts[v]=1
@@ -235,8 +238,13 @@ export class Face{
     if(!this.orbit)return
     const d=this.data,R=this.radius
     for(const side of [2,3]){
-      const j=this.joints[side],s=side===2?1:-1,g=gaze?.[side]??[0,0,1]
-      apply(d,this.orbit[side],j,s,R*1e3,design(this.margins(side),this.lid[side]))
+      const j=this.joints[side],s=side===2?1:-1
+      const D=design(this.margins(side),this.lid[side])
+      apply(d,this.orbit[side],j,s,R*1e3,D);this.hidden[side]=drape(d,this.orbit[side],j,s,R*1e3,D,this.lid[side].full,this.dry[side],this.bent[side])
+    }
+    this.creases()
+    for(const side of [2,3]){
+      const j=this.joints[side],g=gaze?.[side]??[0,0,1]
       // Dernière passe de contact : la cornée soulève la paupière qui la recouvre.
       const list=this.rims[side]
       for(let i=0;i<list.length;i++){
@@ -246,16 +254,19 @@ export class Face{
       }
     }
   }
+  /** Plis des paupières, posés après la membrane pour rester indépendants du bourrelet. */
+  creases(){const {folds:f,data:d}=this,g=f.gain;for(const i of f.lid){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}}
   applyFolds(w){
     const {folds:f,index:x,data:d}=this;if(!f)return
     const [lid,bag,naso]=this.foldAmount
     const g=f.gain,W=(n,s)=>Math.max(0,w[x[n+s]]||0)
     ;['l','r'].forEach((s,i)=>{
       g[i]=lid*Math.max(.12,1-.85*Math.min(1,W('eyes_closed_',s))-.55*W('eyes_look_down_',s)+.25*W('upper_lid_raiser_',s))
+      g[5+i]=g[i]*Math.min(1,this.lid?.[2+i].full??1)
       g[3+i]=naso*Math.min(1.3,.16+1.5*W('lip_corner_puller_',s)+.9*W('nose_wrinkler_',s)+.6*W('upper_lip_raiser_',s)+.5*W('cheek_raiser_',s))
     })
     g[2]=bag*(.7+.5*(W('cheek_raiser_','l')+W('cheek_raiser_','r')))
-    for(let i=0;i<f.v.length;i++){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
+    for(const i of f.rest){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
   }
   setIdentity(identity,coeffs){
     const n=this.neutral;n.set(this.pack.arrays.position)
@@ -338,6 +349,13 @@ export class Face{
       nacc[a*3]+=x;nacc[a*3+1]+=y;nacc[a*3+2]+=z;nacc[b*3]+=x;nacc[b*3+1]+=y;nacc[b*3+2]+=z
       nacc[c*3]+=x;nacc[c*3+1]+=y;nacc[c*3+2]+=z;nacc[d*3]+=x;nacc[d*3+1]+=y;nacc[d*3+2]+=z
     }
+    // Repli aplati : la pente de la membrane remplace celle des faces retournées.
+    if(this.orbit)for(const side of [2,3]){
+      const list=this.orbit[side],b=this.bent[side]
+      for(let n=0;n<list.length;n++){const k=b[n*3+2];if(!k)continue
+        const o=list[n]*3,l=Math.hypot(nacc[o],nacc[o+1],nacc[o+2])||1e-20,x=b[n*3],y=b[n*3+1],e=l*Math.min(1,k*1.4)/Math.hypot(x,y,1),q=1-Math.min(1,k*1.4)
+        nacc[o]=nacc[o]*q+x*e;nacc[o+1]=nacc[o+1]*q+y*e;nacc[o+2]=nacc[o+2]*q+e}
+    }
     for(let i=0;i<verts.length;i++){
       const v=verts[i],o=v*3,x=nacc[o],y=nacc[o+1],z=nacc[o+2],s=1/(Math.abs(x)+Math.abs(y)+Math.abs(z)+1e-20)
       let u=x*s,w=y*s
@@ -357,7 +375,7 @@ export class Face{
     }
     if(!edge.length||!skin.length)return 0
     const top=a=>a.sort((x,y)=>x-y)[Math.floor(a.length*.95)]
-    return top(skin)-top(edge)
+    return top(skin)-top(edge)+7*this.hidden[side]
   }
   margins(side){
     const ring=this.rings[side===2?'L':'R'],j=this.joints[side],d=this.data,n=ring.length

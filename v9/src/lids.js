@@ -1,7 +1,7 @@
 // Dessin de la fente palpébrale, appliqué au maillage fin après l'expression.
 // Les réglages déplacent les bords libres réels : une paupière close le reste, quel que soit le dessin.
 // Repère de travail : millimètres autour du centre du globe, u > 0 vers la tempe.
-export const lidDefaults={width:0,tilt:0,upperArc:0,lowerArc:0,peak:0,nasalTaper:0,temporalTaper:0,caruncle:1}
+export const lidDefaults={width:0,tilt:0,upperArc:0,lowerArc:0,peak:0,nasalTaper:0,temporalTaper:0,caruncle:1,full:.35}
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),step=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
 
 /** Support de la conjonctive : le globe, prolongé sans cassure sous les commissures (V5.15). */
@@ -27,7 +27,7 @@ export function design(raw,p){
     const v=u-nasal*clamp((u+1)/(x0+1))**2.3-0+temporal*b*b
     const chord=clamp(yn+(yt-yn)*t,m[i*2+1],m[i*2]),up=m[i*2]-chord,lo=m[i*2+1]-chord
     // Les bords bruts finissent en ellipse. Ce facteur en fait une amande, avec un lac nasal arrondi.
-    const kn=Math.max(.60-.46*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
+    const kn=Math.max(.30-.18*p.nasalTaper,taper(t/(.24+.12*p.nasalTaper))),kt=taper((1-t)/(.30+.2*p.temporalTaper))
     const k=kn*kt,s=Math.sin(Math.PI*t),skew=1+p.peak*.30*(.5-t)*2*s
     const open=clamp(gap(i)/4)
     out[i*2]=chord+up*k*(1+.24*p.upperArc*s)*skew-m[i*2]
@@ -63,4 +63,77 @@ export function apply(d,list,joint,s,R,D){
     const was=shell(R,u*u+y*y),near=1-step(1.5,9,z-was),Z=z+(shell(R,X*X+Y*Y)+bed(X)-bed(u)-was)*near*Math.max(ex,ey)*side
     d[o]=jx+X*s*1e-3;d[o+1]=jy+Y*1e-3;d[o+2]=jz+Z*1e-3
   }
+}
+
+// Grille de 1 mm autour de l'orbite, pour tendre la peau entre le bord libre, le nez et le sourcil.
+const GX=-27,GY=-13,GW=54,GH=34,GN=GW*GH
+const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),busy=new Uint8Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
+const read=(g,x,y)=>{const i=clamp(Math.floor(x),0,GW-2),j=clamp(Math.floor(y),0,GH-2),a=clamp(x-i),b=clamp(y-j),o=j*GW+i;return (g[o]*(1-a)+g[o+1]*a)*(1-b)+(g[o+GW]*(1-a)+g[o+GW+1]*a)*b}
+/** Lecture en B-spline quadratique : la pente reste continue, l'éclairage ne montre pas la grille. */
+const smooth=(g,x,y)=>{
+  const i=clamp(Math.round(x),1,GW-2),j=clamp(Math.round(y),1,GH-2),a=x-i,b=y-j,o=j*GW+i
+  const X=[.5*(.5-a)**2,.75-a*a,.5*(.5+a)**2],Y=[.5*(.5-b)**2,.75-b*b,.5*(.5+b)**2];let r=0
+  for(let n=0;n<3;n++){const q=o+(n-1)*GW;r+=Y[n]*(g[q-1]*X[0]+g[q]*X[1]+g[q+1]*X[2])}
+  return r
+}
+/**
+ * Membrane de l'orbite. `full` : relief du tissu au-dessus de l'œil (1 : anatomique, 0 : peau tendue).
+ * Autour du canthus interne, la peau est toujours tendue : le raccord nez-paupières ne garde ni trou ni arête.
+ */
+export function drape(d,list,joint,s,R,D,full,skin,bent){
+  const [jx,jy,jz]=joint,{raw:m,dy,dx,x0,x1}=D,L=x1-x0,C=[]
+  for(let i=0;i<N;i++){const x=x0+L*spread[i]+dx[i];C.push([x,m[i*2]+dy[i*2],m[i*2+1]+dy[i*2+1]])}
+  const tip=[C[0][0],(C[0][1]+C[0][2])/2]
+  // Couche visible seulement : la doublure des paupières passe derrière.
+  top_.fill(-99);low_.fill(99);Z0.fill(0);W0.fill(0)
+  for(let pass=0;pass<2;pass++)for(let n=0;n<list.length;n++){
+    const o=list[n]*4,x=(d[o]-jx)*s*1e3-GX,y=(d[o+1]-jy)*1e3-GY,z=(d[o+2]-jz)*1e3
+    if(x<0||y<0||x>=GW-1||y>=GH-1)continue
+    const i=x|0,j=y|0,a=x-i,b=y-j,q=j*GW+i
+    if(!pass){const r=Math.round(y)*GW+Math.round(x);if(z>top_[r])top_[r]=z;if(skin[n]>200&&z<low_[r])low_[r]=z;continue}
+    if(z<top_[Math.round(y)*GW+Math.round(x)]-1.6)continue
+    const put=(k,w)=>{Z0[k]+=z*w;W0[k]+=w};put(q,(1-a)*(1-b));put(q+1,a*(1-b));put(q+GW,(1-a)*b);put(q+GW+1,a*b)
+  }
+  // Distance au bord libre, semée segment par segment : au-delà de 4 mm elle ne sert plus.
+  far.fill(16)
+  for(let k=0;k<N-1;k++)for(let c=1;c<3;c++){
+    const A=C[k],B=C[k+1],ex=B[0]-A[0],ey=B[c]-A[c],l=ex*ex+ey*ey+1e-9
+    const i0=clamp(Math.ceil(Math.min(A[0],B[0])-4-GX),0,GW),i1=clamp(Math.floor(Math.max(A[0],B[0])+5-GX),0,GW),j0=clamp(Math.ceil(Math.min(A[c],B[c])-4-GY),0,GH),j1=clamp(Math.floor(Math.max(A[c],B[c])+5-GY),0,GH)
+    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const x=i+GX-A[0],y=j+GY-A[c],t=clamp((x*ex+y*ey)/l),e=(x-ex*t)**2+(y-ey*t)**2,q=j*GW+i;if(e<far[q])far[q]=e}
+  }
+  let cells=0,hidden=0,seen=1e-6
+  for(let i=0;i<GW;i++){const x=i+GX
+    let u=null,l=null;for(let k=0;k<N-1;k++){const A=C[k],B=C[k+1];if(x>=A[0]&&x<B[0]){const t=(x-A[0])/(B[0]-A[0]);u=A[1]+(B[1]-A[1])*t;l=A[2]+(B[2]-A[2])*t;break}}
+    const mid=u!==null?(u+l)/2:x<tip[0]?tip[1]:(C[N-1][1]+C[N-1][2])/2
+  for(let j=0;j<GH;j++){
+    const q=j*GW+i,y=j+GY,best=far[q],inside=u!==null&&y<u&&y>l,above=y>mid
+    const D1=inside?0:Math.sqrt(best),r=Math.hypot(x-tip[0],y-tip[1])
+    const up=above?step(-20,-15,x)*(1-step(8,21,x))*(1-step(7,19.5,y)):0
+    // Même raccord au coin externe, en laissant vivre un pli volontaire au-dessus de lui.
+    const oy=(C[N-1][1]+C[N-1][2])/2,outer=(1-step(3.5,9,Math.hypot(x-C[N-1][0],y-oy)))*(1-step(22,25.5,x))*(1-.7*Math.min(1,full)*step(.5,4,y-oy))
+    const inner=(1-step(4.5,10.5,r))*step(-26,-22,x),near=Math.max(inner,outer)
+    M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(near,1-full)*Math.max(near,up)+(full>1?(1-full)*up*(1-near):0))
+    // Peau repliée sur elle-même : plusieurs couches dans la même case.
+    fold_[q]=step(1.2,2.6,top_[q]-low_[q]);M0[q]=Math.max(M0[q],.5*fold_[q]*up*step(.5,2.6,D1))
+    if(Math.abs(x)<7&&above&&D1<3){hidden+=fold_[q];seen++}
+    floor_[q]=shell(R,x*x+y*y)+bed(x)+.35+1.15*step(0,3.5,D1)+(above?0:.6*outer)
+    busy[q]=W0[q]>.05?(D1>.5&&(near>0||up>0)?1:0):2
+    H0[q]=W0[q]>.05?Z0[q]/W0[q]:floor_[q];Z0[q]=H0[q]
+    if(busy[q]&&i&&j&&i<GW-1&&j<GH-1)todo[cells++]=q
+  }}
+  // Membrane harmonique avec obstacle : elle s'appuie sur le globe et se tend jusqu'au front et au nez.
+  for(let k=0;k<44;k++)for(let n=0;n<cells;n++){
+    const q=todo[n],h=H0[q];let v=h+((H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4-h)*(k<40?1.7:1)
+    if(busy[q]===1&&v<floor_[q])v=floor_[q];H0[q]=v
+  }
+  for(let n=0;n<list.length;n++){
+    const o=list[n]*4,x=(d[o]-jx)*s*1e3-GX,y=(d[o+1]-jy)*1e3-GY
+    if(x<0||y<0||x>=GW-1||y>=GH-1)continue
+    const m=read(M0,x,y);bent[n*3+2]=0;if(!m)continue
+    // Une peau repliée garde ses couches dans l'ordre : le dessous reste dessous, en plus serré.
+    const z=(d[o+2]-jz)*1e3,deep=Math.max(0,read(Z0,x,y)-z);d[o+2]+=(smooth(H0,x,y)-.4*deep-z)*m*Math.max(skin[n]/255,1-step(1.2,2.6,deep))*1e-3
+    const w=Math.min(1,m*5)*Math.max(read(fold_,x,y),deep>.8?1:0)*skin[n]/255
+    if(w>.02){bent[n*3]=(smooth(H0,x-.5,y)-smooth(H0,x+.5,y))*s;bent[n*3+1]=smooth(H0,x,y-.5)-smooth(H0,x,y+.5);bent[n*3+2]=w}
+  }
+  return hidden/seen
 }

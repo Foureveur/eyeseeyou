@@ -133,10 +133,10 @@ export function grow(face,seed=9){
       for(let i=0;i<count;i++){
         let t=(i+r())/count*1.74-.775;const vigor=Math.sqrt(Math.max(.02,1-((t-.155)/1.03)**2))
         if(r()<.29){comb=(r()-.5)*.37;curl=.18+r()*.42}
-        const angle=comb+(r()-.5)*.21,cover=step(-.80,-.40,t)*(1-.35*step(.84,1,t))
+        const angle=comb+(r()-.5)*.21,cover=step(-.66,-.26,t)*(1-.35*step(.84,1,t))
         let len=(.42+.58*vigor)*(.33+.74*r())*(up?6.7:3.5)
         if(!up){if(i>=stop){stop=i+1+Math.floor(r()*5);centre=t+(stop-i-1)*.84/count;size=.59+.59*r()};t+=.45*(centre-t);len*=size}
-        if(r()>.15+cover)continue
+        if(t<-.66||r()>.15+cover)continue
         const row=(r()-.48)*.35,u=(t*.5+.5)*L,k=Math.max(0,Math.min(22.999,Math.acos(Math.max(-1,Math.min(1,1-2*u/L)))/Math.PI*23)),q=Math.floor(k),e=up?0:1
         const y=m.table[q*2+e]*(1-k+q)+m.table[q*2+2+e]*(k-q),off=(up?.06:.30)+Math.max(0,row)*(up?1:1.6)
         let hit=null;for(let o=off;!hit&&o<2.2;o+=.2)hit=project(j[0]+(m.x0+u)*sx*1e-3,j[1]+(y+(up?o:-o))*1e-3)
