@@ -3,8 +3,10 @@ import {readFile} from 'node:fs/promises'
 import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
 import {sculptKeys} from '../src/sculpt.js'
+import {rotation} from '../src/render.js'
 import {muscles} from '../src/camera.js'
 import {Behaviour} from '../src/behaviour.js'
+import {SPAN,aim,binocular,distanceOf,gazeDefaults,locate} from '../src/gaze.js'
 import {Presence} from '../../src/presence/index.js'
 import {Hair,hairDefaults,hairStyles,POINTS} from '../src/hair.js'
 globalThis.fetch=async u=>{const b=await readFile(u);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
@@ -43,7 +45,7 @@ ok('cheveux hors de la peau',sunk/(combs.length*mane.roots.length*30)<.002,`${su
 // Miroir et présence : chaque muscle commandé existe, et une minute de vie reste finie et mesurée.
 const lost=muscles.filter(n=>!(n in face.index));ok('muscles du miroir',!lost.length,lost.join(' ')||`${muscles.length} commandes`)
 {
-  const E=new Presence({seed:7}),B=new Behaviour(face),c={mood:'neutre',intensity:1,life:1,react:1,posture:1,breathing:1,headFollow:.3,opening:.55,asym:.7,echo:.7,mirrorGain:1,mirrorMouth:1,mirrorBrows:1,mirrorEyes:1,mirrorHead:1,mirrorSmooth:.25,mouthOpen:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0}
+  const E=new Presence({seed:7}),B=new Behaviour(face),c={mood:'neutre',intensity:1,life:1,react:1,posture:1,breathing:1,headFollow:.3,...gazeDefaults,opening:.55,asym:.7,echo:.7,mirrorGain:1,mirrorMouth:1,mirrorBrows:1,mirrorEyes:1,mirrorHead:1,mirrorSmooth:.25,mouthOpen:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0}
   const e={x:.5,y:0,blink:0,wide:0,squint:0},sample={w:Object.fromEntries(muscles.map(n=>[n,.5])),head:{yaw:.4,pitch:.1,roll:.1,tx:5,ty:0,tz:0},eyes:{left:e,right:e}}
   let sane=true,turn=0,held=0;for(let i=0;i<3600;i++){
     const t=i/60,f=E.step(1/60,{target:t>4&&t<30?{kind:'face',x:.2,y:0,near:.4,confidence:1,revision:1}:null,light:.45},{personality:'curious'})
@@ -52,5 +54,23 @@ const lost=muscles.filter(n=>!(n in face.index));ok('muscles du miroir',!lost.le
     if(t<40)turn=Math.max(turn,Math.abs(B.out.yaw));if(i===49*60)held=B.out.yaw
   }
   ok('présence et miroir',sane&&turn<.25&&Math.abs(held-.4)<.02&&B.blend===0,`tête au repos ${(turn*57.3).toFixed(1)}° max, miroir ${(held*57.3).toFixed(1)}° pour 22,9°`)
+}
+// Regard : les deux axes visuels se croisent sur la cible, où qu'elle soit et quelle que soit la pose de la tête.
+{
+  let miss=0,near=0,far=0;const mid=[0,1,2].map(i=>(face.joints[2][i]+face.joints[3][i])/2)
+  for(let k=0;k<400;k++){
+    const h={yaw:(rnd()-.5)*.6,pitch:(rnd()-.5)*.4,roll:(rnd()-.5)*.4,x:(rnd()-.5)*.02,y:0,z:0},D=.18+rnd()*1.2,look=[(rnd()-.5)*.9,(rnd()-.5)*.6]
+    const {out,point}=binocular(face.joints,h,look,D,{...gazeDefaults,kappa:0}),m=rotation(h.yaw,h.pitch,h.roll,face.joints[1],[h.x,h.y,h.z]).m4
+    for(const s of [2,3]){
+      const [y,p]=out[s],d=[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],tr=(v,w)=>[0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]+w*m[12+i]),D3=tr(d,0),e=tr(face.joints[s],1),v=point.map((x,i)=>x-e[i]),t=v[0]*D3[0]+v[1]*D3[1]+v[2]*D3[2]
+      miss=Math.max(miss,Math.hypot(...v.map((x,i)=>x-D3[i]*t)))
+    }
+  }
+  const flat={yaw:0,pitch:0,roll:0,x:0,y:0,z:0},toe=D=>{const o=binocular(face.joints,flat,[0,0],D,gazeDefaults).out;return (o[3][0]-o[2][0])*57.3};near=toe(.15);far=toe(2)
+  const a=aim([.1,.05,mid[2]+.5],mid),back=distanceOf(a.near),R=Math.hypot(.1-mid[0],.05-mid[1],.5)
+  ok('convergence sur un point',miss<1e-6&&Math.abs(back-R)<1e-3,`écart ${(miss*1e3).toFixed(4)} mm · axes à 15 cm ${near.toFixed(1)}°, à 2 m ${far.toFixed(1)}°`)
+  // Personne synthétique : 6 cm à droite, 3 cm plus bas que la webcam, à 60 cm.
+  const M=[],put=(i,x,y,z=.6)=>M[i]={x:.5-x/z/1.2,y:.5-y/z/(1.2/(4/3)),z:0};put(33,.0155-.0+.089,-.03);put(263,.0155,-.03);put(168,.06,-.03);put(13,.06,-.1)
+  const w=locate(M,null,4/3);ok('position de la personne',Math.hypot(w.x-.06,w.y+.03,w.z-.6)<.005,[w.x,w.y,w.z].map(v=>(v*100).toFixed(1)).join(' ')+' cm')
 }
 process.exit(fail.length?1:0)

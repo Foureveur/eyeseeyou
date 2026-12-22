@@ -65,10 +65,28 @@ uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle
 // Même formule que hairline() dans hair.js.
 float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
 // Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
-uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;
+uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;uniform float lipWear;
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 // Fissures verticales des lèvres, q en millimètres.
+// Cellules : écart au joint le plus proche, et tirage propre à la cellule.
+vec2 cells(vec2 p){
+  vec2 i=floor(p),f=p-i;float a=9.,b=9.,id=0.;
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(x,y),k=i+o,d=o+.5+.42*sin(6.283*vec2(hash(k),hash(k+37.7)))-f;float r=dot(d,d);if(r<a){b=a;a=r;id=hash(k+11.3);}else b=min(b,r);}
+  return vec2(sqrt(b)-sqrt(a),id);
+}
+/** Peaux sèches : lamelles pâles, par zones, au bord relevé. x : présence, y : relief. */
+vec2 flake(vec2 q){
+  float zone=smoothstep(.80-.34*lipWear,1.02-.34*lipWear,vn(q*vec2(.26,.40)+21.)*.7+vn(q*vec2(.9,.8)+3.)*.42);if(zone<.01)return vec2(0);
+  vec2 w=q+vec2(vn(q*1.3)-.5,vn(q*1.3+40.)-.5)*1.5+vec2(vn(q*4.1+9.)-.5,vn(q*4.1+70.)-.5)*.55,c=cells(w*vec2(.95,.62));
+  float on=zone*smoothstep(.52,.70,c.y),r=c.x+.22*(vn(q*6.)-.5);return vec2(on*smoothstep(.06,.34,r),on*smoothstep(.05,.18,r)*(1.-.8*smoothstep(.16,.50,r)));
+}
 float fissure(vec2 q){q.x+=1.5*vn(q*vec2(.3,.42));float a=1.-abs(2.*vn(vec2(q.x*.85,q.y*.16))-1.),b=1.-abs(2.*vn(vec2(q.x*2.1+9.,q.y*.30))-1.);float w=.35+.9*vn(q*vec2(.22,.11)+3.);return (pow(a,6.)*.55+pow(b,4.)*.35)*w;}
+/** Relief des lèvres : ridules, coussinets irréguliers séparés par des sillons qui bifurquent, puis peaux sèches. */
+float lipRelief(vec2 q){
+  vec2 w=q+vec2(1.1*(vn(q*vec2(.55,.7))-.5)+.5*(vn(q*1.9)-.5),1.6*(vn(q*vec2(.4,.5)+5.)-.5));
+  float big=1.-smoothstep(.0,.26,cells(w*vec2(.62,.27)).x),small=1.-smoothstep(.0,.30,cells(w*vec2(1.35,.72)+8.).x);
+  float k=.35+1.1*vn(q*vec2(.30,.24)+13.);return fissure(q)*.62+(big*.62+small*.30)*k*(.45+.75*lipWear)-flake(q).y*.55*lipWear;
+}
 float papilla(vec2 q){return vn(q*2.6)*.6+vn(q*5.3)*.4;}
 // Part du ciel de la pièce vue par l'ouverture des lèvres.
 float through(vec3 p,vec3 n){
@@ -82,7 +100,7 @@ float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
 float V_(float nl,float nv,float a){return .5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5);}
 void main(){
   vec3 n0=normalize(N),V=normalize(eye-P);
-  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.20,.86,a0.w+.10*(vn(st*470.*vec2(.7,.6))-.5)+.05*(vn(st*470.*2.3)-.5)),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
+  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.20,.86,a0.w+(.10+.13*lipWear)*(vn(st*470.*vec2(.7,.6))-.5)+(.05+.11*lipWear)*(vn(st*470.*2.3)-.5)+.12*lipWear*(vn(st*470.*vec2(.19,.23)+4.)-.5)),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
   // Gradient de surface à partir des dérivées d'UV : aucune tangente à stocker.
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
@@ -115,7 +133,7 @@ void main(){
     mot=mix(d1.b,d2.b,.5);
   }
   if(lips>.02&&wet<.9){
-    vec2 q=st*470.;float e=.06,h=fissure(q);vec2 dl=vec2(fissure(q+vec2(e,0))-h,fissure(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips;
+    vec2 q=st*470.;float e=.06,h=lipRelief(q);vec2 dl=vec2(lipRelief(q+vec2(e,0))-h,lipRelief(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips;
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;crease=max(crease,h*.75*lips*min(1.,lipMat.w));
   }else if(part>1.5){
     vec2 q=st*470.;float e=.05,k=(part>2.5?.00007:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
@@ -143,8 +161,16 @@ void main(){
   float high=smoothstep(.10,-.45,n0.y),blot=vn(st*470.*vec2(.42,.30))*.6+vn(st*470.*vec2(1.3,.8)+7.)*.4;
   lipc*=mix(vec3(1.07,1.05,1.04),vec3(.86,.77,.77),high);
   lipc=mix(lipc*vec3(1.04,1.13,1.11),lipc*vec3(.96,.82,.83),blot);
+  // Couleur inégale : sang par zones, bord pâli, coussinets de teintes voisines, petites taches brunes.
+  vec2 lq=st*470.;float patchy=vn(lq*vec2(.16,.22)+31.)*.65+vn(lq*vec2(.55,.5)+17.)*.35,edge=1.-smoothstep(.25,.95,lips),tint=lips>.02?cells(lq*vec2(.62,.27)+.4).y:0.;
+  lipc*=mix(vec3(1),mix(vec3(1.07,1.20,1.17),vec3(.86,.66,.68),smoothstep(.25,.72,patchy))*(.93+.14*tint),min(1.2,.35+.75*lipWear));
+  lipc=mix(lipc,tone*vec3(.90,.72,.66),edge*min(.75,.22+.45*lipWear));
+  lipc*=mix(vec3(1),vec3(.74,.62,.56),smoothstep(.72,.86,vn(lq*vec2(1.7,1.4)+9.))*.55*min(1.,lipWear));
+  vec2 dry=lips>.02&&lipWear>.01?flake(lq)*min(1.,lipWear*1.3):vec2(0);
+  lipc=mix(lipc,mix(lipc,tone,.5)*1.12+.02,dry.x*.42);
   float vermil=lips*clamp(.88*min(lipMat.x,1.)+.10,0.,1.);
   alb=mix(alb,lipc*(.80+.40*mot)*(1.-.36*crease),vermil*smoothstep(-.1,.75,lips+.25*(blot-.5)));
+  alb*=mix(vec3(1),vec3(.62,.30,.30),lips*smoothstep(.62,1.05,crease)*clamp(lipWear-.35,0.,1.)); // gerçures
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
   // Sous une chevelure, le cuir prend la teinte des cheveux : aucun trou clair entre les mèches.
@@ -167,7 +193,7 @@ void main(){
   }else if(wet>.02){
     float w=smoothstep(.15,.95,wet);alb=mix(alb,mix(vec3(.60,.27,.23),tone*vec3(.9,.55,.5),.35),w*.85);rough=mix(rough,.17,w);f0=mix(f0,.035,w);n=normalize(mix(n,n0,w*.7));
   }
-  rough=mix(rough,mix(.48,.25,clamp(lipMat.z+.45*(1.-smoothstep(.2,.95,a0.x)),0.,1.))+.10*(blot-.5),lips);
+  rough=mix(rough,mix(.48,.25,clamp(lipMat.z+.45*(1.-smoothstep(.2,.95,a0.x)),0.,1.))+(.10+.14*lipWear)*(patchy-.5)+.10*lipWear+.22*dry.x+.14*lipWear*(tint-.5),lips);
   alb*=1.-nostril*.72;
   vec3 L=keyDir;float sh=shadow(P,n0);
   float nl=dot(nd,L);

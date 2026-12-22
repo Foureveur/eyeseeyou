@@ -82,8 +82,8 @@ export function apply(d,list,joint,s,R,D){
 }
 
 // Grille de 1 mm autour de l'orbite, pour tendre la peau entre le bord libre, le nez et le sourcil.
-const GX=-27,GY=-13,GW=54,GH=34,GN=GW*GH
-const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),busy=new Uint8Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
+const GX=-34,GY=-22,GW=61,GH=43,GN=GW*GH
+const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),busy=new Uint8Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),soft=new Uint16Array(GN),wide=new Float32Array(GN),swap=new Float32Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
 const read=(g,x,y)=>{const i=clamp(Math.floor(x),0,GW-2),j=clamp(Math.floor(y),0,GH-2),a=clamp(x-i),b=clamp(y-j),o=j*GW+i;return (g[o]*(1-a)+g[o+1]*a)*(1-b)+(g[o+GW]*(1-a)+g[o+GW+1]*a)*b}
 /** Lecture en B-spline quadratique : la pente reste continue, l'éclairage ne montre pas la grille. */
 const smooth=(g,x,y)=>{
@@ -117,7 +117,7 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     const i0=clamp(Math.ceil(Math.min(A[0],B[0])-4-GX),0,GW),i1=clamp(Math.floor(Math.max(A[0],B[0])+5-GX),0,GW),j0=clamp(Math.ceil(Math.min(A[c],B[c])-4-GY),0,GH),j1=clamp(Math.floor(Math.max(A[c],B[c])+5-GY),0,GH)
     for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const x=i+GX-A[0],y=j+GY-A[c],t=clamp((x*ex+y*ey)/l),e=(x-ex*t)**2+(y-ey*t)**2,q=j*GW+i;if(e<far[q])far[q]=e}
   }
-  let cells=0,hidden=0,seen=1e-6
+  let cells=0,softs=0,hidden=0,seen=1e-6
   for(let i=0;i<GW;i++){const x=i+GX
     let u=null,l=null;for(let k=0;k<N-1;k++){const A=C[k],B=C[k+1];if(x>=A[0]&&x<B[0]){const t=(x-A[0])/(B[0]-A[0]);u=A[1]+(B[1]-A[1])*t;l=A[2]+(B[2]-A[2])*t;break}}
     const mid=u!==null?(u+l)/2:x<tip[0]?tip[1]:(C[N-1][1]+C[N-1][2])/2
@@ -127,8 +127,10 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     const up=above?step(-20,-15,x)*(1-step(8,21,x))*(1-step(7,19.5,y)):0
     // Même raccord au coin externe, en laissant vivre un pli volontaire au-dessus de lui.
     const oy=(C[N-1][1]+C[N-1][2])/2,outer=(1-step(3.5,9,Math.hypot(x-C[N-1][0],y-oy)))*(1-step(22,25.5,x))*(1-.7*Math.min(1,full)*step(.5,4,y-oy))
-    const inner=(1-step(4.5,10.5,r))*step(-26,-22,x),near=Math.max(inner,.45*outer)
-    M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(near,1-full)*Math.max(near,up)+(full>1?(1-full)*up*(1-near):0))
+    const inner=(1-step(4.5,10.5,r))*step(-27,-22,x),near=Math.max(inner,.45*outer)
+    // Plus loin que la membrane, vers le nez : une zone où sa pente rejoint celle de la peau, sans arête.
+    const melt=(1-step(7,17,Math.hypot((x-tip[0]+2)*(x>tip[0]-2?.8:1),y-tip[1])))*step(-33,-28,x)*step(-21,-17,y)*(1-step(0,11,x-tip[0])),hold=Math.max(near,melt)
+    M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(hold,1-full)*Math.max(hold,up)+(full>1?(1-full)*up*(1-hold):0))
     // Peau repliée sur elle-même : plusieurs couches dans la même case.
     fold_[q]=step(1.2,2.6,top_[q]-low_[q]);M0[q]=Math.max(M0[q],.5*fold_[q]*up*step(.5,2.6,D1))
     if(Math.abs(x)<7&&above&&D1<3){hidden+=fold_[q];seen++}
@@ -136,11 +138,17 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     busy[q]=W0[q]>.05?(D1>.5&&(near>0||up>0)?1:0):2
     H0[q]=W0[q]>.05?Z0[q]/W0[q]:floor_[q];Z0[q]=H0[q]
     if(busy[q]&&i&&j&&i<GW-1&&j<GH-1)todo[cells++]=q
+    if(melt>.01&&D1>.7&&W0[q]>.05&&i&&j&&i<GW-1&&j<GH-1){wide[softs]=Math.min(1,melt*1.6);soft[softs++]=q}
   }}
   // Membrane harmonique avec obstacle : elle s'appuie sur le globe et se tend jusqu'au front et au nez.
   for(let k=0;k<44;k++)for(let n=0;n<cells;n++){
     const q=todo[n],h=H0[q];let v=h+((H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4-h)*(k<40?1.7:1)
     if(busy[q]===1&&v<floor_[q])v=floor_[q];H0[q]=v
+  }
+  // Fondu de la pente : diffusion sur environ 3 mm, tenue par le bord des paupières et par le nez.
+  for(let k=0;k<18;k++){
+    for(let n=0;n<softs;n++){const q=soft[n];swap[n]=(H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4}
+    for(let n=0;n<softs;n++){const q=soft[n];H0[q]+=(swap[n]-H0[q])*wide[n]}
   }
   for(let n=0;n<list.length;n++){
     const o=list[n]*4,x=(d[o]-jx)*s*1e3-GX,y=(d[o+1]-jy)*1e3-GY

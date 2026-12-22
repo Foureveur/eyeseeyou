@@ -121,7 +121,9 @@ function coordinate(left,right,axis,limit){
     return
   }
   const mean=(a*left[axis]+b*right[axis])/(a+b)
-  const delta=limit*Math.tanh((left[axis]-right[axis])*.4/limit)*Math.min(a,b)
+  // V9 : un écart net entre les deux yeux est un vrai louchage. Le bruit de mesure, lui, reste filtré.
+  const gap=left[axis]-right[axis],real=limit>.1?gap*gap/(gap*gap+.03):.4
+  const delta=limit*Math.tanh(gap*real/limit)*Math.min(a,b)
   left[axis]=clamp(mean+delta/2,-1,1)
   right[axis]=clamp(mean-delta/2,-1,1)
 }
@@ -157,7 +159,7 @@ export function createEyeTracking(){
         else target[side]=solve(eye,refs[side],gain,finesse,view)
       }
       if(progress>=1&&lastFace!=null){
-        coordinate(target.left,target.right,'x',.12)
+        coordinate(target.left,target.right,'x',.9)
         coordinate(target.left,target.right,'y',.045)
         const tau=Number.isFinite(smoothing)?clamp(smoothing,0,400):55
         for(const side in state){

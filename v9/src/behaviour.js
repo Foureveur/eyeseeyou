@@ -1,5 +1,6 @@
 // Du cerveau (src/presence, inchangé depuis la V5) vers l'anatomie : paupières, sourcils,
 // joues et tête. Les poids sont ceux des expressions OpenXR livrées avec GNM.
+import {SPAN,binocular,distanceOf} from './gaze.js'
 const pair=o=>Object.entries(o).flatMap(([k,v])=>[[k+'_l',v],[k+'_r',v]])
 const mix=(both,one={})=>Object.fromEntries([...pair(both),...Object.entries(one)])
 export const moods={
@@ -105,7 +106,9 @@ export class Behaviour{
     if(c.funnel)for(const q of ['lb','lt','rb','rt'])add('lip_funneler_'+q,c.funnel*.8)
     // La tête prend une part du regard, avec retard. Les yeux compensent.
     const share=c.headFollow,hk=dt>0?1-Math.exp(-dt/.42):1
-    this.head.yaw+=((f.x*28*share)*rad-this.head.yaw)*hk;this.head.pitch+=((f.y*20*share*.8)*rad-this.head.pitch)*hk
+    // Les yeux partent seuls pour un petit écart ; au-delà de 8 à 10°, la tête suit pour de bon.
+    const lead=(v,k)=>v*k*1.45*Math.abs(v)/(Math.abs(v)+.14)
+    this.head.yaw+=(lead(f.x*SPAN[0],share)-this.head.yaw)*hk;this.head.pitch+=(lead(f.y*SPAN[1],share*.8)-this.head.pitch)*hk
     this.head.roll+=((-f.x*3*share+live*.35*drift(.11,3))*rad-this.head.roll)*hk
     // Posture : de petits changements d'appui, puis la respiration.
     const still=dt>0&&live?1:0,po=this.pose,id=this.idle
@@ -120,13 +123,23 @@ export class Behaviour{
       const h=this.seen.head,k=c.mirrorHead,o=this.out,to=(n,v)=>{o[n]+=(v-o[n])*mk}
       to('yaw',h.yaw*k);to('pitch',h.pitch*k);to('roll',h.roll*k);to('x',h.tx*.0007*k);to('y',h.ty*.0007*k);to('z',h.tz*.0007*k)
     }
-    const gaze={},lids={}
+    const gaze={},lids={},sight=binocular(face.joints,this.out,[f.x*SPAN[0],f.y*SPAN[1]],distanceOf(f.near),c)
+    this.eyes=sight.mid
+    // Miroir : la moyenne des deux yeux donne la direction, leur écart le louchage. Un regard presque
+    // posé sur l'écran s'y pose vraiment, sinon l'imprécision de la webcam casse le contact.
+    let seen=null
+    if(mk){
+      const {left:l,right:r}=this.seen.eyes,g=c.mirrorEyes,o=this.out,x=(l.x+r.x)/2*g*28*rad,y=(l.y+r.y)/2*g*20*rad
+      const far=Math.hypot(o.yaw+x,o.pitch+y),pull=c.eyeLock*(1-ease((far-.10)/.16)),cross=(l.x-r.x)/2*g*28*rad*c.vergence
+      const toe=(Math.atan(.0315/.55)*c.vergence-c.kappa*rad*Math.min(1,c.vergence))
+      const X=x-(o.yaw+x)*pull,Y=y-(o.pitch+y)*pull;seen={2:[X-cross-toe,Y],3:[X+cross+toe,Y]}
+    }
     // Écran gauche = côté droit du sujet.
     for(let [side,e,s,m] of [[2,f.right,'l',this.seen?.eyes.right],[3,f.left,'r',this.seen?.eyes.left]]){
-      let yaw=clamp(e.x*28*rad-this.out.yaw,-.62,.62),pitch=clamp(e.y*20*rad-this.out.pitch,-.5,.42),ly=f.y
+      let yaw=clamp(sight.out[side][0],-.68,.68),pitch=clamp(sight.out[side][1],-.5,.42),ly=f.y*SPAN[1]/(20*rad)
       if(mk){
         const g=c.mirrorEyes,b=clamp(m.blink*Math.max(1,g)),up=clamp(.12-(m.y>0?.13:.32)*m.y),mix=(a,b)=>a+(b-a)*mk
-        yaw=mix(yaw,clamp(m.x*g*28*rad,-.62,.62));pitch=mix(pitch,clamp(m.y*g*20*rad,-.5,.42));ly=mix(f.y,m.y)
+        yaw=mix(yaw,clamp(seen[side][0],-.68,.68));pitch=mix(pitch,clamp(seen[side][1],-.5,.42));ly=mix(ly,m.y)
         const low=clamp(.08+.12*m.y+m.squint*.26)
         e={blink:mix(e.blink,b),upper:mix(e.upper,up+(1-up)*b),lower:mix(e.lower,low+(1-low)*b)}
         add('upper_lid_raiser_'+s,m.wide*.65*g*mk)

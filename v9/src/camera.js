@@ -3,6 +3,7 @@
 // aucune image n'est envoyée ni enregistrée. Les suivis de la tête et des yeux sont ceux de la V8.
 import {createFaceTracking} from './tracking/face-tracking.js'
 import {createEyeTracking} from './tracking/eye-tracking.js'
+import {locate} from './gaze.js'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),url=p=>new URL(p,import.meta.url).href
 const files={bundle:'../assets/vision/vision_bundle.js',loader:'../assets/vision/wasm/vision_wasm_internal.js',wasm:'../assets/vision/wasm/vision_wasm_internal.wasm',model:'../assets/vision/face_landmarker.bin'}
 export const cameraDefaults={mirrorGain:1,mirrorMouth:1,mirrorBrows:1,mirrorEyes:1,mirrorHead:1,mirrorSmooth:.25,echo:.7,feed:.8,preview:1}
@@ -80,16 +81,14 @@ export class Camera{
     if(marks){if(time-this.seenAt>900)this.revision++;this.seenAt=time}
     const lost=time-this.seenAt
     s.rate=s.at?s.rate+(1000/Math.max(1,time-s.at)-s.rate)*.1:0;s.at=time
-    if(s.mode==='follow')return this.follow(marks,scores,lost)
+    if(s.mode==='follow')return this.follow(marks,scores,lost,result.facialTransformationMatrixes?.[0]?.data)
     this.mirror(result,marks,scores,time,lost)
   }
-  follow(marks,scores,lost){
+  follow(marks,scores,lost,matrix){
     if(!marks){if(lost>250)this.target=null;if(lost>1500){this.rest=null;this.echo={smile:0,brow:0,jaw:0};this.report('Je te cherche…','wait')}return}
-    const at=i=>({x:clamp((1-2*marks[i].x)*1.05,-1,1),y:clamp((1-2*marks[i].y)*.95,-1,1)})
-    const a=marks[33],b=marks[263],span=Math.hypot(b.x-a.x,(b.y-a.y)/this.session.aspect),c=at(168)
-    this.target={kind:'face',...c,near:clamp((span-.05)*2.6,.08,.9),confidence:1,revision:this.revision,features:{eyeL:at(468),eyeR:at(473),mouth:at(13)}}
+    this.target={kind:'face',viewer:locate(marks,matrix,this.session.aspect),confidence:1,revision:this.revision}
     const v=k=>scores[k]??0
-// Chacun a son repos : une moyenne lente du visage sert de zéro, elle descend vite et monte lentement.
+    // Chacun a son repos : une moyenne lente du visage sert de zéro, elle descend vite et monte lentement.
     const seen={smile:(v('mouthSmileLeft')+v('mouthSmileRight'))/2,brow:v('browInnerUp'),jaw:v('jawOpen')},rest=this.rest??={...seen,smile:Math.min(seen.smile,.25)}
     for(const k in seen){rest[k]+=(seen[k]-rest[k])*(seen[k]<rest[k]?.08:.0025);this.echo[k]=clamp((seen[k]-Math.min(rest[k],.7)-.14)/.5)}
     this.report('Je te vois.','live')
