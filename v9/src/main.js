@@ -277,7 +277,7 @@ function draw(){
     mane:styled&&{
       blunt:lerp(.93,.42,c.hairLayers),lagM:rotation(...state.lag,face.joints[1],shift).m4,hairColor:hc,tipColor:hc.map(x=>c.hairTips>0?lerp(x,Math.min(.8,x*3.2+.03),c.hairTips):x*(1+c.hairTips*.7)),grey:c.hairGrey,gloss:c.hairGloss*1.6,
       flexGain:clamp(c.hairSway,0,1.6)*(c.hairTie===2?.05:1)*(1-.8*c.hairLift),wind:c.hairWind,curl:[mane.shape?.wave||1,mane.shape?.amp??0,c.hairClump,c.hairFrizz],segments:hairSegments(),
-      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth,1.5],kept:lod,wisps:Math.round((state.light?1200:3500)*lod*Math.min(1,.25+c.hairFrizz)*c.hairDensity)
+      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth,1.5],kept:lod,wisps:Math.round((state.light?1200:3500)*lod*Math.min(1.4,.75+c.hairFrizz)*c.hairDensity)
     },
     hair:{
       scalp:{density:styled?c.scalp*(1-step(.02,.06,c.hairLength**1.35*.5)):c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},

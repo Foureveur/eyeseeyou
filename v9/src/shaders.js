@@ -206,9 +206,11 @@ void main(){
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   
   float coat=skin*beard*beardShade*(1.-lips);alb*=mix(vec3(1),beardMore.z*vec3(1.,.97,.97),coat*(.82+.36*(mot-.5)));
-  alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
+  // Crâne rasé : ombre grise dès la lisière. Coiffé : la peau reste nue au bord, l'ombre vient sous les cheveux, plus chaude.
+  float worn=min(1.,scalpTint.a*1.5)*smoothstep(.055,.085,Q.z);
+  alb*=mix(vec3(1),mix(vec3(.40,.37,.36),vec3(.46,.36,.30),worn),smoothstep(.42*worn,mix(.9,1.1,worn),hair+(mot-.5)*.5)*scalpShade*.95*hairline());
   // Sous une chevelure, le cuir prend la teinte des cheveux : aucun trou clair entre les mèches.
-  alb=mix(alb,scalpTint.rgb,smoothstep(.10,.55,hair)*scalpTint.a*hairline());
+  alb=mix(alb,scalpTint.rgb,smoothstep(mix(.10,.40,worn),mix(.55,.95,worn),hair+(mot-.5)*.25*worn)*scalpTint.a*hairline());
   alb*=1.-cav*.34;
   alb*=mix(vec3(1),vec3(.87,.83,.81),sulcus);
   float rough=mix(.47,.36,oil*sebum)+(mot-.5)*.09;
@@ -524,7 +526,7 @@ float lit(vec3 p){
 export const cardVS=head+`
 layout(location=0) in vec2 corner;
 `+guided+`
-out vec3 P,T,S,N;out vec2 uv;out float arc,lamp,buried,tone,side,tail,front;
+out vec3 P,T,S,N;out vec2 uv;out float arc,lamp,buried,tone,side,tail,front,brief;
 void main(){
   int i=gl_InstanceID;vec4 info=node(i,31);float L=info.x,r1=h1(float(i)+1.),r2=h1(float(i)+1.37),r3=h1(float(i)+1.71),t=corner.x,s=t*L;
   vec3 d;vec3 p=path(i,t,d);vec3 tan_=normalize(d+1e-7),out_=normalize(p-vec3(0.,min(p.y,.315),.022)),A=normalize(cross(tan_,out_+vec3(.013,.007,.019))),B=cross(A,tan_),radial;float tight;
@@ -535,14 +537,17 @@ void main(){
   vec3 face=normalize(mix(B,radial,tight*.8)+A*(r2-.5)*mix(.22,4.,stand)),X=normalize(cross(tan_,face)+1e-6);
   // La mèche part un peu en deçà de sa racine : la raie se referme.
   front=smoothstep(.374,.356,node(i,0).y);
-  p-=tan_*(.004+.004*front)*(1.-smoothstep(0.,.03,s))*smoothstep(.02,.06,L);
+  float lengthy=smoothstep(.14,.30,L)*(1.-tight);
+  p-=tan_*(.004+.004*front+(.003+.006*r2)*lengthy)*(1.-smoothstep(0.,.03,s))*smoothstep(.02,.06,L);
   p=carry(p,s,r1);T=normalize(mat3(headM)*tan_);X=normalize(mat3(headM)*X);vec3 F=normalize(cross(X,T));
-  float w=card.x*mix(.75,1.3,r3)*mix(1.,card.y,smoothstep(.30,1.,t))*mix(1.,.30,smoothstep(blunt-.25,1.,t))*smoothstep(-.012,.012,s);
+  float w=card.x*mix(1.,.42,node(i,0).w)*mix(.75,1.3,r3)*mix(1.,card.y,smoothstep(.30,1.,t))*mix(1.,mix(.10,.30,smoothstep(.6,.9,blunt)),smoothstep(blunt-.25,1.,t))*smoothstep(-.012,.012,s)*mix(1.,mix(.22,1.,smoothstep(0.,.035,s)),lengthy);
   // Vu par la tranche, un ruban disparaîtrait : il se tourne un peu vers la caméra.
   vec3 V=normalize((casting>.5?p+keyDir:eye)-p),Y=normalize(cross(T,V)+1e-6);Y*=dot(Y,X)<0.?-1.:1.;X=normalize(mix(X,Y,.10+.65*pow(1.-abs(dot(F,V)),2.)));
   p+=X*corner.y*w-normalize(cross(X,T))*corner.y*corner.y*w*.22*sign(dot(cross(X,T),mat3(headM)*out_)+1e-6);
-  N=normalize(mat3(headM)*mix(out_,face,.15+.25*tight));S=X;side=corner.y;arc=s;tone=info.y;buried=mix(.66,1.,smoothstep(0.,.8,info.w));tail=t;
+  N=normalize(mat3(headM)*mix(out_,face,.15+.25*tight));S=X;side=corner.y;arc=s;tone=info.y;buried=mix(mix(.84,.66,smoothstep(.05,.16,L)),1.,smoothstep(0.,.8,info.w));tail=t;
   float n=curl.y/curl.x>.16?5.+floor(r1*3.):floor(r1*5.);uv=vec2((n+(corner.y*(r2<.5?-1.:1.)*.5+.5))/8.,t);
+  // Courte, la mèche se courbe vite : le reflet suit sa direction d'ensemble, sinon il s'allume par écailles.
+  brief=1.-smoothstep(.10,.24,L);T=normalize(mix(T,normalize(mat3(headM)*(node(i,24).xyz-node(i,3).xyz)+1e-6),.8*brief));
   P=p;lamp=casting>.5?1.:lit(p+N*.002);gl_Position=proj*view*vec4(p,1.);
 }`
 const cardAlpha=`
@@ -556,7 +561,7 @@ const fibre=`
 uniform vec3 hairColor,tipColor;uniform float grey,gloss;
 vec3 pigment(float id,float t){vec3 c=mix(hairColor,tipColor,smoothstep(.25,1.,t));float g=clamp(grey+(id-.5)*3.2*grey*(1.-grey),0.,1.);return mix(c*mix(.74,1.28,id),vec3(.36,.355,.345),g);}
 // Deux reflets (Marschner) : la surface, neutre ; l'intérieur de la fibre, coloré et plus large. Le contre-jour traverse les pointes.
-vec3 strandLight(vec3 c,vec3 X,vec3 N,vec3 V,float sh,float ao,float shift){
+vec3 strandLight(vec3 c,vec3 X,vec3 N,vec3 V,float sh,float ao,float shift,float gloss){
   vec3 L=keyDir;float wrap=clamp(dot(N,L)*.62+.38,0.,1.),tl=dot(X,L),sl=sqrt(max(0.,1.-tl*tl)),tr=dot(X,rimDir),sr=sqrt(max(0.,1.-tr*tr)),back=smoothstep(-.40,.50,dot(N,rimDir))*ao;
   vec3 r=c*(keyColor*mix(1.,sl,.7)*sh*wrap*.66+fillColor*(.5+.5*dot(N,normalize(vec3(.86,.12,.5))))*ao*1.1+rimColor*sr*back*.38+ambient*2.4*ao*(.6+.4*N.y));
   vec3 X1=normalize(X-N*(.09+shift)),X2=normalize(X+N*(.12-shift)),H=normalize(L+V),Hr=normalize(rimDir+V);
@@ -567,14 +572,18 @@ vec3 strandLight(vec3 c,vec3 X,vec3 N,vec3 V,float sh,float ao,float shift){
 }
 `
 export const cardFS=head+light+fibre+cardAlpha+`
-in vec3 P,T,S,N;in vec2 uv;in float arc,lamp,buried,tone,side,tail;uniform float soft;
+in vec3 P,T,S,N;in vec2 uv;in float arc,lamp,buried,tone,side,tail,brief;uniform float soft;
 void main(){
-  vec4 k=texture(cards,uv,-.8);float a=body(k,uv,arc,tail);
+  vec4 k=texture(cards,uv,-1.3);float a=body(k,uv,arc,tail);
+  // Vers la pointe, la mèche se défait en cheveux fins et transparents ; sans quoi chaque bout dessine une écaille.
+  float end=smoothstep(mix(.35,.70,smoothstep(.35,.9,blunt)),1.,tail),fil=.5+.5*sin(side*23.+tone*40.+k.g*5.);a*=1.-end*(.45+.55*fil);
   // Passe 1 : le cœur des mèches, opaque, bords lissés par le MSAA. Passe 2 : la frange douce, fondue par-dessus.
   float al=soft>.5?a*.85:clamp((a-.55)/max(fwidth(a),.08)+.5,0.,1.);if(al<.02)discard;
   vec3 V=normalize(eye-P),X=normalize(T+S*(k.a-.5)*.55),n=normalize(N+S*side*.28);
-  float ao=buried*mix(.16,1.12,smoothstep(.12,.85,k.b))*mix(.70,1.,smoothstep(0.,.05,arc));
-  vec3 r=strandLight(pigment(clamp((k.g-.5)*1.15+.5+(tone-.5)*.08,0.,1.),tail),X,n,V,lamp,ao,(tone-.5)*.03+(k.g-.5)*.10);
+  float ao=buried*mix(.16,1.12,smoothstep(.12,.85,k.b))*mix(.82,1.,smoothstep(0.,.03,arc))*(1.-.30*end);
+  // Vue dans son axe, une mèche courte ne renvoie presque plus de reflet : ses voisines le masquent.
+  float lean=smoothstep(.25,.80,abs(dot(normalize(T),V)))*brief;
+  vec3 r=strandLight(pigment(clamp((k.g-.5)*1.15+.5+(tone-.5)*.08,0.,1.),tail),X,n,V,lamp,ao,(tone-.5)*.03+(k.g-.5)*.10,gloss*(1.-.65*lean));
   r*=smoothstep(.05,.20,P.y);oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*(soft>.5?al:1.),al);oAlbedo=vec4(0,0,0,al);
 }`
 export const wispVS=head+`
@@ -586,7 +595,7 @@ void main(){
   vec3 d;vec3 p=path(i,u,d);vec3 tan_=normalize(d+1e-7),out_=normalize(p-vec3(0.,min(p.y,.315),.022)),A=normalize(cross(tan_,out_)+1e-6),B=cross(A,tan_),radial;float tight;
   p+=coil(tan_,A,B,info,s,(r1-.5)*1.2,radial,tight);
   // Un cheveu libre s'écarte peu à peu de la mèche, vers l'extérieur.
-  float away=smoothstep(.0,.12,s)*(.4+curl.w);p+=A*(r2-.5)*.012*smoothstep(0.,.02,s)+(A*(r1-.5)*.014+B*r3*.007)*away+away*.0016*(A*sin(s*(40.+70.*r2)+r1*40.)+B*sin(s*(35.+60.*r3)+r2*40.));
+  float away=smoothstep(.0,.12,s)*(.4+curl.w);p+=A*(r2-.5)*(.007*smoothstep(-.001,.002,s)+.007*smoothstep(0.,.02,s))+(A*(r1-.5)*.014+B*r3*.007)*away+away*.0016*(A*sin(s*(40.+70.*r2)+r1*40.)+B*sin(s*(35.+60.*r3)+r2*40.));
   p=carry(p,s,r1);T=normalize(mat3(headM)*tan_);N=normalize(mat3(headM)*out_);
   vec4 q=view*vec4(p,1.);float px=-2.*q.z/(proj[1][1]*screen.y),w=card.z*(1.-.7*t),W=max(w,px*1.3);cover=w/W*smoothstep(0.,.012,s)*(1.-smoothstep(.6,1.,t));ex=corner.y;
   p+=normalize(cross(T,eye-p)+1e-6)*corner.y*W*.5;P=p;lamp=lit(p+N*.002);gl_Position=proj*view*vec4(p,1.);
@@ -594,7 +603,7 @@ void main(){
 export const wispFS=head+light+fibre+`
 in vec3 P,T,N;in float t,rnd,cover,ex,lamp;uniform vec4 card;
 void main(){
-  float al=clamp(cover*card.w,0.,.8)*(1.-ex*ex);vec3 r=strandLight(pigment(rnd,t),normalize(T),normalize(N),normalize(eye-P),lamp,1.,(rnd-.5)*.08)*smoothstep(.05,.20,P.y);
+  float al=clamp(cover*card.w,0.,.8)*(1.-ex*ex);vec3 r=strandLight(pigment(rnd,t),normalize(T),normalize(N),normalize(eye-P),lamp,1.,(rnd-.5)*.08,gloss)*smoothstep(.05,.20,P.y);
   oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*al,al);oAlbedo=vec4(0,0,0,al);
 }`
 
