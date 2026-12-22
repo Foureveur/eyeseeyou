@@ -116,11 +116,11 @@ export class Face{
     this.pose(this.weights,null,true)
   }
   setupMasks(a){
-    const oral=this.oral(a),halo=this.halo(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
+    const oral=this.oral(a),halo=this.halo(a),_=this.commissures(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
     for(let g=0;g<4;g++){
       for(let v=0;v<this.N;v++)for(let k=0;k<4;k++){
         const m=g*4+k
-        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:((m===15&&!a.part[v]?halo[v]:oral[v*2+m-14])*255)
+        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:((a.part[v]?oral[v*2+m-14]:m===15?halo[v]:this.ends[v])*255)
       }
       evaluate(this.one,p);evaluate(this.two,p)
       for(let v=0;v<this.total;v++)for(let k=0;k<4;k++)out[v*16+g*4+k]=Math.max(0,Math.min(255,p[v*4+k]+.5))
@@ -133,6 +133,31 @@ export class Face{
     const best=(v,list)=>{let b=-1,m=.0016**2;for(const w of list){const q=(P[v*3]-P[w*3])**2+(P[v*3+1]-P[w*3+1])**2+(P[v*3+2]-P[w*3+2])**2;if(q<m){m=q;b=w}}return b}
     const add=(u,l)=>this.pairs.push([u,l,P[u*3]-P[l*3],P[u*3+1]-P[l*3+1],P[u*3+2]-P[l*3+2]])
     for(const u of up){const l=best(u,low);if(l>=0&&best(l,up)===u)add(u,l)}
+  }
+  /** Commissures : proximité du coin (0 à 1), et creux large où les lèvres s'enfoncent avant de se perdre dans la joue. */
+  commissures(a){
+    const {N}=this,P=a.position,ends=this.ends=new Float32Array(N),out=this.cornerFix=new Float32Array(N*3),soft=new Map()
+    const ease=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+    const tips=[1,-1].map(s=>{const [u,l]=this.pairs.reduce((m,p)=>P[p[0]*3]*s>P[m[0]*3]*s?p:m);return [0,1,2].map(k=>(P[u*3+k]+P[l*3+k])/2)})
+    for(let v=0;v<N;v++)if(!a.part[v]){
+      const s=P[v*3]>0?1:-1,c=tips[s>0?0:1],x=(P[v*3]-c[0])*s*1e3,y=(P[v*3+1]-c[1])*1e3
+      if((P[v*3+2]-c[2])*1e3<-9)continue
+      ends[v]=1-ease(1,13,Math.hypot(x,y))
+      const z=(P[v*3+2]-c[2])*1e3,w=(1-ease(3.5,10,Math.hypot(x-.5,y)));if(w>0&&a.masks[v*(a.masks.length/N)+4]<40&&z>-.8-.5*Math.max(0,x))soft.set(v,w)
+      out[v*3+2]=-.0004*Math.exp(-(((x-1)/6)**2)-((y+.3*Math.max(0,x))/4.5)**2)
+    }
+    const near=new Map([...soft.keys()].map(v=>[v,new Set()]))
+    for(let q=0;q<a.quads.length;q+=4)for(let k=0;k<4;k++){const v=a.quads[q+k],u=a.quads[q+(k+1)%4];if(soft.has(v)&&soft.has(u)){near.get(v).add(u);near.get(u).add(v)}}
+    const mate=new Map(this.pairs.flatMap(([u,l])=>[[u,l],[l,u]]))
+    this.corners=[...soft].filter(([v])=>near.get(v).size>2).map(([v,w])=>({v,w,lift:a.masks[v*(a.masks.length/N)+3]>20?0:1,near:[...near.get(v)],mate:mate.get(v)??-1}))
+  }
+  /** Lisse le coin des lèvres après sculpture. Deux sommets en contact avancent ensemble : la bouche reste fermée. */
+  blendCorners(n){
+    const L=this.corners,at=new Map(L.map((c,i)=>[c.v,i])),move=new Float32Array(L.length*3)
+    for(let pass=0;pass<12;pass++){
+      L.forEach((c,i)=>{for(let k=0;k<3;k++){let s=0;for(const u of c.near)s+=n[u*3+k];move[i*3+k]=(s/c.near.length-n[c.v*3+k])*.5*c.w*(k===1?c.lift:1)}})
+      L.forEach((c,i)=>{const j=at.get(c.mate);for(let k=0;k<3;k++)n[c.v*3+k]+=c.mate<0?move[i*3+k]:j===undefined?0:(move[i*3+k]+move[j*3+k])/2})
+    }
   }
   /** Lèvres collantes : presque fermées, elles se touchent au lieu de laisser un jour. */
   stick(){
@@ -420,6 +445,7 @@ export class Face{
     })
     // Les réglages par zone s'ajoutent à l'identité, dans le même neutre.
     if(sculpt)this.radius*=(this.sculpt??=sculptor(this.pack))(sculpt,n,this.joints)
+    if(this.cornerFix){for(let k=0;k<n.length;k++)n[k]+=this.cornerFix[k];this.blendCorners(n)}
     if(this.crowns)this.crown(sculpt?.teethGap??0,sculpt?.teethLong??0)
     this.restArea=null
   }
