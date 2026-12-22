@@ -64,7 +64,7 @@ export async function createRenderer(canvas,face,strands,base){
     if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8)
     return t
   }
-  const [relief,pores,mottle,iris]=await Promise.all([picture('assets/relief.webp',gl.CLAMP_TO_EDGE),picture('assets/pores.webp',gl.REPEAT),picture('../assets/skin.webp',gl.MIRRORED_REPEAT),picture('../assets/iris.webp',gl.CLAMP_TO_EDGE)])
+  const [relief,pores,mottle,iris]=await Promise.all([picture('assets/relief.webp',gl.CLAMP_TO_EDGE),picture('assets/pores.webp',gl.REPEAT),picture('assets/skin.webp',gl.REPEAT),picture('../assets/iris.webp',gl.CLAMP_TO_EDGE)])
 
   const veinsMap=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,vessels())
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)

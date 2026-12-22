@@ -100,10 +100,10 @@ float through(vec3 p,vec3 n){
   return A/(A+2.2*q+2e-6)*clamp(dot(n,to/sqrt(q+1e-9))*.55+.45,0.,1.);
 }
 vec2 dhx,dhy;
-// Grain de la V8 : la même photo de peau donne le pigment, le micro-relief et la rugosité, à sa vraie taille (39 mm).
+// Grain de la V8 : la même photo de peau donne le pigment, le micro-relief et la rugosité, à sa vraie taille (32 mm), rendue sans raccord par tools/skin.py.
 const vec3 skinMean=vec3(.644,.272,.136);
 void dermis(vec2 uv,float w,inout vec3 tex,inout vec2 slope){
-  if(w<.004)return;vec2 dx=dFdx(uv),dy=dFdy(uv);vec2 px=vec2(length(dx),length(dy))*39.,k=max(vec2(.036),px)/max(px,vec2(1e-5));vec2 u=dx*k.x,v=dy*k.y;
+  if(w<.004)return;vec2 dx=dFdx(uv),dy=dFdy(uv);vec2 px=vec2(length(dx),length(dy))*32.,k=max(vec2(.036),px)/max(px,vec2(1e-5));vec2 u=dx*k.x,v=dy*k.y;
   tex+=w*textureGrad(mottle,uv,dx,dy).rgb;
   slope+=w*vec2(sqrt(textureGrad(mottle,uv+u,dx,dy).g)-sqrt(textureGrad(mottle,uv-u,dx,dy).g),sqrt(textureGrad(mottle,uv+v,dx,dy).g)-sqrt(textureGrad(mottle,uv-v,dx,dy).g))/k;
 }
@@ -139,7 +139,7 @@ void main(){
     relax*=even;
     dh+=((gd1*.000075+gd2*.000036)*mix(1.,.42,orb)-gp1*.00017*pore)*poreGain*relax*(1.-lips*.45)*(1.-.6*tip);
     float fade=1.-hair*.7;dh*=fade;
-    float own=(1.-smoothstep(.02,.75,orb))*smoothstep(.0,.6,even);dermis(st*12.,own,derm,dslope);dermis(vec2(Q.x,-Q.y)*25.64+vec2(.13,.07),1.-own,derm,dslope);
+    float own=(1.-smoothstep(.02,.75,orb))*smoothstep(.0,.6,even);dermis(st*14.7,own,derm,dslope);dermis(vec2(Q.x,-Q.y)*31.4+vec2(.13,.07),1.-own,derm,dslope);
     vec2 dxy=vec2(dot(dh,ux),dot(dh,uy))+dslope*.000050*grainGain*fade*(1.-lips)*mix(.8,1.25,age);
     g=s*(dxy.x*r1+dxy.y*r2)/det;float gl=length(g);g*=min(1.,1.1/max(gl,1e-5));
     cav=clamp(d1.g*pore*.9+(1.-d1.r)*.28+crease*.8,0.,1.);
@@ -166,6 +166,9 @@ void main(){
   vec3 photo=texture(mottle,st*3.1).rgb/vec3(.655,.315,.160),close=texture(mottle,st.yx*8.7).rgb/vec3(.655,.315,.160);
   alb*=mix(vec3(1),mix(vec3(dot(photo,vec3(.333))),photo,.45)*pow(mix(vec3(dot(close,vec3(.333))),close,.4),vec3(.8)),.8*(1.-lips*.6)*mix(.45,1.08,age)*mix(.6,.35,orb));
   if(derm.g>0.){vec3 d=clamp(derm/skinMean,.25,2.2);float dl=dot(d,vec3(.35,.5,.15));alb*=mix(vec3(1),mix(vec3(dl),d,vec3(.75,.75,.35))*mix(1.,dl,.35),min(1.,grainGain)*(1.-lips*.85));}
+  // Variations larges de la peau, calculées : jamais de motif répété. Sang et mélanine varient chacun de leur côté.
+  if(part<.5){vec3 q=Q*vec3(1.,1.25,1.);float a=vn(q.xy*46.+q.z*31.)+.5*vn(q.zy*97.+q.x*71.+9.)-.75,m=vn(q.yx*61.+q.z*43.+20.)+.5*vn(q.yz*128.+q.x*83.+33.)-.75;
+    alb*=exp((vec3(-.02,-.10,-.09)*a+vec3(-.05,-.08,-.12)*m)*mix(.55,1.25,age)*(1.-lips*.8));}
   float blood=redness*(red*.85+(mot-.5)*.5)+flush*(red+.25*ear)+clamp(-strain,0.,.4)*.25-clamp(strain,0.,.4)*.35;
   alb*=pow(vec3(1.02,.60,.56),vec3(clamp(blood,-.25,1.4)));
   alb*=mix(vec3(1),vec3(.90,.80,.84),orb*mix(.22,.95,age));
@@ -467,7 +470,7 @@ void main(){
 export const strandFS=head+light+`
 in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind,casting,grey,pre;
 void main(){
-  if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.046,.052);oDiffuse=vec4(hue*al*keyColor,al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
+  if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.046,.052);oDiffuse=vec4(hue*al*keyColor*(casting>1.5?1.:shadow(P,normalize(T+keyDir))),al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
   vec3 V=normalize(eye-P),L=keyDir,H=normalize(L+V);vec3 tt=normalize(T);
   float tl=dot(tt,L),th=dot(tt,H),s=sqrt(max(0.,1.-tl*tl));float sh=mix(.35,1.,shadow(P,normalize(L+V)*.6));
   vec3 c=mix(hairColor*mix(.72,1.35,rnd),vec3(.31,.275,.24)*mix(.6,1.2,fract(rnd*7.3)),step(fract(rnd*31.7),grey));if(kind>.5&&kind<1.5)c*=mix(.38,1.2,t);
