@@ -69,6 +69,8 @@ export async function createRenderer(canvas,face,strands,base){
   const veinsMap=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,vessels())
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
 
+  // Image de la caméra, reflétée par la cornée.
+  const feed=tex(gl.LINEAR);let feedAt=-1;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
   // --- géométrie
   const W=512,H=Math.ceil(face.total/W),posPad=new Float32Array(W*H*4),nrmPad=new Float32Array(W*H)
   const positions=tex(gl.NEAREST);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,W,H)
@@ -184,10 +186,14 @@ export async function createRenderer(canvas,face,strands,base){
         if(unit>=0)gl.bindSampler(unit,rawDepth)
         draw();if(unit>=0)gl.bindSampler(unit,null)
       }
+      if(c.feed&&c.feed.version!==feedAt){
+        feedAt=c.feed.version;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,feed);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,c.feed.canvas);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
+      }
       gl.enable(gl.CULL_FACE)
       withRaw('skin',{...bones,...shade,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
-      for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
+      for(const e of c.eyes)withRaw('eye',{feed,feedGain:c.feed?c.feed.gain:0,view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(mane&&(c.viewMode<.5||c.viewMode>3.5)){
 const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,headM:c.head.m4,...shade,...mane,time:c.time,screen:[w,h],casting:0}
         const lay=soft=>withRaw('card',{...w0,soft},()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.ceil(comb.count*mane.kept))})

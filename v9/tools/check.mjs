@@ -3,6 +3,9 @@ import {readFile} from 'node:fs/promises'
 import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
 import {sculptKeys} from '../src/sculpt.js'
+import {muscles} from '../src/camera.js'
+import {Behaviour} from '../src/behaviour.js'
+import {Presence} from '../../src/presence/index.js'
 import {Hair,hairDefaults,hairStyles,POINTS} from '../src/hair.js'
 globalThis.fetch=async u=>{const b=await readFile(u);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
 const at=n=>new URL('../assets/'+n,import.meta.url),fail=[]
@@ -37,4 +40,17 @@ const combs=[...Object.values(hairStyles).map(s=>s.v),...Array.from({length:8},(
 combs.forEach((v,k)=>{const t=performance.now();mane.style({...hairDefaults,...v});slowest=Math.max(slowest,performance.now()-t);if(!mane.count||!mane.data.every(Number.isFinite))bad.push(k);for(let i=0;i<mane.count;i++)for(let j=1;j<POINTS-1;j++){const o=mane.offset(i)+j*4;if(mane.distance(mane.data[o],mane.data[o+1],mane.data[o+2])<-.002)sunk++}})
 ok('coiffures finies',!bad.length,`${combs.length} essais, ${slowest.toFixed(0)} ms au pire`)
 ok('cheveux hors de la peau',sunk/(combs.length*mane.roots.length*30)<.002,`${sunk} points à plus de 2 mm`)
+// Miroir et présence : chaque muscle commandé existe, et une minute de vie reste finie et mesurée.
+const lost=muscles.filter(n=>!(n in face.index));ok('muscles du miroir',!lost.length,lost.join(' ')||`${muscles.length} commandes`)
+{
+  const E=new Presence({seed:7}),B=new Behaviour(face),c={mood:'neutre',intensity:1,life:1,react:1,posture:1,breathing:1,headFollow:.3,opening:.55,asym:.7,echo:.7,mirrorGain:1,mirrorMouth:1,mirrorBrows:1,mirrorEyes:1,mirrorHead:1,mirrorSmooth:.25,mouthOpen:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0}
+  const e={x:.5,y:0,blink:0,wide:0,squint:0},sample={w:Object.fromEntries(muscles.map(n=>[n,.5])),head:{yaw:.4,pitch:.1,roll:.1,tx:5,ty:0,tz:0},eyes:{left:e,right:e}}
+  let sane=true,turn=0,held=0;for(let i=0;i<3600;i++){
+    const t=i/60,f=E.step(1/60,{target:t>4&&t<30?{kind:'face',x:.2,y:0,near:.4,confidence:1,revision:1}:null,light:.45},{personality:'curious'})
+    B.step(1/60,f,c,{sample:t>40&&t<50?sample:null,echo:{smile:t>10&&t<14?1:0,brow:0,jaw:0}})
+    if(!B.weights.every(Number.isFinite)||!Object.values(B.out).every(Number.isFinite))sane=false
+    if(t<40)turn=Math.max(turn,Math.abs(B.out.yaw));if(i===49*60)held=B.out.yaw
+  }
+  ok('présence et miroir',sane&&turn<.25&&Math.abs(held-.4)<.02&&B.blend===0,`tête au repos ${(turn*57.3).toFixed(1)}° max, miroir ${(held*57.3).toFixed(1)}° pour 22,9°`)
+}
 process.exit(fail.length?1:0)

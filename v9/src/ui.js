@@ -24,7 +24,7 @@ export function interfaceFor(app){
     return el('div',{},el('div',{className:'row'},edit,clear),row([[1,'Symétrique'],[0,'Chacun le sien']],'browLinked'))
   }
   chips($('shots'),Object.entries(app.shots).map(([k,v])=>[k,v.label]),'shot')
-  chips($('modes'),[['pointer','Pointeur'],['auto','Autonome']],'mode')
+  chips($('modes'),[['pointer','Pointeur'],['auto','Auto'],['follow','Te suit'],['mirror','Miroir']],'mode')
   chips($('lights'),Object.entries(app.lights).map(([k,v])=>[k,v.label]),'light')
   const panel=$('panel')
   let opened=0
@@ -40,6 +40,8 @@ export function interfaceFor(app){
   }
   const row=(entries,key)=>{const d=el('div',{className:'row'});chips(d,entries,key);return d}
   section('Expression',row(Object.entries(app.moods).map(([k,v])=>[k,v.label]),'mood'),slider('Intensité','intensity',0,1.3),slider('Micro-mouvements','life',0,2),slider('Tête suit le regard','headFollow'))
+  section('Présence',row([['neutral','Neutre'],['curious','Curieux'],['charming','Charmeur'],['uncanny','Inquiétant']],'personality'),slider('Réactions du visage','react',0,2),slider('Curiosité','curiosity'),slider('Tension','tension'),slider('Mouvements de tête','posture',0,2.5),slider('Respiration','breathing',0,2.5),slider('Asymétrie naturelle','asym',-2,2))
+  section('Caméra',row([['follow','Te suit'],['mirror','Miroir'],['pointer','Éteinte']],'mode'),slider('Toi dans la pupille','feed',0,2),slider('Contagion des expressions','echo',0,1.5),slider('Miroir : amplitude','mirrorGain',.3,2.5),slider('Miroir : bouche','mirrorMouth',0,2),slider('Miroir : sourcils','mirrorBrows',0,2),slider('Miroir : yeux','mirrorEyes',0,1.6),slider('Miroir : tête','mirrorHead',0,1.5),slider('Miroir : lissage','mirrorSmooth'),row([[1,'Aperçu visible'],[0,'Aperçu masqué']],'preview'),el('p',{textContent:'Analyse sur ton appareil : aucune image n’est envoyée ni enregistrée. La caméra s’éteint dès que tu changes de mode ou d’onglet.'}))
   const zone=(label,key,min=-1,max=1,wide=2.5)=>slider(label,key,min,max,undefined,wide)
   const toggle=(key,entries)=>row(entries,key)
   section('Silhouette',slider('Masculin / féminin','gender',-1.2,1.2),slider('Corpulence','weight',-1,1.4,undefined,2.5),toggle('extreme',[[0,'Plages réalistes'],[1,'Valeurs extrêmes']]))
@@ -65,6 +67,16 @@ export function interfaceFor(app){
   section('Cils',slider('Densité','lashes'),slider('Longueur','lashLength',.2,1.8),slider('Épaisseur','lashWidth',.3,2),slider('Souplesse avec le regard','lashFollow',0,2),slider('Courbure','lashCurl',-1,1),slider('Rangée basse','lashLower',0,1.8))
   section('Image',slider('Exposition','exposure',.4,2),slider('Profondeur de champ','depth',0,2),row([['auto','Auto'],['haute','Haute'],['max','Max']],'quality'))
   section('Lecture anatomique',row([[0,'Peau'],[1,'Argile'],[2,'Tension'],[3,'Épaisseur']],'view'),el('p',{textContent:'Tension : compression en rouge, étirement en bleu, mesurés sur le maillage à chaque pose. Ce sont eux qui creusent les rides.'}))
+  // Vignette : ce que voit la caméra, l'état du suivi, et de quoi l'arrêter.
+  const say=el('span'),recal=el('button',{type:'button',textContent:'Recalibrer'}),cut=el('button',{type:'button',textContent:'Couper'}),thumb=el('div',{className:'thumb'})
+  const cam=el('div',{id:'camera',hidden:true},thumb,el('div',{className:'said',role:'status'},say),el('div',{className:'row'},recal,cut));document.body.append(cam)
+  recal.onclick=()=>app.camera.recalibrate();cut.onclick=()=>app.set({mode:'pointer'});let gone
+  const camera=(text,tone)=>{
+    if(!thumb.firstChild&&app.camera)thumb.append(app.camera.view)
+    if(say.textContent!==text)say.textContent=text
+    const on=tone==='live'||tone==='wait';cam.dataset.tone=tone;cam.hidden=!text;recal.hidden=!on||c.mode!=='mirror';cut.hidden=!on;thumb.hidden=!on||!c.preview||!app.camera?.session?.stream
+    clearTimeout(gone);if(tone==='off')gone=setTimeout(()=>{cam.hidden=true},7000)
+  }
   const stats=el('p',{id:'stats'}),reset=el('button',{type:'button',textContent:'Réinitialiser'}),shot=el('button',{type:'button',textContent:'Capture PNG'})
   reset.onclick=()=>app.reset()
   shot.onclick=async()=>{const a=el('a',{href:URL.createObjectURL(await app.capture()),download:'EyeSeeYou-V9.png'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e3)}
@@ -83,6 +95,6 @@ export function interfaceFor(app){
     else if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
   })
   let n=0
-  const ui={sync(){for(const s of syncs)s()},tick(){place();if(++n%20||!document.body.classList.contains('open'))return;const s=app.stats;stats.textContent=`${s.fps} i/s · processeur ${s.cpu} ms · ${s.w}×${s.h} · MSAA ×${s.samples} · ${Math.round(s.triangles/1e3)} k triangles`}}
+  const ui={camera,sync(){for(const s of syncs)s()},tick(){place();if(++n%20||!document.body.classList.contains('open'))return;const s=app.stats;stats.textContent=`${s.fps} i/s · processeur ${s.cpu} ms · ${s.w}×${s.h} · MSAA ×${s.samples} · ${Math.round(s.triangles/1e3)} k triangles`}}
   ui.sync();return ui
 }

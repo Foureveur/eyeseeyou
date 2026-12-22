@@ -245,7 +245,7 @@ void main(){
 // limbe, sclère vascularisée, fenêtre à croisillon, ombre de la paupière et ménisque.
 export const eyeFS=head+light+eyeShape+`
 in vec3 P,O,H;in float depth;uniform mat4 headM;uniform mat3 gaze;uniform vec3 center;
-uniform sampler2D iris,veinsMap;uniform vec2 lids[24];uniform float side,pupil,irisR,wetness,viewMode,blink;
+uniform sampler2D iris,veinsMap,feed;uniform float feedGain;uniform vec2 lids[24];uniform float side,pupil,irisR,wetness,viewMode,blink;
 uniform vec4 irisTint,tissueTone,white,gloss,band;
 // tissueTone : chaud/froid, mélanine, saturation, relief · band : limbe, largeur, douceur, profondeur de chambre
 // white : vaisseaux, clarté, chaleur · gloss : reflet, taille de fenêtre, larmes, caustique
@@ -355,6 +355,13 @@ void main(){
   float seen=smoothstep(0.,1.9,edge.x)*smoothstep(.05,.46,near)*mix(1.,.55,fleshy);
   float power=keyColor.g*mix(.25,1.,sh);
   vec3 sp=window_(r_,N,rough,L)*seen*mix(.10,1.,zone)*gloss.x*power;
+  // La personne d'en face : la cornée est un miroir bombé, l'image tient dans la pupille et déborde un peu sur l'iris.
+  if(feedGain>0.){
+    vec3 D=normalize(transpose(h3)*(eye-(headM*vec4(center,1.)).xyz)),A=normalize(cross(vec3(0.,1.,0.),D));float f=dot(r_,D);
+    vec2 q=vec2(dot(r_,A),dot(r_,cross(D,A)))/max(f,.05)/vec2(.80,.60),e2=smoothstep(vec2(1.),vec2(.72),abs(q));
+    vec3 you=texture(feed,q*.5+.5).rgb;you*=you;you=mix(vec3(dot(you,vec3(.25,.65,.10))),you,.62)*vec3(.90,.98,1.10);
+    sp+=you*feedGain*.20*mix(1.,.45,smoothstep(.08,.35,mm))*step(.05,f)*e2.x*e2.y*mix(.22,1.,1.-smoothstep(pupil-.02,pupil+.10,rim))*zone*seen;
+  }
   float trail=grain(vec2(H.x*1.1,side*11.)),speck=grain(vec2(H.x*14.+side,2.7*edge.y)),shine=.35+.55*bell((t+.61*L.x*side)/.45)+.23*bell((t-.83)/.18),am=.62+.49*wetness;
   float men=bell((edge.y-am*(.125+.045*trail))/(.034*am+mm*.42));
   float line=(.03+pow(trail,2.)*(.30+.65*speck))*men*shine*mix(1.,.35,fleshy)+.014*bell(edge.x/.12);

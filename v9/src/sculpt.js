@@ -71,6 +71,11 @@ const fields={
   neck:p=>{const w=.13*band(95,138,176,214,p.y)*(1-p.ear);return [p.x*w,0,(p.z-5)*w]},
   // Orbites : déplacements rigides autour de chaque œil
   eyeGap:p=>[p.s*3.4*p.eye,0,0],eyeY:p=>[0,4*p.eye,0],eyeZ:p=>[0,0,3.5*p.eye],
+  // Asymétrie naturelle : un sourcil et une commissure plus hauts, nez à peine dévié, mâchoire et pommettes inégales.
+  asym:p=>{
+    const s=p.s,w=fields.mouthCorner(p),j=fields.jawWidth(p),c=fields.cheekProj(p),n=fields.noseTwist(p),b=1.5*s*g((p.a-28)/26,(p.y-319)/9)*step(85,105,p.z)
+    return [n[0]*.20+Math.abs(j[0])*.16+c[0]*s*.13,b-w[1]*s*.20+c[1]*s*.13+1.3*s*p.ear,c[2]*s*.13]
+  },
   browY:p=>[0,5*g((p.a-28)/26,(p.y-321)/8)*step(85,105,p.z),0]
 }
 const orbital=new Set(['eyeGap','eyeY','eyeZ'])
@@ -108,7 +113,7 @@ export const sculptGroups={
   'Mâchoire et menton':[['jawWidth','Largeur de la mâchoire'],['jawAngle','Angle de la mâchoire'],['chinWidth','Largeur du menton'],['chinLength','Longueur du menton'],['chinProj','Avancée du menton'],['chinCleft','Fossette']],
   'Oreilles':[['earSize','Taille'],['earOut','Décollement'],['earY','Hauteur'],['earLobe','Lobe'],['earTip','Pointe']]
 }
-export const sculptKeys=[...Object.values(sculptGroups).flat().map(([k])=>k),'browY','weight','gender']
+export const sculptKeys=[...Object.values(sculptGroups).flat().map(([k])=>k),'browY','weight','gender','asym']
 const nose=(label,v)=>({label,v:{...Object.fromEntries(sculptGroups['Nez'].map(([k])=>[k,0])),...v}})
 /** Formes de nez de départ : chacune ne fait que placer les curseurs. */
 export const noseShapes={
@@ -124,7 +129,7 @@ export const noseShapes={
   boxeur:nose('Boxeur',{noseTwist:1.1,noseBump:.9,noseBone:1.3,noseHeight:-.7,noseBridge:1,noseTip:.4})
 }
 export const browDefaults={browHeight:0,browTilt:0,browArch:0,browGap:0,browLong:0,browThick:1,browHair:1,browMess:1,browLinked:1,browPath:Array(20).fill(0)}
-export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.5,lipEdge:.7,lipPillow:.9}
+export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.5,lipEdge:.7,lipPillow:.9,asym:.7}
 
 /** Prépare l'évaluateur pour un visage. Rend (réglages, cible, articulations) → facteur de rayon du globe. */
 export function sculptor(pack){
