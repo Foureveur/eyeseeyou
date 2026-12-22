@@ -329,6 +329,15 @@ export class Face{
     this.creases()
     for(const side of [2,3]){
       const j=this.joints[side],g=gaze?.[side]??[0,0,1]
+      // La cornée dépasse du globe de 1,3 mm : toute la paupière qui la recouvre se bombe et la bosse suit le regard.
+      const over=this.orbit[side],gain=(this.corneaBump??1.3)*.00125
+      if(gain)for(let i=0;i<over.length;i++){
+        const o=over[i]*4,x=d[o]-j[0],y=d[o+1]-j[1],z=d[o+2]-j[2],l=Math.hypot(x,y,z),c=(x*g[0]+y*g[1]+z*g[2])/l
+        if(c<.6||z<0)continue
+        const e=(l-eyeRadius(R,c))*1e3;if(e<.15||e>7)continue // le bord libre reste au contact, la peau épaisse amortit
+        const a=Math.min(1,(e-.15)/1.1),t=Math.max(0,Math.min(1,(e-2)/5)),k=1+gain*Math.exp(-(1-c)/.075)*a*a*(3-2*a)*(1-t*t*(3-2*t))/l
+        d[o]=j[0]+x*k;d[o+1]=j[1]+y*k;d[o+2]=j[2]+z*k
+      }
       // Dernière passe de contact : la cornée soulève la paupière qui la recouvre.
       const list=this.rims[side]
       for(let i=0;i<list.length;i++){
