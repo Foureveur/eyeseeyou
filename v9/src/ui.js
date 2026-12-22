@@ -27,8 +27,22 @@ export function interfaceFor(app){
   chips($('modes'),[['pointer','Pointeur'],['auto','Auto'],['follow','Te suit'],['mirror','Miroir']],'mode')
   chips($('lights'),Object.entries(app.lights).map(([k,v])=>[k,v.label]),'light')
   const panel=$('panel')
-  let opened=0
-  const section=(title,...kids)=>panel.append(el('details',{open:opened++<2},el('summary',{},el('h2',{textContent:title})),...kids))
+  // Une catégorie à la fois : les onglets restent en haut, les sections de la catégorie en dessous.
+  const tabs={
+    'Yeux':['Regard','Yeux : position','Paupières','Iris','Pupille','Cornée, larmes et sclère','Cils','Sourcils'],
+    'Visage':['Silhouette','Visage','Pommettes et joues','Mâchoire et menton','Oreilles','Morphologie globale'],
+    'Nez':['Nez'],
+    'Bouche':['Bouche','Bouche : pose','Lèvres','Dents, gencives, langue'],
+    'Peau':['Peau'],
+    'Cheveux':['Coiffure','Cheveux : matière','Cheveux : couleur et implantation','Barbe et moustache','Pilosité'],
+    'Vie':['Expression','Présence','Caméra'],
+    'Image':['Image','Lecture anatomique']
+  },home=Object.fromEntries(Object.entries(tabs).flatMap(([t,l])=>l.map(s=>[s,t]))),pages={}
+  const bar=el('div',{id:'tabs'});panel.append(bar);let tab
+  const show=t=>{tab=t;for(const k in pages){pages[k].page.hidden=k!==t;pages[k].b.setAttribute('aria-pressed',String(k===t))}panel.scrollTop=0}
+  for(const t in tabs){const b=el('button',{type:'button',textContent:t}),page=el('div');b.onclick=()=>show(t);bar.append(b);panel.append(page);pages[t]={b,page,made:{}}}
+  const section=(title,...kids)=>{const p=pages[home[title]??'Image'];p.made[title]=el('details',{},el('summary',{},el('h2',{textContent:title.replace(/^(Yeux|Bouche|Cheveux) : (.)/,(_,a,b)=>b.toUpperCase())})),...kids)}
+  const arrange=()=>{for(const t in tabs){const m=pages[t].made;pages[t].page.append(...tabs[t].filter(s=>m[s]).map(s=>m[s]),...Object.keys(m).filter(s=>!tabs[t].includes(s)).map(s=>m[s]));pages[t].page.firstChild.open=true}show('Yeux')}
   const slider=(label,key,min=0,max=1,index,wide=0)=>{
     const read=()=>index===undefined?c[key]:c[key][index],i=el('input',{type:'range',min,max,step:.01}),o=el('output')
     const write=v=>{if(index===undefined)app.set({[key]:v});else{const a=[...c[key]];a[index]=v;app.set({[key]:a})}}
@@ -41,7 +55,7 @@ export function interfaceFor(app){
   const row=(entries,key)=>{const d=el('div',{className:'row'});chips(d,entries,key);return d}
   section('Expression',row(Object.entries(app.moods).map(([k,v])=>[k,v.label]),'mood'),slider('Intensité','intensity',0,1.3),slider('Micro-mouvements','life',0,2))
   section('Regard',slider('Parallaxe (caméra)','parallax',0,1.6),slider('Convergence','vergence',0,2),slider('Axe des pupilles','kappa',-2,8),slider('Louchage','crossEye',-25,25),slider('Tête suit le regard','headFollow'),slider('Contact en miroir','eyeLock'),slider('Distance de mise au point','viewScale',.3,2),slider('Webcam au-dessus du centre (cm, 0 : auto)','viewHeight',-20,40))
-  section('Présence',row([['neutral','Neutre'],['curious','Curieux'],['charming','Charmeur'],['uncanny','Inquiétant']],'personality'),slider('Réactions du visage','react',0,2),slider('Curiosité','curiosity'),slider('Tension','tension'),slider('Mouvements de tête','posture',0,2.5),slider('Respiration','breathing',0,2.5),slider('Asymétrie naturelle','asym',-2,2))
+  section('Présence',row([['neutral','Neutre'],['curious','Curieux'],['charming','Charmeur'],['uncanny','Inquiétant']],'personality'),slider('Réactions du visage','react',0,2),slider('Curiosité','curiosity'),slider('Tension','tension'),slider('Menton baissé / levé (°)','chin',-20,20),slider('Mouvements de tête','posture',0,2.5),slider('Respiration','breathing',0,2.5),slider('Asymétrie naturelle','asym',-2,2))
   section('Caméra',row([['follow','Te suit'],['mirror','Miroir'],['pointer','Éteinte']],'mode'),slider('Toi dans la pupille','feed',0,2),slider('Contagion des expressions','echo',0,1.5),slider('Miroir : amplitude','mirrorGain',.3,2.5),slider('Miroir : bouche','mirrorMouth',0,2),slider('Miroir : sourcils','mirrorBrows',0,2),slider('Miroir : yeux','mirrorEyes',0,1.6),slider('Miroir : tête','mirrorHead',0,1.5),slider('Miroir : lissage','mirrorSmooth'),row([[1,'Aperçu visible'],[0,'Aperçu masqué']],'preview'),el('p',{textContent:'Analyse sur ton appareil : aucune image n’est envoyée ni enregistrée. La caméra s’éteint dès que tu changes de mode ou d’onglet.'}))
   const zone=(label,key,min=-1,max=1,wide=2.5)=>slider(label,key,min,max,undefined,wide)
   const toggle=(key,entries)=>row(entries,key)
@@ -67,8 +81,9 @@ export function interfaceFor(app){
   section('Paupières',slider('Ouverture','opening',-.2,1),slider('Largeur','lidWidth',-1,1),slider('Inclinaison','lidTilt',-1,1),slider('Arc supérieur','upperArc',-1,1),slider('Arc inférieur','lowerArc',-1,1),slider('Sommet nez / tempe','lidPeak',-1,1),slider('Finesse côté nez','nasalTaper'),slider('Finesse côté tempe','temporalTaper'),slider('Bourrelet','lidFull',0,1.4),slider('Bosse de la cornée','corneaBump',0,2),slider('Pli palpébral','lidFold',0,1.8),slider('Caroncule','caruncle',0,1.6))
   section('Cornée, larmes et sclère',slider('Reflet','glints',0,2),slider('Taille de la fenêtre','windowSize',.3,2),slider('Profondeur de chambre','chamber',2.4,4.7),slider('Caustique','caustic',0,1.3),slider('Larmes','tears',0,3),slider('Vaisseaux','veins',0,2),slider('Clarté de la sclère','sclera',.4,1.4),slider('Teinte de la sclère','scleraTone',-1,1))
   section('Cils',slider('Densité','lashes'),slider('Longueur','lashLength',.2,1.8),slider('Épaisseur','lashWidth',.3,2),slider('Souplesse avec le regard','lashFollow',0,2),slider('Courbure','lashCurl',-1,1),slider('Rangée basse','lashLower',0,1.8))
-  section('Image',slider('Exposition','exposure',.4,2),slider('Profondeur de champ','depth',0,2),row([['auto','Auto'],['haute','Haute'],['max','Max']],'quality'))
+  section('Image',slider('Focale : selfie / portrait','lens'),slider('Exposition','exposure',.4,2),slider('Profondeur de champ','depth',0,2),row([['auto','Auto'],['haute','Haute'],['max','Max']],'quality'))
   section('Lecture anatomique',row([[0,'Peau'],[1,'Argile'],[2,'Tension'],[3,'Épaisseur']],'view'),el('p',{textContent:'Tension : compression en rouge, étirement en bleu, mesurés sur le maillage à chaque pose. Ce sont eux qui creusent les rides.'}))
+  arrange()
   // Vignette : ce que voit la caméra, l'état du suivi, et de quoi l'arrêter.
   const say=el('span'),recal=el('button',{type:'button',textContent:'Recalibrer'}),me=el('button',{type:'button',textContent:'Me recréer',title:'Crée le visage à partir de l’image de la caméra'}),cut=el('button',{type:'button',textContent:'Couper'}),thumb=el('div',{className:'thumb'})
   const cam=el('div',{id:'camera',hidden:true},thumb,el('div',{className:'said',role:'status'},say),el('div',{className:'row'},me,recal,cut));document.body.append(cam)

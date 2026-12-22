@@ -65,3 +65,7 @@ nav,#panel{z-index:2}
 #camera .row{margin:8px 0 0}#camera .row button{flex:1}
 .quiet #camera[data-tone=live]{opacity:.35}.bare #camera{opacity:0;pointer-events:none}
 @media(max-width:760px){#camera{left:10px;width:132px}.open #camera{display:none}#modes{flex:1 1 0;min-width:0}#modes button{padding:9px 8px}#generate{padding:0 13px}#photo{padding:0 11px}}
+
+#tabs{position:sticky;top:-4px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;margin:0 -16px;padding:12px 16px 10px;background:#121213;border-bottom:1px solid var(--line)}
+#tabs button{min-height:36px;padding:6px 10px;border:1px solid var(--line)}
+@media(max-width:760px){#tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#tabs button{min-height:44px;flex:none}}

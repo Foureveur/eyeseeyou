@@ -8,7 +8,7 @@ const {chromium}=createRequire(import.meta.url)('playwright'),[out,...files]=pro
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
 for(const file of files){
   const name=basename(file).replace(/\.\w+$/,''),p=await b.newPage({viewport:{width:620,height:700}});p.on('pageerror',e=>console.log(name,e.message))
-  await p.goto(`http://127.0.0.1:${port}/v9/?still&shot=visage&light=studio&grain=0&depth=0&zoom=1.3`);await p.waitForSelector('body.ready',{timeout:50000})
+  await p.goto(`http://127.0.0.1:${port}/v9/?still&shot=visage&light=studio&grain=0&depth=0&zoom=1.3&lens=.51&chin=0`);await p.waitForSelector('body.ready',{timeout:50000})
   const r=await p.evaluate(async ([src,bare])=>{
     const {reader,frame,look,mane,whiskers}=await import('/v9/src/portrait.js'),app=window.v9,img=new Image();img.src=src;await img.decode()
     const got=await app.portrait(img);if(!got)return null

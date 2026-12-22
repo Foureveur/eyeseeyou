@@ -3,7 +3,7 @@
 // ce point depuis sa propre place. Convergence, parallaxe et compensation de la tête en découlent.
 import {rotation} from './render.js'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),rad=Math.PI/180
-export const gazeDefaults={parallax:1,vergence:1,kappa:2.6,crossEye:0,eyeLock:.6,viewScale:1,viewHeight:0}
+export const gazeDefaults={parallax:1,vergence:1,kappa:2.6,crossEye:0,eyeLock:.6,viewScale:1,viewHeight:0,chin:-5}
 /** Amplitude des axes du cerveau : ±1 vaut 36° en largeur, 26° en hauteur. */
 export const SPAN=[36*rad,26*rad]
 // La distance voyage en dioptries, comme la commande de convergence : 0 → 2 m, 1 → 14 cm.

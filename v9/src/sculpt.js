@@ -59,6 +59,8 @@ const fields={
   foreWidth:p=>[p.x*.10*g((p.y-338)/26)*step(-10,60,p.z),0,0],
   browRidge:p=>[0,0,4.5*(g((p.a-20)/17,(p.y-319)/7)+.5*g(p.a/9,(p.y-315)/8))*step(90,108,p.z)],
   temples:p=>[p.s*6*g((p.a-64)/14,(p.y-312)/20,(p.z-72)/26),0,0],
+  // Rebord externe de l'orbite : entre le coin de l'œil et la tempe, le visage doit tourner vite.
+  orbitSide:p=>{const w=g((p.a-68)/15,(p.y-304)/25)*step(25,75,p.z)*(1-p.ear);return [p.s*5*w,0,3*w]},
   faceWidth:p=>[p.x*.085,0,0],
   skullBack:p=>[0,0,-12*step(20,-70,p.z)*step(215,275,p.y)],
   // Oreilles
@@ -78,7 +80,7 @@ const fields={
   },
   browY:p=>[0,5*g((p.a-28)/26,(p.y-321)/8)*step(85,105,p.z),0]
 }
-const orbital=new Set(['eyeGap','eyeY','eyeZ'])
+const orbital=new Set(['orbitSide','eyeGap','eyeY','eyeZ'])
 // Corpulence : des coussins de graisse sous la peau (joues, bajoues, double menton, cou). La peau
 // qui se trouve à l'intérieur est poussée jusqu'à leur surface ; os du menton et nez dépassent toujours.
 const pads=[[44,236,76,33,37,44],[46,207,58,39,31,46],[0,179,56,58,28,60],[0,150,6,90,76,78]]
@@ -106,7 +108,7 @@ const feminine={jawWidth:-.75,jawAngle:-.8,chinWidth:-.45,chinLength:-.3,chinPro
 /** Réglages présentés dans l'atelier : groupe → [clé, nom, étiquette gauche/droite]. */
 export const sculptGroups={
   'Visage':[['faceWidth','Largeur du visage'],['foreHeight','Hauteur du front'],['foreWidth','Largeur du front'],['foreSlope','Front fuyant'],['browRidge','Arcade sourcilière'],['temples','Tempes'],['skullBack','Arrière du crâne'],['neck','Largeur du cou']],
-  'Yeux : position':[['eyeGap','Écartement'],['eyeY','Hauteur'],['eyeZ','Saillie'],['eyeSize','Taille']],
+  'Yeux : position':[['eyeGap','Écartement'],['eyeY','Hauteur'],['eyeZ','Saillie'],['eyeSize','Taille'],['orbitSide','Épaisseur sur les côtés']],
   'Nez':[['noseLength','Longueur'],['noseProj','Projection'],['noseRoot','Racine'],['noseHeight','Hauteur de l’arête'],['noseBump','Creux / bosse'],['noseBone','Largeur de l’os'],['noseBridge','Largeur de l’arête'],['noseTip','Largeur de la pointe'],['noseBall','Rondeur de la pointe'],['noseTurn','Pointe relevée'],['noseHook','Pointe tombante'],['noseSplit','Pointe fendue'],['noseWings','Largeur des ailes'],['noseThick','Épaisseur des ailes'],['noseFlare','Ailes relevées'],['noseGroove','Sillon des ailes'],['noseHoles','Taille des narines'],['noseSlit','Narines allongées'],['noseColumella','Cloison'],['noseTwist','Déviation']],
   'Bouche':[['mouthWidth','Largeur'],['mouthY','Hauteur'],['mouthZ','Avancée'],['lipUpper','Lèvre supérieure'],['lipLower','Lèvre inférieure'],['lipPillow','Relief des lèvres'],['cupid','Arc de Cupidon'],['lipEdge','Ourlet'],['lipSplit','Sillon central'],['mouthCorner','Coins relevés'],['philtrum','Philtrum'],['mouthTwist','Asymétrie']],
   'Pommettes et joues':[['cheekWidth','Largeur des pommettes'],['cheekProj','Saillie des pommettes'],['cheekY','Hauteur des pommettes'],['cheeks','Joues creuses / rondes']],

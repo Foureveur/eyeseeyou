@@ -170,7 +170,7 @@ export async function createRenderer(canvas,face,strands,base){
     update(){upload();version++},plant,repaint,dress,crease,
     /** scene : caméra, tête, regards, matière et lumière déjà résolus. */
     render(c){
-      const w=canvas.width,h=canvas.height,near=.03,far=2.5
+      const w=canvas.width,h=canvas.height,near=c.near??.03,far=c.far??2.5
       targets(w,h,Math.min(c.samples,gl.getInternalformatParameter(gl.RENDERBUFFER,gl.R11F_G11F_B10F,gl.SAMPLES)[0]??0,gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA8,gl.SAMPLES)[0]??0))
       const view=look(c.eye,c.target),proj=persp(c.fov*deg,w/h,near,far),L=c.light
       const lv=look(V.add([0,.27,.03],V.mul(L.keyDir,.5)),[0,.27,.03]),shadowM=mult(ortho(.19,.2,.8),lv)

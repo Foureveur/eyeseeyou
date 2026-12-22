@@ -128,13 +128,15 @@ export class Behaviour{
       const h=this.seen.head,k=c.mirrorHead,o=this.out,to=(n,v)=>{o[n]+=(v-o[n])*mk}
       to('yaw',h.yaw*k);to('pitch',h.pitch*k);to('roll',h.roll*k);to('x',h.tx*.0007*k);to('y',h.ty*.0007*k);to('z',h.tz*.0007*k)
     }
+    // Port de tête : le modèle lève le menton ; les yeux compensent et restent sur leur cible.
+    const carriage=(c.chin??0)*rad;this.out.pitch+=carriage
     const gaze={},lids={},sight=binocular(face.joints,this.out,[f.x*SPAN[0],f.y*SPAN[1]],distanceOf(f.near),c)
     this.eyes=sight.mid
     // Miroir : la moyenne des deux yeux donne la direction, leur écart le louchage. Un regard presque
     // posé sur l'écran s'y pose vraiment, sinon l'imprécision de la webcam casse le contact.
     let seen=null
     if(mk){
-      const {left:l,right:r}=this.seen.eyes,g=c.mirrorEyes,o=this.out,x=(l.x+r.x)/2*g*28*rad,y=(l.y+r.y)/2*g*20*rad
+      const {left:l,right:r}=this.seen.eyes,g=c.mirrorEyes,o=this.out,x=(l.x+r.x)/2*g*28*rad,y=(l.y+r.y)/2*g*20*rad-carriage
       const far=Math.hypot(o.yaw+x,o.pitch+y),pull=c.eyeLock*(1-ease((far-.10)/.16)),cross=(l.x-r.x)/2*g*28*rad*c.vergence
       const toe=(Math.atan(.0315/.55)*c.vergence-c.kappa*rad*Math.min(1,c.vergence))
       const X=x-(o.yaw+x)*pull,Y=y-(o.pitch+y)*pull;seen={2:[X-cross-toe,Y],3:[X+cross+toe,Y]}
