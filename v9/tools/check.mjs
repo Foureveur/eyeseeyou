@@ -73,4 +73,8 @@ const lost=muscles.filter(n=>!(n in face.index));ok('muscles du miroir',!lost.le
   const M=[],put=(i,x,y,z=.6)=>M[i]={x:.5-x/z/1.2,y:.5-y/z/(1.2/(4/3)),z:0};put(33,.0155-.0+.089,-.03);put(263,.0155,-.03);put(168,.06,-.03);put(13,.06,-.1)
   const w=locate(M,null,4/3);ok('position de la personne',Math.hypot(w.x-.06,w.y+.03,w.z-.6)<.005,[w.x,w.y,w.z].map(v=>(v*100).toFixed(1)).join(' ')+' cm')
 }
+// Un mouvement régulier doit déplacer la peau régulièrement : un sommet qui saute fait vibrer les ombres.
+{const f=new Face(await unpack(at('head.bin'))),v=new Float32Array(f.shapes.length);let a,b,jumps=0;f.setIdentity(null,[],{browRidge:.7,eyeZ:-.45,asym:.7})
+for(let i=0;i<21;i++){for(const s of ['_l','_r']){v[f.index['brow_lowerer'+s]]=.2+i*.01;v[f.index['inner_brow_raiser'+s]]=.1+i*.0075}f.pose(v,{2:[0,0,1],3:[0,0,1]},true);const d=f.data.slice();if(a)for(let k=0;k<d.length;k+=4)if(Math.hypot(d[k]-2*b[k]+a[k],d[k+1]-2*b[k+1]+a[k+1],d[k+2]-2*b[k+2]+a[k+2])>3e-5)jumps++;a=b;b=d}
+ok('peau stable en mouvement',jumps/19<60,`${(jumps/19).toFixed(0)} sommets sautent par image`)}
 process.exit(fail.length?1:0)

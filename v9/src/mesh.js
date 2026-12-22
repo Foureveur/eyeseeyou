@@ -116,15 +116,47 @@ export class Face{
     this.pose(this.weights,null,true)
   }
   setupMasks(a){
-    const oral=this.oral(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
+    const oral=this.oral(a),halo=this.halo(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
     for(let g=0;g<4;g++){
       for(let v=0;v<this.N;v++)for(let k=0;k<4;k++){
         const m=g*4+k
-        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:(oral[v*2+m-14]*255)
+        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:((m===15&&!a.part[v]?halo[v]:oral[v*2+m-14])*255)
       }
       evaluate(this.one,p);evaluate(this.two,p)
       for(let v=0;v<this.total;v++)for(let k=0;k<4;k++)out[v*16+g*4+k]=Math.max(0,Math.min(255,p[v*4+k]+.5))
     }
+  }
+  /** Paires de sommets qui se touchent quand la bouche est fermée : lèvre haute, lèvre basse, écart au repos. */
+  pairLips(a,jaw){
+    const {N}=this,K=a.masks.length/N,P=a.position,up=[],low=[];this.pairs=[]
+    for(let v=0;v<N;v++)if(!a.part[v]&&a.masks[v*K+3]>150)(jaw[v]<.0125?up:low).push(v)
+    const best=(v,list)=>{let b=-1,m=.0016**2;for(const w of list){const q=(P[v*3]-P[w*3])**2+(P[v*3+1]-P[w*3+1])**2+(P[v*3+2]-P[w*3+2])**2;if(q<m){m=q;b=w}}return b}
+    const add=(u,l)=>this.pairs.push([u,l,P[u*3]-P[l*3],P[u*3+1]-P[l*3+1],P[u*3+2]-P[l*3+2]])
+    for(const u of up){const l=best(u,low);if(l>=0&&best(l,up)===u)add(u,l)}
+  }
+  /** Lèvres collantes : presque fermées, elles se touchent au lieu de laisser un jour. */
+  stick(){
+    const c=this.cage
+    for(const [u,l,x,y,z] of this.pairs){
+      const U=u*4,L=l*4,dx=c[U]-c[L]-x,dy=c[U+1]-c[L+1]-y,dz=c[U+2]-c[L+2]-z,gap=Math.hypot(dx,dy,dz)*1e3
+      if(gap>2.2)continue
+      const t=Math.max(0,(gap-.7)/1.5),k=.5*(1-t*t*(3-2*t)),lap=.00020*k*2
+      c[U]-=dx*k;c[U+1]-=dy*k+lap;c[U+2]-=dz*k;c[L]+=dx*k;c[L+1]+=dy*k+lap;c[L+2]+=dz*k
+    }
+  }
+  /** Lèvres étalées sur la peau voisine (quelques mm) : la couleur et le relief s'y fondent sans bord. */
+  halo(a){
+    const {N}=this,K=a.masks.length/N,P=a.position;let h=Float32Array.from({length:N},(_,v)=>a.part[v]?0:a.masks[v*K+3]/255)
+    for(let pass=0;pass<14;pass++){
+      const sum=new Float32Array(N),w=new Float32Array(N)
+      for(let q=0;q<a.quads.length;q+=4)for(let k=0;k<4;k++){
+        const v=a.quads[q+k],u=a.quads[q+(k+1)%4],l=Math.hypot(P[v*3]-P[u*3],P[v*3+1]-P[u*3+1],P[v*3+2]-P[u*3+2])*1e3,g=1/(.3+l*l)
+        sum[v]+=h[u]*g;w[v]+=g;sum[u]+=h[v]*g;w[u]+=g
+      }
+      // Pas borné par la taille des mailles : la largeur du fondu ne dépend pas du maillage.
+      h=h.map((x,v)=>w[v]?x+(sum[v]/w[v]-x)*.5:x)
+    }
+    return h
   }
   /** Dents : hauteur depuis la gencive (0) jusqu'au bord (1) et creux entre les couronnes. Repère aussi le bord interne des lèvres. */
   oral(a){
@@ -153,6 +185,7 @@ export class Face{
     // Bord interne des lèvres : la lèvre basse suit la mâchoire, la haute non.
     const jaw=new Float32Array(N),s=this.shapes[this.index.jaw_drop];for(let k=0;k<s.n;k++)jaw[a.shapeIndex[s.o+k]]=-a.shapeDelta[(s.o+k)*3+1]*s.s
     const K=a.masks.length/N,pick=(score,test)=>{let b=0,m=-1e9;for(let v=0;v<N;v++)if(!a.part[v]&&a.masks[v*K+3]>127&&test(v)){const q=score(v);if(q>m){m=q;b=v}}return b}
+    this.pairLips(a,jaw)
     const mid=v=>Math.abs(P[v*3])<.0012
     this.rim=[pick(v=>-P[v*3+1],v=>mid(v)&&jaw[v]<.012),pick(v=>P[v*3+1],v=>mid(v)&&jaw[v]>.012),pick(v=>P[v*3],()=>true),pick(v=>-P[v*3],()=>true)]
     return out
@@ -179,9 +212,22 @@ export class Face{
       if(r===undefined){r=id.length;map.set(key,r);id.push(this.quads[i]);st.push(u,v)}
       idx[i]=r
     }
-    const F=n/4,tri=new Uint32Array(F*6)
-    for(let f=0;f<F;f++){const q=f*4;tri.set([idx[q],idx[q+1],idx[q+2],idx[q],idx[q+2],idx[q+3]],f*6)}
-    this.render={ids:Uint32Array.from(id),uv:Uint16Array.from(st),tri}
+    // Couture entre les deux finesses : le grand quad reprend le sommet que le maillage fin pose au milieu
+    // de son bord. Sans lui, une fente s'ouvre d'une image à l'autre et des pixels y scintillent.
+    const t=this.two,mid=new Map(),name=(a,b)=>a<b?a*4194304+b:b*4194304+a
+    for(let e=0;e<t.E;e++)if(t.f1[e]<0)mid.set(name(t.a[e],t.b[e]),t.count+t.F+e)
+    const vertex=(q,u,v)=>{const key=q+':'+(u*65536+v);let r=map.get(key);if(r===undefined){r=id.length;map.set(key,r);id.push(q);st.push(u,v)}return r}
+    const F=n/4,coarse=F-t.F*4,tri=[]
+    for(let f=0;f<F;f++){
+      const q=f*4,ring=[];let from=0
+      for(let k=0;k<4;k++){
+        ring.push(idx[q+k]);if(f>=coarse)continue
+        const p=q+(k+1)%4,m=mid.get(name(this.quads[q+k],this.quads[p]));if(m===undefined)continue
+        from=ring.length;ring.push(vertex(m,Math.round((uv[(q+k)*2]+uv[p*2])/2*65535),Math.round((uv[(q+k)*2+1]+uv[p*2+1])/2*65535)))
+      }
+      for(let i=1;i<ring.length-1;i++)tri.push(ring[from],ring[(from+i)%ring.length],ring[(from+i+1)%ring.length])
+    }
+    this.render={ids:Uint32Array.from(id),uv:Uint16Array.from(st),tri:Uint32Array.from(tri)}
   }
   lidVertices(a){
     const out=[],K=a.masks.length/this.N
@@ -388,6 +434,7 @@ export class Face{
         const k=w*s.s
         for(let j=s.o,e=s.o+s.n;j<e;j++){const v=a.shapeIndex[j]*4,d=j*3;cage[v]+=a.shapeDelta[d]*k;cage[v+1]+=a.shapeDelta[d+1]*k;cage[v+2]+=a.shapeDelta[d+2]*k}
     })
+    this.stick()
     if(gaze)this.collide(gaze)
     this.strain()
     const part=full?null:this.p1

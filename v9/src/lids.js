@@ -83,7 +83,7 @@ export function apply(d,list,joint,s,R,D){
 
 // Grille de 1 mm autour de l'orbite, pour tendre la peau entre le bord libre, le nez et le sourcil.
 const GX=-34,GY=-22,GW=61,GH=43,GN=GW*GH
-const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),busy=new Uint8Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),soft=new Uint16Array(GN),wide=new Float32Array(GN),swap=new Float32Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
+const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),loose=new Float32Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),soft=new Uint16Array(GN),wide=new Float32Array(GN),swap=new Float32Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
 const read=(g,x,y)=>{const i=clamp(Math.floor(x),0,GW-2),j=clamp(Math.floor(y),0,GH-2),a=clamp(x-i),b=clamp(y-j),o=j*GW+i;return (g[o]*(1-a)+g[o+1]*a)*(1-b)+(g[o+GW]*(1-a)+g[o+GW+1]*a)*b}
 /** Lecture en B-spline quadratique : la pente reste continue, l'éclairage ne montre pas la grille. */
 const smooth=(g,x,y)=>{
@@ -99,16 +99,24 @@ const smooth=(g,x,y)=>{
 export function drape(d,list,joint,s,R,D,full,skin,bent){
   const [jx,jy,jz]=joint,{raw:m,dy,dx,x0,x1}=D,L=x1-x0,C=[]
   for(let i=0;i<N;i++){const x=x0+L*spread[i]+dx[i];C.push([x,m[i*2]+dy[i*2],m[i*2+1]+dy[i*2+1]])}
-  const tip=[C[0][0],(C[0][1]+C[0][2])/2]
+  const tip=[C[0][0],(C[0][1]+C[0][2])/2],ridge=-Math.abs(jx)*1e3 // milieu du nez
   // Couche visible seulement : la doublure des paupières passe derrière.
   top_.fill(-99);low_.fill(99);Z0.fill(0);W0.fill(0)
   for(let pass=0;pass<2;pass++)for(let n=0;n<list.length;n++){
     const o=list[n]*4,x=(d[o]-jx)*s*1e3-GX,y=(d[o+1]-jy)*1e3-GY,z=(d[o+2]-jz)*1e3
     if(x<0||y<0||x>=GW-1||y>=GH-1)continue
     const i=x|0,j=y|0,a=x-i,b=y-j,q=j*GW+i
-    if(!pass){const r=Math.round(y)*GW+Math.round(x);if(z>top_[r])top_[r]=z;if(skin[n]>200&&z<low_[r])low_[r]=z;continue}
-    if(z<top_[Math.round(y)*GW+Math.round(x)]-1.6)continue
-    const put=(k,w)=>{Z0[k]+=z*w;W0[k]+=w};put(q,(1-a)*(1-b));put(q+1,a*(1-b));put(q+GW,(1-a)*b);put(q+GW+1,a*b)
+    if(!pass){
+      // Enveloppes par paraboles : elles glissent avec les sommets. Un simple « plus proche case » sauterait
+      // chaque fois qu'un sommet change de case, et l'arcade vibrerait à l'image.
+      for(let v=-1;v<3;v++)for(let u=-1;u<3;u++){
+        const I=i+u,J=j+v;if(I<0||J<0||I>=GW||J>=GH)continue
+        const e=2.2*((x-I)**2+(y-J)**2),r=J*GW+I;if(z-e>top_[r])top_[r]=z-e;if(skin[n]>200&&z+e<low_[r])low_[r]=z+e
+      }
+      continue
+    }
+    const keep=step(-2.6,-1.1,z-read(top_,x,y));if(!keep)continue
+    const put=(k,w)=>{w*=keep;Z0[k]+=z*w;W0[k]+=w};put(q,(1-a)*(1-b));put(q+1,a*(1-b));put(q+GW,(1-a)*b);put(q+GW+1,a*b)
   }
   // Distance au bord libre, semée segment par segment : au-delà de 4 mm elle ne sert plus.
   far.fill(16)
@@ -129,26 +137,30 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     const oy=(C[N-1][1]+C[N-1][2])/2,outer=(1-step(3.5,9,Math.hypot(x-C[N-1][0],y-oy)))*(1-step(22,25.5,x))*(1-.7*Math.min(1,full)*step(.5,4,y-oy))
     const inner=(1-step(4.5,10.5,r))*step(-27,-22,x),near=Math.max(inner,.45*outer)
     // Plus loin que la membrane, vers le nez : une zone où sa pente rejoint celle de la peau, sans arête.
-    const melt=(1-step(7,17,Math.hypot((x-tip[0]+2)*(x>tip[0]-2?.8:1),y-tip[1])))*step(-33,-28,x)*step(-21,-17,y)*(1-step(0,11,x-tip[0])),hold=Math.max(near,melt)
+    const melt=(1-step(7,17,Math.hypot((x-tip[0]+2)*(x>tip[0]-2?.8:1),y-tip[1])))*step(ridge+1.5,ridge+6,x)*step(-21,-17,y)*(1-step(0,11,x-tip[0])),hold=Math.max(near,melt)
     M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(hold,1-full)*Math.max(hold,up)+(full>1?(1-full)*up*(1-hold):0))
     // Peau repliée sur elle-même : plusieurs couches dans la même case.
     fold_[q]=step(1.2,2.6,top_[q]-low_[q]);M0[q]=Math.max(M0[q],.5*fold_[q]*up*step(.5,2.6,D1))
     if(Math.abs(x)<7&&above&&D1<3){hidden+=fold_[q];seen++}
     floor_[q]=shell(R,x*x+y*y)+bed(x)+.35+1.15*step(0,3.5,D1)+(above?0:.6*outer*(1-step(-1,1.5,x-C[N-1][0])))-9*step(-.5,6,x-C[N-1][0]) // passé la tempe, plus de globe : rien ne soutient la peau
-    busy[q]=W0[q]>.05?(D1>.5&&(near>0||up>0)?1:0):2
-    H0[q]=W0[q]>.05?Z0[q]/W0[q]:floor_[q];Z0[q]=H0[q]
-    if(busy[q]&&i&&j&&i<GW-1&&j<GH-1)todo[cells++]=q
-    if(melt>.01&&D1>.7&&W0[q]>.05&&i&&j&&i<GW-1&&j<GH-1){wide[softs]=Math.min(1,melt*1.6);soft[softs++]=q}
+    // Attache progressive à la peau mesurée : une case qui passerait d'un coup de fixe à libre ferait sauter
+    // tout son voisinage d'une image à l'autre.
+    const known=step(.02,.30,W0[q]),free=1-known*(1-step(.15,1.6,D1)*step(0,.22,Math.max(near,up)))
+    H0[q]=W0[q]>1e-4?floor_[q]+(Z0[q]/W0[q]-floor_[q])*known:floor_[q];Z0[q]=H0[q];floor_[q]-=8*(1-known);loose[q]=free
+    if(free>0&&i&&j&&i<GW-1&&j<GH-1)todo[cells++]=q
+    if(melt>.01&&D1>.4&&known&&i&&j&&i<GW-1&&j<GH-1){wide[softs]=Math.min(1,melt*1.6)*step(.4,1.6,D1)*known;soft[softs++]=q}
   }}
   // Membrane harmonique avec obstacle : elle s'appuie sur le globe et se tend jusqu'au front et au nez.
   for(let k=0;k<44;k++)for(let n=0;n<cells;n++){
-    const q=todo[n],h=H0[q];let v=h+((H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4-h)*(k<40?1.7:1)
-    if(busy[q]===1&&v<floor_[q])v=floor_[q];H0[q]=v
+    const q=todo[n],h=H0[q],p=loose[q],goal=Z0[q]+((H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4-Z0[q])*p;let v=h+(goal-h)*(k<40?1+.7*p:1)
+    if(v<floor_[q])v+=(floor_[q]-v)*p;H0[q]=v
   }
-  // Fondu de la pente : diffusion sur environ 3 mm, tenue par le bord des paupières et par le nez.
-  for(let k=0;k<18;k++){
+  // Raccord : lissage de Taubin (un pas en avant, un pas en arrière). Il efface les plis de moins de
+  // 6 mm et garde les formes larges ; une simple diffusion aplatirait les flancs et ferait saillir l'arête du nez.
+  for(let k=0;k<80;k++){
+    const g=k&1?-.74:.70
     for(let n=0;n<softs;n++){const q=soft[n];swap[n]=(H0[q-1]+H0[q+1]+H0[q-GW]+H0[q+GW])/4}
-    for(let n=0;n<softs;n++){const q=soft[n];H0[q]+=(swap[n]-H0[q])*wide[n]}
+    for(let n=0;n<softs;n++){const q=soft[n];H0[q]+=(swap[n]-H0[q])*wide[n]*g}
   }
   for(let n=0;n<list.length;n++){
     const o=list[n]*4,x=(d[o]-jx)*s*1e3-GX,y=(d[o+1]-jy)*1e3-GY

@@ -18,18 +18,23 @@ uniform vec3 eye,keyDir,keyColor,fillColor,rimDir,rimColor,ambient;uniform float
 uniform vec4 spot;uniform mat4 shadowM;uniform sampler2DShadow shadowMap;uniform sampler2D shadowDepth;uniform float shadowTexel;
 layout(location=0) out vec4 oDiffuse;layout(location=1) out vec4 oSpecular;layout(location=2) out vec4 oAlbedo;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-const vec2 disk[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.092,-.040));
 // Découpe du projecteur : fente douce aux extrémités rondes, centrée sur le regard (V8 « Spot »).
 float beam(vec2 q){if(spot.z<=0.)return 1.;vec2 e=(q-spot.xy)/vec2(spot.z,spot.w);float r=length(vec2(e.x*e.x,e.y)),b=1.-smoothstep(.62,1.12,r);return b*b;}
+// Spirale régulière : k points bien répartis, tournée d'un pixel à l'autre.
+vec2 spiral(int i,float k,float a){float r=sqrt((float(i)+.5)/k),t=float(i)*2.39996+a;return r*vec2(cos(t),sin(t));}
 float shadow(vec3 p,vec3 n){
-  vec4 s=shadowM*vec4(p+n*.0007,1.);vec3 q=s.xyz*.5+.5;
-  float a=6.283*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
-  float z=0.,c=0.;
-  for(int i=0;i<6;i++){float d=texture(shadowDepth,q.xy+R*disk[i*2]*.022*keySize).r;if(d<q.z-.002){z+=d;c++;}}
-  float lamp=beam(q.xy);if(c<.5||lamp<=0.)return lamp;
-  float w=clamp((q.z-z/c)*.42*keySize,shadowTexel*1.6,.035),r=0.;
-  for(int i=0;i<12;i++)r+=texture(shadowMap,vec3(q.xy+R*disk[i]*w,q.z-.0012-w*.05));
-  return lamp*r/12.;
+  vec4 s=shadowM*vec4(p+n*.0007,1.);vec3 q=s.xyz*.5+.5;float lamp=beam(q.xy);if(lamp<=0.)return 0.;
+  float a=6.283*fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  // Bloqueurs pesés en douceur : la largeur de pénombre ne saute pas d'un pixel ou d'une image à l'autre.
+  float z=0.,c=0.,R=.022*keySize;
+  for(int i=0;i<12;i++){float d=texture(shadowDepth,q.xy+spiral(i,12.,a)*R).r,k=smoothstep(.0008,.0045,q.z-d);z+=d*k;c+=k;}
+  float w=c<.001?0.:clamp((q.z-z/c)*.42*keySize,shadowTexel*1.6,.035)*smoothstep(0.,1.2,c);w=max(w,shadowTexel*1.6);
+  float r=0.,b=q.z-.0012-w*.05;
+  for(int i=0;i<8;i++)r+=texture(shadowMap,vec3(q.xy+spiral(i,8.,a+1.)*w,b));
+  if(r<.01)return 0.;if(r>7.99&&c<.001)return lamp;
+  // En pénombre seulement : une seconde passe plus dense.
+  float m=0.;for(int i=0;i<24;i++)m+=texture(shadowMap,vec3(q.xy+spiral(i,24.,a)*w,b));
+  return lamp*(r*.25+m)/26.;
 }
 // Panneau rectangulaire vu dans une direction, bord adouci par la rugosité.
 float panel(vec3 r,vec3 d,vec2 size,float soft){
@@ -65,7 +70,7 @@ uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle
 // Même formule que hairline() dans hair.js.
 float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
 // Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
-uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;uniform float lipWear;
+uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;uniform float lipWear,lipBlend;
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 // Fissures verticales des lèvres, q en millimètres.
 // Cellules : écart au joint le plus proche, et tirage propre à la cellule.
@@ -85,7 +90,7 @@ float fissure(vec2 q){q.x+=1.5*vn(q*vec2(.3,.42));float a=1.-abs(2.*vn(vec2(q.x*
 float lipRelief(vec2 q){
   vec2 w=q+vec2(1.1*(vn(q*vec2(.55,.7))-.5)+.5*(vn(q*1.9)-.5),1.6*(vn(q*vec2(.4,.5)+5.)-.5));
   float big=1.-smoothstep(.0,.26,cells(w*vec2(.62,.27)).x),small=1.-smoothstep(.0,.30,cells(w*vec2(1.35,.72)+8.).x);
-  float k=.35+1.1*vn(q*vec2(.30,.24)+13.);return fissure(q)*.62+(big*.62+small*.30)*k*(.45+.75*lipWear)-flake(q).y*.55*lipWear;
+  float k=.35+1.1*vn(q*vec2(.30,.24)+13.);return fissure(q)*.62+(big*.62+small*.30)*k*(.45+.75*lipWear)-flake(q).y*.55*smoothstep(.45,1.2,lipWear);
 }
 float papilla(vec2 q){return vn(q*2.6)*.6+vn(q*5.3)*.4;}
 // Part du ciel de la pièce vue par l'ouverture des lèvres.
@@ -100,7 +105,7 @@ float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
 float V_(float nl,float nv,float a){return .5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5);}
 void main(){
   vec3 n0=normalize(N),V=normalize(eye-P);
-  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,lips=smoothstep(.20,.86,a0.w+(.10+.13*lipWear)*(vn(st*470.*vec2(.7,.6))-.5)+(.05+.11*lipWear)*(vn(st*470.*2.3)-.5)+.12*lipWear*(vn(st*470.*vec2(.19,.23)+4.)-.5)),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
+  float ao=mix(a0.x,max(a0.x,.72),a2.y),thin=1.-a0.y,red=a0.z,halo=a3.y*255./80.<.5?a3.w:0.,lips=smoothstep(.24-.18*lipBlend,.80+.24*lipBlend,mix(a0.w,halo,.62*lipBlend)+(.10+.10*lipWear)*(vn(st*470.*vec2(.7,.6))-.5)+.16*(vn(st*470.*vec2(.19,.23)+4.)-.5)),wet=a1.x,oil=a1.y,pore=a1.z,hair=a1.w,beard=a2.x,orb=a2.y,ear=a2.z,nostril=a2.w,part=a3.y*255./80.;
   // Gradient de surface à partir des dérivées d'UV : aucune tangente à stocker.
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
@@ -133,14 +138,14 @@ void main(){
     mot=mix(d1.b,d2.b,.5);
   }
   if(lips>.02&&wet<.9){
-    vec2 q=st*470.;float e=.06,h=lipRelief(q);vec2 dl=vec2(lipRelief(q+vec2(e,0))-h,lipRelief(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips;
+    vec2 q=st*470.;float e=.06,h=lipRelief(q);vec2 dl=vec2(lipRelief(q+vec2(e,0))-h,lipRelief(q+vec2(0,e))-h)/e*-470.*.000095*lipMat.w*lips*smoothstep(.10,.75,lips);
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;crease=max(crease,h*.75*lips*min(1.,lipMat.w));
   }else if(part>1.5){
     vec2 q=st*470.;float e=.05,k=(part>2.5?.00007:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
     vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;mot=h;
   }
   float gl2=length(g);g*=min(1.,1.1/max(gl2,1e-5));
-  if(wet>.02||lips>.02||part>.5){float t=through(P,n0);ao=part>.5||wet>.5?t:max(ao,t*.9);}
+  if(wet>.02||lips>.02||part>.5){float t=through(P,n0);t=max(t,part<.5?.30*smoothstep(.45,.85,halo):0.);ao=part>.5||wet>.5?t:max(ao,t*.9);}
   vec3 n=bump(n0,g*1.25),nd=bump(n0,g*.8);
   if(dot(n0,V)<0.)n0=-n0;
 
@@ -164,12 +169,17 @@ void main(){
   // Couleur inégale : sang par zones, bord pâli, coussinets de teintes voisines, petites taches brunes.
   vec2 lq=st*470.;float patchy=vn(lq*vec2(.16,.22)+31.)*.65+vn(lq*vec2(.55,.5)+17.)*.35,edge=1.-smoothstep(.25,.95,lips),tint=lips>.02?cells(lq*vec2(.62,.27)+.4).y:0.;
   lipc*=mix(vec3(1),mix(vec3(1.07,1.20,1.17),vec3(.86,.66,.68),smoothstep(.25,.72,patchy))*(.93+.14*tint),min(1.2,.35+.75*lipWear));
-  lipc=mix(lipc,tone*vec3(.90,.72,.66),edge*min(.75,.22+.45*lipWear));
+  // Vers le bord, le sang se raréfie : la teinte rejoint celle de la peau, un peu plus brune.
+  lipc=mix(lipc,tone*vec3(.86,.68,.62),edge*(.45+.30*min(1.,lipWear)));
+  lipc=mix(vec3(dot(lipc,vec3(.35,.5,.15))),lipc,.86);
   lipc*=mix(vec3(1),vec3(.74,.62,.56),smoothstep(.72,.86,vn(lq*vec2(1.7,1.4)+9.))*.55*min(1.,lipWear));
-  vec2 dry=lips>.02&&lipWear>.01?flake(lq)*min(1.,lipWear*1.3):vec2(0);
+  // Peau autour : rougeur légère qui déborde, puis l'ourlet clair juste au-dessus de la lèvre haute.
+  float around=smoothstep(.02,.45,halo)*(1.-lips);alb*=mix(vec3(1),vec3(.97,.87,.84),around*.75);
+  alb*=1.+.05*exp(-pow((halo-.20)/.09,2.))*(1.-lips);
+  vec2 dry=lips>.02&&lipWear>.01?flake(lq)*smoothstep(.45,1.2,lipWear):vec2(0);
   lipc=mix(lipc,mix(lipc,tone,.5)*1.12+.02,dry.x*.42);
   float vermil=lips*clamp(.88*min(lipMat.x,1.)+.10,0.,1.);
-  alb=mix(alb,lipc*(.80+.40*mot)*(1.-.36*crease),vermil*smoothstep(-.1,.75,lips+.25*(blot-.5)));
+  alb=mix(alb,lipc*(.80+.40*mot)*(1.-.36*crease),vermil*smoothstep(-.05,1.05,lips+.30*(blot-.5)));
   alb*=mix(vec3(1),vec3(.62,.30,.30),lips*smoothstep(.62,1.05,crease)*clamp(lipWear-.35,0.,1.)); // gerçures
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
