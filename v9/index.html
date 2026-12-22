@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<title>EyeSeeYou · V9</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/head.bin" as="fetch" crossorigin>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="Portrait en trois dimensions dont le regard suit le pointeur. Glissez pour tourner, molette ou pincement pour zoomer."></canvas>
+<div id="status" role="status">EyeSeeYou V9</div>
+<nav class="top" aria-label="Regard et lumière">
+  <div id="modes" class="pill" role="group" aria-label="Regard"></div>
+  <div id="lights" class="pill" role="group" aria-label="Lumière"></div>
+  <button id="generate" type="button">Générer</button>
+</nav>
+<nav class="bottom" aria-label="Cadrage">
+  <div id="shots" class="pill" role="group" aria-label="Cadrage"></div>
+  <div class="pill"><button id="atelier" type="button" aria-controls="panel" title="Atelier · L">Atelier</button></div>
+</nav>
+<aside id="panel" aria-label="Atelier"></aside>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

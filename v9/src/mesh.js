@@ -1,0 +1,327 @@
+// Géométrie du visage : GNM Head v4, morphing épars puis subdivision Catmull-Clark.
+// Une image courante ne recalcule que le tour des yeux. Le visage entier n'est
+// réévalué que si une expression ou la morphologie change.
+
+const types={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array,f4:Float32Array}
+export async function unpack(url){
+  const response=await fetch(url)
+  if(!response.ok)throw Error('Ressource introuvable · '+url)
+  const buffer=await response.arrayBuffer()
+  const size=new DataView(buffer).getUint32(0,true)
+  const info=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,size)))
+  const arrays={}
+  for(const [name,a] of Object.entries(info.arrays))arrays[name]=new types[a.t](buffer,4+size+a.o,a.n)
+  return {...info,arrays}
+}
+
+/** Tables d'un niveau Catmull-Clark sur une sélection de quads. Le bord reste linéaire. */
+function level(quads,uvs,count){
+  const F=quads.length/4,edges=new Map(),ea=[],eb=[],f0=[],f1=[],fe=new Uint32Array(F*4)
+  for(let f=0;f<F;f++)for(let k=0;k<4;k++){
+    const a=quads[f*4+k],b=quads[f*4+(k+1)%4],key=a<b?a*4194304+b:b*4194304+a
+    let e=edges.get(key)
+    if(e===undefined){e=ea.length;edges.set(key,e);ea.push(a);eb.push(b);f0.push(f);f1.push(-1)}
+    else f1[e]=f
+    fe[f*4+k]=e
+  }
+  const E=ea.length,valence=new Uint8Array(count),fixed=new Uint8Array(count)
+  for(let e=0;e<E;e++){valence[ea[e]]++;valence[eb[e]]++;if(f1[e]<0)fixed[ea[e]]=fixed[eb[e]]=1}
+  const seen=new Uint8Array(count),verts=[]
+  for(const v of quads)if(!seen[v]){seen[v]=1;if(!fixed[v])verts.push(v)}
+  const child=new Uint32Array(F*16),childUV=new Float32Array(F*32)
+  for(let f=0;f<F;f++)for(let k=0;k<4;k++){
+    const o=(f*4+k)*4,p=(k+3)%4
+    child[o]=quads[f*4+k];child[o+1]=count+F+fe[f*4+k];child[o+2]=count+f;child[o+3]=count+F+fe[f*4+p]
+    for(let c=0;c<2;c++){
+      const u=i=>uvs[(f*4+i)*2+c],w=o*2+c
+      childUV[w]=u(k);childUV[w+2]=(u(k)+u((k+1)%4))/2;childUV[w+4]=(u(0)+u(1)+u(2)+u(3))/4;childUV[w+6]=(u(k)+u(p))/2
+    }
+  }
+  return {F,E,count,total:count+F+E,quads:Uint32Array.from(quads),a:Uint32Array.from(ea),b:Uint32Array.from(eb),
+    f0:Int32Array.from(f0),f1:Int32Array.from(f1),valence,fixed,verts:Uint32Array.from(verts),child,childUV,
+    acc:new Float32Array(count*4),all:{faces:range(F),edges:range(E),verts:Uint32Array.from(verts)}}
+}
+const range=n=>Uint32Array.from({length:n},(_,i)=>i)
+
+/** Évalue un niveau sur place, 4 composantes par sommet. */
+function evaluate(t,p,part=t.all){
+  const {quads,a,b,f0,f1,count,F,acc,valence}=t,{faces,edges,verts}=part
+  for(let i=0;i<verts.length;i++){const o=verts[i]*4;acc[o]=acc[o+1]=acc[o+2]=acc[o+3]=0}
+  for(let i=0;i<faces.length;i++){
+    const f=faces[i],q=f*4,A=quads[q]*4,B=quads[q+1]*4,C=quads[q+2]*4,D=quads[q+3]*4,o=(count+f)*4
+    for(let k=0;k<4;k++){
+      const s=p[o+k]=(p[A+k]+p[B+k]+p[C+k]+p[D+k])*.25
+      acc[A+k]+=s;acc[B+k]+=s;acc[C+k]+=s;acc[D+k]+=s
+    }
+  }
+  for(let i=0;i<edges.length;i++){
+    const e=edges[i],A=a[e]*4,B=b[e]*4,o=(count+F+e)*4,g=f1[e]
+    if(g<0){for(let k=0;k<4;k++)p[o+k]=(p[A+k]+p[B+k])*.5;continue}
+    const G=(count+f0[e])*4,H=(count+g)*4
+    for(let k=0;k<4;k++){
+      const s=p[A+k]+p[B+k]
+      p[o+k]=(s+p[G+k]+p[H+k])*.25
+      acc[A+k]+=s;acc[B+k]+=s                    // 2 × milieu d'arête
+    }
+  }
+  for(let i=0;i<verts.length;i++){
+    const o=verts[i]*4,n=valence[verts[i]],w=1/(n*n),v=(n-3)/n
+    for(let k=0;k<4;k++)p[o+k]=acc[o+k]*w+p[o+k]*v
+  }
+}
+
+export const eyeRadius=(R,cos,r=.00958,off=.0063)=>{
+  // Deux sphères (GNM §3.7.3) réunies par un raccord lisse au limbe.
+  const s=off*off*(1-cos*cos),q=r*r-s
+  const t=cos>0&&q>0?off*cos+Math.sqrt(q):0,k=.0007,h=Math.max(0,k-Math.abs(R-t))/k
+  return Math.max(R,t)+h*h*k*.25
+}
+
+export class Face{
+  constructor(pack){
+    const {arrays:a}=pack
+    Object.assign(this,{pack,shapes:pack.shapes,rings:pack.rings,N:a.position.length/3})
+    const N=this.N
+    this.index=Object.fromEntries(pack.shapes.map((s,i)=>[s.name,i]))
+    this.weights=new Float32Array(pack.shapes.length)
+    this.neutral=Float32Array.from(a.position)
+    this.joints=pack.joints.map(j=>[...j])
+    this.radius=pack.eye.sclera
+    const uvs=new Float32Array(a.uvIndex.length*2)
+    a.uvIndex.forEach((u,i)=>{uvs[i*2]=a.uv[u*2]/65535;uvs[i*2+1]=a.uv[u*2+1]/65535})
+    const one=this.one=level(a.quads,uvs,N)
+    // Second niveau : orbites et lèvres.
+    const sel=[],rest=[]
+    for(let f=0;f<one.F*4;f++)(a.refine[f>>2]?sel:rest).push(f)
+    const take=(list,src,n)=>{const r=new src.constructor(list.length*n);list.forEach((f,i)=>r.set(src.subarray(f*n,f*n+n),i*n));return r}
+    const two=this.two=level(take(sel,one.child,4),take(sel,one.childUV,8),one.total)
+    this.total=two.total
+    this.quads=concat(take(rest,one.child,4),two.child)
+    const uv=concat(take(rest,one.childUV,8),two.childUV)
+    this.partFace=new Uint8Array(this.quads.length/4)
+    rest.forEach((f,i)=>{this.partFace[i]=a.part[a.quads[(f>>2)*4]]})
+    this.data=new Float32Array(this.total*4)     // x y z tension
+    this.normal=new Float32Array(this.total)     // octaédrique 12+12 bits
+    this.nacc=new Float32Array(this.total*3)
+    this.setupMasks(a);this.split(uv);this.setupPartial(a)
+    this.restArea=null
+    this.lids=this.lidVertices(a)
+    this.pose(this.weights,null,true)
+    this.foldAmount=[1,1,1];this.setupFolds()
+    this.pose(this.weights,null,true)
+  }
+  setupMasks(a){
+    const K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
+    for(let g=0;g<4;g++){
+      for(let v=0;v<this.N;v++)for(let k=0;k<4;k++){
+        const m=g*4+k
+        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:0
+      }
+      evaluate(this.one,p);evaluate(this.two,p)
+      for(let v=0;v<this.total;v++)for(let k=0;k<4;k++)out[v*16+g*4+k]=Math.max(0,Math.min(255,p[v*4+k]+.5))
+    }
+  }
+  /** Sommets de rendu : un par couple (sommet, UV), les coutures sont dédoublées. */
+  split(uv){
+    const n=this.quads.length,map=new Map(),id=[],st=[],idx=new Uint32Array(n)
+    for(let i=0;i<n;i++){
+      const u=Math.round(uv[i*2]*65535),v=Math.round(uv[i*2+1]*65535),key=this.quads[i]+':'+(u*65536+v)
+      let r=map.get(key)
+      if(r===undefined){r=id.length;map.set(key,r);id.push(this.quads[i]);st.push(u,v)}
+      idx[i]=r
+    }
+    const F=n/4,tri=new Uint32Array(F*6)
+    for(let f=0;f<F;f++){const q=f*4;tri.set([idx[q],idx[q+1],idx[q+2],idx[q],idx[q+2],idx[q+3]],f*6)}
+    this.render={ids:Uint32Array.from(id),uv:Uint16Array.from(st),tri}
+  }
+  lidVertices(a){
+    const out=[],K=a.masks.length/this.N
+    for(let v=0;v<this.N;v++){
+      if(a.part[v])continue
+      const x=a.position[v*3],side=x>0?2:3,j=this.joints[side]
+      const dx=x-j[0],dy=a.position[v*3+1]-j[1],dz=a.position[v*3+2]-j[2],d=Math.hypot(dx,dy,dz)
+      if(dz<.003||d>this.radius+.0042||a.masks[v*K+9]<40)continue
+      const gap=d-eyeRadius(this.radius,dz/d)
+      out.push({v,side,gap:Math.max(.00012,Math.min(.0011,gap*.55))})
+    }
+    return out
+  }
+  /** Listes réduites : tout ce que les paupières peuvent toucher. */
+  setupPartial(a){
+    const hot=new Uint8Array(this.total),names=/^(eyes_|lid_|upper_lid)/
+    this.eyeShapes=new Uint8Array(this.shapes.length)
+    this.shapes.forEach((s,i)=>{if(names.test(s.name)){this.eyeShapes[i]=1;for(let k=0;k<s.n;k++)hot[a.shapeIndex[s.o+k]]=1}})
+    // La tension d'un sommet dépend des quads voisins : un anneau de plus.
+    const seed=hot.slice(0,this.N)
+    for(let q=0;q<a.quads.length;q+=4)if([0,1,2,3].some(k=>seed[a.quads[q+k]]))for(let k=0;k<4;k++)hot[a.quads[q+k]]=1
+    const shrink=t=>{
+      const faces=[],edges=[],touched=new Uint8Array(t.count)
+      const f=new Uint8Array(t.F)
+      for(let i=0;i<t.F;i++){const q=i*4;if(hot[t.quads[q]]||hot[t.quads[q+1]]||hot[t.quads[q+2]]||hot[t.quads[q+3]]){f[i]=1;for(let k=0;k<4;k++)touched[t.quads[q+k]]=1}}
+      // Les accumulateurs exigent toutes les faces voisines des sommets modifiés.
+      for(let i=0;i<t.F;i++){const q=i*4;if(touched[t.quads[q]]||touched[t.quads[q+1]]||touched[t.quads[q+2]]||touched[t.quads[q+3]]){faces.push(i);hot[t.count+i]=f[i]}}
+      for(let e=0;e<t.E;e++)if(touched[t.a[e]]||touched[t.b[e]]){edges.push(e);hot[t.count+t.F+e]=1}
+      const verts=[...t.verts].filter(v=>touched[v]);for(const v of verts)hot[v]=1
+      return {faces:Uint32Array.from(faces),edges:Uint32Array.from(edges),verts:Uint32Array.from(verts)}
+    }
+    // Un sommet de niveau 1 est écrasé par le lissage : garder la cage intacte.
+    this.cage=new Float32Array(this.N*4)
+    this.p1=shrink(this.one);this.p2=shrink(this.two)
+    this.mid=new Float32Array(this.one.total*4)
+    const faces=[],mark=new Uint8Array(this.total)
+    for(let f=0;f<this.quads.length/4;f++){const q=f*4;if([0,1,2,3].some(k=>hot[this.quads[q+k]]))for(let k=0;k<4;k++)mark[this.quads[q+k]]=1}
+    for(let f=0;f<this.quads.length/4;f++){const q=f*4;if([0,1,2,3].some(k=>mark[this.quads[q+k]]))faces.push(f)}
+    this.nFaces=Uint32Array.from(faces)
+    this.nVerts=Uint32Array.from({length:this.total},(_,i)=>i).filter(i=>mark[i])
+    this.allFaces=range(this.quads.length/4);this.allVerts=range(this.total)
+  }
+  /** Plis en vraie géométrie : tracés en mm autour du globe ou du visage, plus fins que la cage GNM. */
+  setupFolds(){
+    const lines=[],d=this.data,E=this.joints
+    // [côté, tracé, profil(distance signée en mm), pilote]
+    for(const s of [1,-1]){
+      const j=E[s>0?2:3],o=([x,y])=>[(j[0]*s*1e3+x)*s,j[1]*1e3+y]
+      // Pli palpébral : creux net, tissu préaponévrotique qui surplombe.
+      lines.push([s,[[-10.5,.6],[-7,4.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.85*Math.exp(-((t/.74)**2))+(t>0?.62*Math.exp(-(((t-1.9)/1.7)**2)):.10*Math.exp(-(((t+1.4)/1)**2))),s>0?0:1])
+      // Sillon palpébro-malaire et poche infra-orbitaire.
+      lines.push([s,[[-12,-5],[-7,-9],[0,-11.3],[7,-10.6],[12.5,-7.5]].map(o),t=>-.30*Math.exp(-((t/1.5)**2))+.22*Math.exp(-(((t-2.8)/2)**2)),2])
+      lines.push([s,[[18.5*s,262],[24.5*s,252],[30*s,241],[33*s,230]],t=>-1.15*Math.exp(-((t/1.9)**2))+.55*Math.exp(-(((t-4)/3)**2)),s>0?3:4])
+    }
+    const catmull=(P,n)=>{const out=[];for(let i=0;i<=n;i++){const u=i/n*(P.length-1),k=Math.min(P.length-2,Math.floor(u)),f=u-k,g=q=>P[Math.max(0,Math.min(P.length-1,q))];out.push([0,1].map(c=>{const a=g(k-1)[c],b=g(k)[c],e=g(k+1)[c],h=g(k+2)[c];return .5*(2*b+(e-a)*f+(2*a-5*b+4*e-h)*f*f+(3*b-a-3*e+h)*f**3)}))}return out}
+    const V=[],A=[],N=[]
+    for(const [s,pts,profile,driver] of lines){
+      const c=catmull(pts,48)
+      for(let v=0;v<this.total;v++){
+        const x=d[v*4]*1e3,y=d[v*4+1]*1e3
+        if(d[v*4+2]<.075||this.masks[v*16+4]>30||this.masks[v*16+13]>10||x*s<5||y<220||y>322)continue
+        let best=99,at=0
+        for(let i=0;i<c.length;i++){const e=(x-c[i][0])**2+(y-c[i][1])**2;if(e<best*best){best=Math.sqrt(e);at=i}}
+        if(best>7)continue
+        const a=c[Math.max(0,at-1)],b=c[Math.min(c.length-1,at+1)],tx=b[0]-a[0],ty=b[1]-a[1],l=Math.hypot(tx,ty)
+        // Côté positif : au-dessus du pli, ou vers la joue pour le sillon nasogénien.
+        let side=((x-c[at][0])*-ty+(y-c[at][1])*tx)/l*s;if(driver>2)side=-side
+        const fade=Math.sin(Math.PI*Math.min(1,Math.max(0,at/48*.94+.03)))**.55,k=profile(Math.sign(side)*best)*fade
+        if(Math.abs(k)<.004)continue
+        const e=this.normal[v],f=[Math.floor(e/4096)/4095*2-1,e%4096/4095*2-1],n=[f[0],f[1],1-Math.abs(f[0])-Math.abs(f[1])],m=Math.hypot(...n)
+        V.push(v);A.push(k*1e-3,driver);N.push(n[0]/m,n[1]/m,n[2]/m)
+      }
+    }
+    this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(5)}
+  }
+  applyFolds(w){
+    const {folds:f,index:x,data:d}=this;if(!f)return
+    const [lid,bag,naso]=this.foldAmount
+    const g=f.gain,W=(n,s)=>Math.max(0,w[x[n+s]]||0)
+    ;['l','r'].forEach((s,i)=>{
+      g[i]=lid*Math.max(.12,1-.85*Math.min(1,W('eyes_closed_',s))-.55*W('eyes_look_down_',s)+.25*W('upper_lid_raiser_',s))
+      g[3+i]=naso*Math.min(1.3,.16+1.5*W('lip_corner_puller_',s)+.9*W('nose_wrinkler_',s)+.6*W('upper_lip_raiser_',s)+.5*W('cheek_raiser_',s))
+    })
+    g[2]=bag*(.7+.5*(W('cheek_raiser_','l')+W('cheek_raiser_','r')))
+    for(let i=0;i<f.v.length;i++){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
+  }
+  setIdentity(identity,coeffs){
+    const n=this.neutral;n.set(this.pack.arrays.position)
+    this.joints=this.pack.joints.map(j=>[...j]);this.radius=this.pack.eye.sclera
+    identity?.comps.forEach((c,i)=>{
+      const w=coeffs[i]||0
+      if(!w)return
+      if(c.mesh){const b=identity.arrays['c'+i],s=c.s*w;for(let k=0;k<n.length;k++)n[k]+=b[k]*s}
+      c.joints.forEach((j,k)=>{for(let q=0;q<3;q++)this.joints[k][q]+=j[q]*w})
+      this.radius+=c.radius*w
+    })
+    this.restArea=null
+  }
+  /** gaze : direction de chaque globe {2:[x,y,z],3:[…]}. Rend 'full' ou 'eyes'. */
+  pose(weights,gaze,full=false){
+    const {cage,neutral,N,data,pack:{arrays:a}}=this
+    // Toutes les expressions actives sont réappliquées : la cage est peu coûteuse.
+    for(let v=0,o=0,i=0;v<N;v++,o+=4,i+=3){cage[o]=neutral[i];cage[o+1]=neutral[i+1];cage[o+2]=neutral[i+2]}
+    this.shapes.forEach((s,i)=>{
+        const w=weights[i]
+        if(Math.abs(w)<.0005)return
+        const k=w*s.s
+        for(let j=s.o,e=s.o+s.n;j<e;j++){const v=a.shapeIndex[j]*4,d=j*3;cage[v]+=a.shapeDelta[d]*k;cage[v+1]+=a.shapeDelta[d+1]*k;cage[v+2]+=a.shapeDelta[d+2]*k}
+    })
+    if(gaze)this.collide(gaze)
+    this.strain()
+    const part=full?null:this.p1
+    if(full){
+      data.set(cage)
+      evaluate(this.one,data)
+      this.mid.set(data.subarray(0,this.mid.length))
+      evaluate(this.two,data)
+    }else{
+      // Reprendre la cage pour toutes les entrées lues, puis restaurer le niveau 1.
+      const {one}=this,mid=this.mid,tmp=this.tmp??=new Float32Array(one.total*4)
+      tmp.set(cage)
+      evaluate(one,tmp,part)
+      const put=v=>{const o=v*4;mid[o]=tmp[o];mid[o+1]=tmp[o+1];mid[o+2]=tmp[o+2];mid[o+3]=tmp[o+3]}
+      for(const v of part.verts)put(v)
+      for(const f of part.faces)put(one.count+f)
+      for(const e of part.edges)put(one.count+one.F+e)
+      data.set(mid)
+      evaluate(this.two,data,this.two.all)
+    }
+    this.applyFolds(weights)
+    this.normals(full?this.allFaces:this.nFaces,full?this.allVerts:this.nVerts)
+  }
+  collide(gaze){
+    const {cage,radius,joints}=this
+    for(let i=0;i<this.lids.length;i++){
+      const {v,side,gap}=this.lids[i],j=joints[side],g=gaze[side],o=v*4
+      const x=cage[o]-j[0],y=cage[o+1]-j[1],z=cage[o+2]-j[2],d=Math.hypot(x,y,z)
+      const min=eyeRadius(radius,(x*g[0]+y*g[1]+z*g[2])/d)+gap
+      if(d<min){const s=min/d;cage[o]=j[0]+x*s;cage[o+1]=j[1]+y*s;cage[o+2]=j[2]+z*s}
+    }
+  }
+  /** Rapport d'aire entre la peau courante et la peau au repos : <0 comprimée, >0 étirée. */
+  strain(){
+    const {cage,N,pack:{arrays:{quads}}}=this,F=this.pack.faces[0]
+    const area=this.area??=new Float32Array(N);area.fill(0)
+    const measure=(p,s)=>{
+      for(let f=0;f<F;f++){
+        const q=f*4,A=quads[q]*s,B=quads[q+1]*s,C=quads[q+2]*s,D=quads[q+3]*s
+        const ax=p[C]-p[A],ay=p[C+1]-p[A+1],az=p[C+2]-p[A+2],bx=p[D]-p[B],by=p[D+1]-p[B+1],bz=p[D+2]-p[B+2]
+        const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,S=Math.sqrt(x*x+y*y+z*z)
+        area[quads[q]]+=S;area[quads[q+1]]+=S;area[quads[q+2]]+=S;area[quads[q+3]]+=S
+      }
+    }
+    if(!this.restArea){measure(this.neutral,3);this.restArea=Float32Array.from(area);area.fill(0)}
+    measure(cage,4)
+    for(let v=0;v<N;v++){const r=this.restArea[v];cage[v*4+3]=r>0?Math.max(-1,Math.min(1,area[v]/r-1)):0}
+  }
+  normals(faces,verts){
+    const {data:p,quads,nacc,normal}=this
+    for(let i=0;i<verts.length;i++){const o=verts[i]*3;nacc[o]=nacc[o+1]=nacc[o+2]=0}
+    for(let i=0;i<faces.length;i++){
+      const q=faces[i]*4,a=quads[q],b=quads[q+1],c=quads[q+2],d=quads[q+3],A=a*4,B=b*4,C=c*4,D=d*4
+      const ax=p[C]-p[A],ay=p[C+1]-p[A+1],az=p[C+2]-p[A+2],bx=p[D]-p[B],by=p[D+1]-p[B+1],bz=p[D+2]-p[B+2]
+      const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
+      nacc[a*3]+=x;nacc[a*3+1]+=y;nacc[a*3+2]+=z;nacc[b*3]+=x;nacc[b*3+1]+=y;nacc[b*3+2]+=z
+      nacc[c*3]+=x;nacc[c*3+1]+=y;nacc[c*3+2]+=z;nacc[d*3]+=x;nacc[d*3+1]+=y;nacc[d*3+2]+=z
+    }
+    for(let i=0;i<verts.length;i++){
+      const v=verts[i],o=v*3,x=nacc[o],y=nacc[o+1],z=nacc[o+2],s=1/(Math.abs(x)+Math.abs(y)+Math.abs(z)+1e-20)
+      let u=x*s,w=y*s
+      if(z<0){const t=u;u=(1-Math.abs(w))*(t<0?-1:1);w=(1-Math.abs(t))*(w<0?-1:1)}
+      normal[v]=Math.round((u*.5+.5)*4095)*4096+Math.round((w*.5+.5)*4095)
+    }
+  }
+  /** Bords libres en millimètres autour du centre du globe, 24 abscisses. */
+  margins(side){
+    const ring=this.rings[side===2?'L':'R'],j=this.joints[side],d=this.data,n=ring.length
+    const p=ring.map(v=>{const o=v*4;return [(d[o]-j[0])*1e3,(d[o+1]-j[1])*1e3]})
+    let inner=0,outer=0
+    const s=side===2?1:-1
+    p.forEach((q,i)=>{if(q[0]*s<p[inner][0]*s)inner=i;if(q[0]*s>p[outer][0]*s)outer=i})
+    const walk=dir=>{const r=[];for(let i=inner;;i=(i+dir+n)%n){r.push(p[i]);if(i===outer)break}return r}
+    let A=walk(1),B=walk(-1)
+    const mean=l=>l.reduce((t,q)=>t+q[1],0)/l.length
+    if(mean(A)<mean(B))[A,B]=[B,A]
+    const x0=p[inner][0]*s,x1=p[outer][0]*s,out=new Float32Array(48)
+    const at=(l,x)=>{for(let i=1;i<l.length;i++){const a=l[i-1][0]*s,b=l[i][0]*s;if(x<=b||i===l.length-1){const t=b===a?0:Math.max(0,Math.min(1,(x-a)/(b-a)));return l[i-1][1]+(l[i][1]-l[i-1][1])*t}}}
+    for(let i=0;i<24;i++){const x=x0+(x1-x0)*i/23;out[i*2]=at(A,x);out[i*2+1]=at(B,x)}
+    return {table:out,x0,x1}
+  }
+}
+const concat=(a,b)=>{const r=new a.constructor(a.length+b.length);r.set(a);r.set(b,a.length);return r}

@@ -1,0 +1,174 @@
+import {Face,unpack} from './mesh.js'
+import {grow} from './strands.js'
+import {createRenderer,rotation,V} from './render.js'
+import {Behaviour,moods} from './behaviour.js'
+import {Presence} from '../../src/presence/index.js'
+import {stream} from '../../src/presence/math.js'
+import {interfaceFor} from './ui.js'
+
+const q=new URLSearchParams(location.search),canvas=document.getElementById('scene')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,mix3=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t))
+
+export const defaults={
+  shot:'regard',light:'studio',mode:'pointer',mood:'neutre',intensity:1,life:1,
+  melanin:.36,redness:.5,sebum:.55,pores:1,wrinkles:.62,freckles:.35,scatter:1,scalp:1,beard:0,brows:1,lidFold:1,nasolabial:1,vellus:1,
+  opening:.40,pupil:0,iris:0,irisMix:0,veins:.45,headFollow:.30,morph:Array(8).fill(0),seed:0,view:0,
+  exposure:1,depth:1,grain:.012,quality:'auto'
+}
+export const lights={
+  studio:{label:'Studio',keyDir:[-.52,.52,.68],keyColor:[2.18,2.05,1.92],keySize:1,fillColor:[.12,.14,.18],rimDir:[.80,.30,-.58],rimColor:[1.15,1.22,1.4],ambient:[.050,.053,.060],back:[.020,.019,.019]},
+  fenetre:{label:'Fenêtre',keyDir:[-.88,.24,.42],keyColor:[2.6,2.62,2.72],keySize:1.7,fillColor:[.10,.09,.08],rimDir:[.7,.45,-.6],rimColor:[.35,.30,.25],ambient:[.040,.042,.048],back:[.026,.029,.034]},
+  penombre:{label:'Pénombre',keyDir:[-.60,.62,.46],keyColor:[1.7,1.42,1.12],keySize:.55,fillColor:[.022,.032,.052],rimDir:[.86,.18,-.52],rimColor:[.42,.62,1.0],ambient:[.010,.012,.017],back:[.0025,.003,.0045]},
+  contrejour:{label:'Contre-jour',keyDir:[-.40,.46,.78],keyColor:[.72,.70,.70],keySize:1.6,fillColor:[.12,.11,.11],rimDir:[.72,.30,-.72],rimColor:[4.2,3.5,2.7],ambient:[.040,.038,.040],back:[.075,.062,.052]}
+}
+for(const l of Object.values(lights)){l.keyDir=V.norm(l.keyDir);l.rimDir=V.norm(l.rimDir)}
+// Cadrages : largeur utile en mètres, focale, orbite.
+export const shots={
+  oeil:{label:'Œil',at:()=>V.add(state.face.joints[3],[-.001,.0015,.012]),width:.046,fov:15,yaw:-3,pitch:0,aperture:.55},
+  regard:{label:'Regard',at:()=>V.add(eyesCenter(),[0,.001,.004]),width:.150,fov:17,yaw:0,pitch:0,aperture:1.2},
+  visage:{label:'Visage',at:()=>V.add(eyesCenter(),[0,-.030,-.02]),width:.200,height:.268,fov:20,yaw:0,pitch:0,aperture:1.1},
+  troisquarts:{label:'Trois quarts',at:()=>V.add(eyesCenter(),[0,-.030,-.045]),width:.22,height:.272,fov:20,yaw:38,pitch:3,aperture:1},
+  profil:{label:'Profil',at:()=>V.add(eyesCenter(),[0,-.028,-.075]),width:.25,height:.275,fov:18,yaw:88,pitch:0,aperture:1.2}
+}
+const eyesCenter=()=>V.mul(V.add(state.face.joints[2],state.face.joints[3]),.5)
+const tones=[[.77,.555,.450],[.67,.455,.345],[.51,.315,.210],[.325,.170,.098],[.135,.066,.040]]
+const irises=[{label:'Noisette',c:[1,1,1],a:0},{label:'Bleu',c:[.34,.56,.86],a:.86},{label:'Gris',c:[.60,.66,.70],a:.88},{label:'Vert',c:[.42,.60,.33],a:.62},{label:'Brun',c:[.52,.255,.10],a:.86},{label:'Sombre',c:[.21,.10,.05],a:.94}]
+export const irisNames=irises.map(i=>i.label)
+
+const c={...defaults,morph:[...defaults.morph]},state={config:c,face:null,identity:null,coeffs:[],fps:0,cpu:0,paused:false}
+const engine=new Presence({seed:q.has('still')?431:crypto.getRandomValues(new Uint32Array(1))[0]})
+let renderer,behaviour,strands,orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0},pointer=null,scale=1,last=0,dirty=true,ui,time=0,view=null
+const applied=()=>{const w=behaviour.weights,l=behaviour.last,r=state.applied??=new Float32Array(w.length);for(let i=0;i<w.length;i++)r[i]=state.face.eyeShapes[i]?w[i]:l[i];return r}
+
+/** Morphologie : tirage gaussien borné dans l'espace d'identité GNM, puis réglages manuels. */
+export function identity(){
+  const f=state.face,id=state.identity,k=Array(id?.comps.length??0).fill(0)
+  if(id&&c.seed){
+    const r=stream(c.seed),n=()=>clamp(Math.sqrt(-2*Math.log(r(1e-6,1)))*Math.cos(6.2832*r()),-2.1,2.1)
+    for(let i=0;i<k.length;i++)k[i]=n()*(i<2?.62:.80)
+  }
+  if(id)c.morph.forEach((v,i)=>{k[i]+=v*2.2})
+  state.coeffs=k;f.setIdentity(id,k);behaviour?.invalidate();dirty=true
+}
+async function needIdentity(){
+  if(!state.identity){state.loading??=unpack(new URL('../assets/identity.bin',import.meta.url));state.identity=await state.loading}
+  return state.identity
+}
+
+export const app={
+  state,shots,lights,moods,irisNames,defaults,
+  async set(values){
+    Object.assign(c,values)
+    if(values.shot){orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0};c.shot=values.shot}
+    if(values.morph||'seed' in values){if(c.seed||c.morph.some(Boolean))await needIdentity();identity()}
+    if('lidFold' in values||'nasolabial' in values){state.face.foldAmount=[c.lidFold,1,c.nasolabial];behaviour.invalidate()}
+    dirty=true;ui?.sync()
+  },
+  async generate(){
+    const s=crypto.getRandomValues(new Uint32Array(2)),r=stream(s[1])
+    await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.35,1.05),iris:Math.floor(r()*irises.length),
+      beard:r()<.3?r(.35,1):0,scalp:r()<.86?1:0,brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.25,.65),morph:Array(8).fill(0)})
+    if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5
+    ui?.sync()
+  },
+  blink(){engine.blink()},
+  capture(){draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
+  reset(){return app.set({...defaults,morph:Array(8).fill(0),shot:c.shot})},
+  get stats(){return {...renderer?.stats,fps:Math.round(state.fps),cpu:state.cpu.toFixed(1),scale}}
+}
+
+function camera(){
+  const s=shots[c.shot],a=canvas.width/canvas.height,at=s.at(),f=s.fov*Math.PI/180
+  const h=Math.max(s.height??0,s.width/a,s.height?0:s.width/1.9)*orbit.zoom,d=h/2/Math.tan(f/2)
+  const y=(s.yaw+orbit.yaw)*Math.PI/180,p=(s.pitch+orbit.pitch)*Math.PI/180
+  const dir=[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)]
+  return {eye:V.add(at,V.mul(dir,d)),target:at,fov:s.fov,distance:d,aperture:s.aperture,dir}
+}
+function melanin(){const t=clamp(c.melanin)*(tones.length-1),i=Math.min(tones.length-2,Math.floor(t));return mix3(tones[i],tones[i+1],t-i)}
+
+function simulate(dt){
+  const manual=c.mode==='manual'?{x:c.x??0,y:c.y??0,blink:c.blink??0,near:c.near??.15,pupil:c.pupilAt??.40}:null
+  const target=c.mode==='pointer'&&pointer&&performance.now()-pointer.at<6000?pointer:null
+  const f=engine.step(dt,{target,light:c.light==='penombre'?.16:.45},{reduced:reduced.matches,manual,fatigue:.12})
+  time+=dt
+  const level=behaviour.step(manual&&!dt?0:dt,f,{...c,life:manual?0:c.life})
+  if(level){state.face.pose(applied(),behaviour.gaze,level==='full');renderer.update();dirty=true}
+  state.frame=f
+}
+function draw(){
+  const face=state.face,f=state.frame,cam=camera(),L=lights[c.light],h=behaviour.head
+  const breath=f.breath*.00035*c.life,head=rotation(h.yaw,h.pitch,h.roll,face.joints[1],[0,breath,0])
+  const world=side=>{const j=face.joints[side],m=head.m4;return [0,1,2].map(i=>m[i]*j[0]+m[4+i]*j[1]+m[8+i]*j[2]+m[12+i])}
+  const front=V.add(world(cam.dir[0]>0?2:3),V.mul(cam.dir,.012)),tone=melanin(),dark=clamp(c.melanin*1.4),iris=irises[c.iris]
+  const hc=mix3([.095,.052,.026],[.010,.0075,.006],clamp(c.melanin*1.9)),pupil=clamp(f.pupil+c.pupil*.35,.05,.95)
+  renderer.render({
+    eye:cam.eye,target:cam.target,fov:cam.fov,head,light:L,back:L.back,time,viewMode:c.view,samples:state.samples,
+    focus:V.dot(V.sub(cam.eye,front),cam.dir),aperture:cam.aperture*c.depth*(scale<.6?0:1),exposure:.92*c.exposure,grain:c.grain,scatter:c.scatter,
+    skin:{tone,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores,wrinkle:c.wrinkles,freckles:c.freckles,beardShade:c.beard*.62*(1-dark*.4),scalpShade:c.scalp,flush:behaviour.flush*(1-.6*dark)},
+    iris:{pupil,irisR:.00595,wetness:f.wetness,veins:c.veins,irisTint:[...iris.c,iris.a]},
+    eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1}}),
+    hair:{
+      scalp:{density:c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
+      beard:{density:c.beard,hairColor:hc,opacity:.85,lengthGain:.5+c.beard*.7,widthGain:1,sway:0},
+      vellus:{density:c.vellus,hairColor:mix3([.42,.32,.22],[.06,.04,.03],dark),opacity:.42,lengthGain:1,widthGain:1,sway:0},
+      brow:{density:c.brows,hairColor:V.mul(hc,.8),opacity:.86,lengthGain:1,widthGain:1,sway:0},
+      lash:{density:1,hairColor:V.mul(hc,.45),opacity:1,lengthGain:1,widthGain:1,sway:0}
+    }
+  })
+  dirty=false
+}
+function resize(){
+  const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2)*({auto:scale,haute:1,max:1.35}[c.quality]??1)
+  const w=Math.max(2,Math.round(r.width*d)),h=Math.max(2,Math.round(r.height*d))
+  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;dirty=true}
+}
+let slow=0,fast=0
+function adapt(ms){
+  // Résolution dynamique : descend vite, remonte prudemment.
+  if(c.quality!=='auto'||document.hidden||ms>400)return
+  if(ms>21)slow++,fast=0;else if(ms<17.6)fast++,slow=Math.max(0,slow-1)
+  if(slow>24&&scale>.5){scale=Math.max(.5,scale*.88);slow=0;state.ceiling=scale}
+  else if(fast>420&&scale<1){scale=Math.min(1,scale*1.07);fast=0}
+}
+function tick(t){
+  requestAnimationFrame(tick)
+  if(document.hidden||state.lost||renderer.gl.isContextLost())return
+  const ms=last?t-last:16;last=t;state.fps+=(1000/Math.max(ms,1)-state.fps)*.06;adapt(ms)
+  const s=performance.now(),k=1-Math.exp(-ms/130)
+  orbit.yaw+=(orbit.ty-orbit.yaw)*k;orbit.pitch+=(orbit.tp-orbit.pitch)*k;orbit.zoom+=(orbit.tz-orbit.zoom)*k
+  resize();if(!state.paused)simulate(Math.min(.1,ms/1000));draw()
+  state.cpu+=(performance.now()-s-state.cpu)*.05;ui.tick()
+}
+function input(){
+  const touches=new Map();let gap=0
+  const aim=e=>{const r=canvas.getBoundingClientRect();pointer={x:clamp((e.clientX-r.left)/r.width*2-1,-1,1),y:clamp(1-(e.clientY-r.top)/r.height*2,-1,1),kind:'pointer',near:.15,at:performance.now()}}
+  addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||touches.has(e.pointerId))aim(e)
+    const p=touches.get(e.pointerId);if(!p)return
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
+    if(touches.size===1){orbit.ty=clamp(orbit.ty-dx*.28,-130,130);orbit.tp=clamp(orbit.tp+dy*.2,-40,50)}
+    else{const [a,b]=[...touches.values()],g=Math.hypot(a.x-b.x,a.y-b.y);if(gap)orbit.tz=clamp(orbit.tz*gap/g,.35,2.4);gap=g}
+  })
+  canvas.addEventListener('pointerdown',e=>{touches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);gap=0;aim(e)})
+  const up=e=>{touches.delete(e.pointerId);gap=0};addEventListener('pointerup',up);addEventListener('pointercancel',up)
+  canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.tz=clamp(orbit.tz*Math.exp(e.deltaY*.0011),.35,2.4)},{passive:false})
+  canvas.addEventListener('dblclick',()=>{orbit.ty=orbit.tp=0;orbit.tz=1})
+}
+async function start(){
+  const mobile=matchMedia('(pointer: coarse)').matches
+  state.samples=mobile?2:4;if(mobile)scale=.8
+  const pack=await unpack(new URL('../assets/head.bin',import.meta.url))
+  const face=state.face=new Face(pack);strands=grow(face)
+  behaviour=new Behaviour(face);state.behaviour=behaviour
+  renderer=await createRenderer(canvas,face,strands,new URL('../',import.meta.url))
+  ui=interfaceFor(app);input()
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.lost=true})
+  canvas.addEventListener('webglcontextrestored',async()=>{renderer=await createRenderer(canvas,face,strands,new URL('../',import.meta.url));renderer.update();state.lost=false;last=0})
+  document.addEventListener('visibilitychange',()=>{last=0})
+  const given={};for(const [k,v] of q)if(k in defaults||['x','y','blink','pupilAt'].includes(k))given[k]=k==='morph'?v.split(',').map(Number):isNaN(+v)||v===''?v:+v
+  await app.set(given)
+  if(q.has('still')){c.mode='manual';c.quality='haute';if(q.has('yaw'))orbit.yaw=+q.get('yaw');if(q.has('zoom'))orbit.zoom=+q.get('zoom')
+    state.paused=true;resize();simulate(0);draw();window.v9=app;document.body.classList.add('ready');document.body.dataset.done='1';ui.sync();return}
+  document.body.classList.add('ready');window.v9=app;requestAnimationFrame(tick)
+}
+start().catch(e=>{console.error(e);document.getElementById('status').textContent=e.message;document.body.classList.add('failed')})

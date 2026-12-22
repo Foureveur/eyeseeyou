@@ -1,0 +1,199 @@
+import * as S from './shaders.js'
+import {STRIDE} from './strands.js'
+
+const deg=Math.PI/180
+export const V={
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  norm(a){const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l]}
+}
+const look=(e,c)=>{const z=V.norm(V.sub(e,c)),x=V.norm(V.cross([0,1,0],z)),y=V.cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1])}
+const persp=(fov,a,n,f)=>{const t=1/Math.tan(fov/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
+const ortho=(s,n,f)=>new Float32Array([1/s,0,0,0,0,1/s,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])
+const mult=(a,b)=>{const r=new Float32Array(16);for(let c=0;c<4;c++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)r[c*4+i]+=a[k*4+i]*b[c*4+k];return r}
+/** Rotation (lacet, tangage, roulis en radians) autour d'un pivot. */
+export function rotation(yaw,pitch,roll,pivot=[0,0,0],shift=[0,0,0]){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(-pitch),sx=Math.sin(-pitch),cz=Math.cos(roll),sz=Math.sin(roll)
+  // Y · X · Z
+  const m=[cy*cz+sy*sx*sz,cx*sz,-sy*cz+cy*sx*sz, -cy*sz+sy*sx*cz,cx*cz,sy*sz+cy*sx*cz, sy*cx,-sx,cy*cx]
+  const t=[0,1,2].map(i=>pivot[i]+shift[i]-(m[i]*pivot[0]+m[3+i]*pivot[1]+m[6+i]*pivot[2]))
+  return {m3:new Float32Array(m),m4:new Float32Array([m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,...t,1])}
+}
+
+export async function createRenderer(canvas,face,strands,base){
+  const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,powerPreference:'high-performance'})
+  if(!gl)throw Error('WebGL 2 est nécessaire pour la V9')
+  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw Error('Rendu flottant indisponible sur ce GPU')
+  const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
+
+  // Compilation lancée d'un bloc : le pilote peut paralléliser.
+  const build=(vs,fs)=>{
+    const p=gl.createProgram(),s=[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]].map(([t,c])=>{const o=gl.createShader(t);gl.shaderSource(o,c);gl.compileShader(o);gl.attachShader(p,o);return o})
+    gl.linkProgram(p);return {p,s}
+  }
+  const defs={skin:[S.skinVS,S.skinFS],depth:[S.skinVS,S.depthFS],eye:[S.eyeVS,S.eyeFS],strand:[S.strandVS,S.strandFS],
+    scatter:[S.quadVS,S.scatterFS],compose:[S.quadVS,S.composeFS],blur:[S.quadVS,S.blurFS],final:[S.quadVS,S.finalFS]}
+  const raw=Object.fromEntries(Object.entries(defs).map(([k,d])=>[k,build(...d)])),prog={}
+  for(const [k,{p,s}] of Object.entries(raw)){
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(k+' · '+s.map(o=>gl.getShaderInfoLog(o)).join('\n')+gl.getProgramInfoLog(p))
+    const u={};let unit=0
+    const set={[gl.FLOAT]:'uniform1f',[gl.FLOAT_VEC2]:'uniform2fv',[gl.FLOAT_VEC3]:'uniform3fv',[gl.FLOAT_VEC4]:'uniform4fv'}
+    for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){
+      const {name,type}=gl.getActiveUniform(p,i),loc=gl.getUniformLocation(p,name),n=name.replace('[0]','')
+      if(type===gl.SAMPLER_2D||type===gl.SAMPLER_2D_SHADOW){const k=unit++;u[n]=t=>{gl.uniform1i(loc,k);gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)}}
+      else if(type===gl.FLOAT_MAT4)u[n]=v=>gl.uniformMatrix4fv(loc,false,v)
+      else if(type===gl.FLOAT_MAT3)u[n]=v=>gl.uniformMatrix3fv(loc,false,v)
+      else u[n]=v=>gl[set[type]](loc,v)
+    }
+    prog[k]={p,u}
+  }
+  const use=(k,values)=>{const {p,u}=prog[k];gl.useProgram(p);for(const n in values)u[n]?.(values[n]);return u}
+
+  const tex=(filter,wrap=gl.CLAMP_TO_EDGE)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,wrap],[gl.TEXTURE_WRAP_T,wrap]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
+  const picture=async (name,wrap)=>{
+    const blob=await (await fetch(new URL(name,base))).blob()
+    const img=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'})
+    const t=tex(gl.LINEAR,wrap)
+    gl.texImage2D(gl.TEXTURE_2D,0,name.includes('iris')||name.includes('skin')?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);img.close()
+    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8)
+    return t
+  }
+  const [relief,pores,mottle,iris]=await Promise.all([picture('assets/relief.webp',gl.CLAMP_TO_EDGE),picture('assets/pores.webp',gl.REPEAT),picture('../assets/skin.webp',gl.MIRRORED_REPEAT),picture('../assets/iris.webp',gl.CLAMP_TO_EDGE)])
+
+  // --- géométrie
+  const W=512,H=Math.ceil(face.total/W),posPad=new Float32Array(W*H*4),nrmPad=new Float32Array(W*H)
+  const positions=tex(gl.NEAREST);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,W,H)
+  const normals=tex(gl.NEAREST);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,W,H)
+  const upload=()=>{
+    posPad.set(face.data);nrmPad.set(face.normal)
+    gl.bindTexture(gl.TEXTURE_2D,positions);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.FLOAT,posPad)
+    gl.bindTexture(gl.TEXTURE_2D,normals);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RED,gl.FLOAT,nrmPad)
+  }
+  const buffer=(data,target=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b}
+  const attr=(i,n,type,normal,stride,off,div=0)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,type,normal,stride,off);gl.vertexAttribDivisor(i,div)}
+  const skin=gl.createVertexArray();gl.bindVertexArray(skin)
+  const {ids,uv,tri}=face.render,m=new Uint8Array(ids.length*16)
+  ids.forEach((v,i)=>m.set(face.masks.subarray(v*16,v*16+16),i*16))
+  buffer(ids);gl.enableVertexAttribArray(0);gl.vertexAttribIPointer(0,1,gl.UNSIGNED_INT,0,0)
+  buffer(uv);attr(1,2,gl.UNSIGNED_SHORT,true,0,0)
+  buffer(m);for(let k=0;k<4;k++)attr(2+k,4,gl.UNSIGNED_BYTE,true,16,k*4)
+  buffer(tri,gl.ELEMENT_ARRAY_BUFFER)
+  const eyeVAO=gl.createVertexArray();gl.bindVertexArray(eyeVAO)
+  const A=72,B=96,gv=[],gi=[]
+  for(let i=0;i<=A;i++)for(let j=0;j<=B;j++){gv.push(i/A,j/B);if(i<A&&j<B){const a=i*(B+1)+j;gi.push(a,a+B+1,a+1,a+1,a+B+1,a+B+2)}}
+  buffer(new Float32Array(gv));attr(0,2,gl.FLOAT,false,0,0);buffer(new Uint16Array(gi),gl.ELEMENT_ARRAY_BUFFER)
+  const hair={}
+  for(const [k,s] of Object.entries(strands)){
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao)
+    const strip=[];for(let i=0;i<=s.segments;i++)strip.push(i/s.segments,-1,i/s.segments,1)
+    buffer(new Float32Array(strip));attr(0,2,gl.FLOAT,false,0,0)
+    buffer(s.ids);gl.enableVertexAttribArray(1);gl.vertexAttribIPointer(1,3,gl.UNSIGNED_INT,0,0);gl.vertexAttribDivisor(1,1)
+    // STRIDE-3 flottants par poil
+    const st=(STRIDE-3)*4;buffer(s.data);attr(2,4,gl.FLOAT,false,st,0,1);attr(3,3,gl.FLOAT,false,st,16,1);attr(4,3,gl.FLOAT,false,st,28,1);attr(5,2,gl.FLOAT,false,st,40,1)
+    hair[k]={vao,verts:strip.length/2,count:s.count,kind:s.kind}
+  }
+  const none=gl.createVertexArray()
+
+  // --- ombre portée
+  const SH=1536,shadowMap=tex(gl.LINEAR);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SH,SH)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+  // La même profondeur sans comparaison, pour chercher les bloqueurs (pénombre variable).
+  const rawDepth=gl.createSampler();for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.NONE]])gl.samplerParameteri(rawDepth,k,v)
+  const shadowFB=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFB);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadowMap,0);gl.drawBuffers([gl.NONE])
+
+  // --- cibles
+  let T=null
+  const formats=[gl.R11F_G11F_B10F,gl.R11F_G11F_B10F,gl.RGBA8]
+  function targets(w,h,samples){
+    if(T&&T.w===w&&T.h===h&&T.samples===samples)return
+    if(T){T.textures.forEach(t=>gl.deleteTexture(t));T.buffers.forEach(b=>gl.deleteRenderbuffer(b));T.fbs.forEach(f=>gl.deleteFramebuffer(f))}
+    T={w,h,samples,textures:[],buffers:[],fbs:[]}
+    const image=(f,w,h,filter=gl.LINEAR)=>{const t=tex(filter);gl.texStorage2D(gl.TEXTURE_2D,1,f,w,h);T.textures.push(t);return t}
+    const fb=(...c)=>{const f=gl.createFramebuffer();T.fbs.push(f);gl.bindFramebuffer(gl.FRAMEBUFFER,f);c.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));gl.drawBuffers(c.map((_,i)=>gl.COLOR_ATTACHMENT0+i));return f}
+    T.g=formats.map(f=>image(f,w,h));T.depth=image(gl.DEPTH_COMPONENT24,w,h,gl.NEAREST)
+    T.ms=gl.createFramebuffer();T.fbs.push(T.ms);gl.bindFramebuffer(gl.FRAMEBUFFER,T.ms)
+    formats.concat(gl.DEPTH_COMPONENT24).forEach((f,i)=>{
+      const b=gl.createRenderbuffer();T.buffers.push(b);gl.bindRenderbuffer(gl.RENDERBUFFER,b);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,f,w,h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,i<3?gl.COLOR_ATTACHMENT0+i:gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,b)
+    })
+    gl.drawBuffers([0,1,2].map(i=>gl.COLOR_ATTACHMENT0+i))
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cible de rendu incomplète')
+    // Un FBO par tampon à résoudre.
+    T.pairs=T.g.map((t,i)=>{
+      const r=gl.createFramebuffer();T.fbs.push(r);gl.bindFramebuffer(gl.FRAMEBUFFER,r);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,T.buffers[i])
+      if(!i)gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,T.buffers[3])
+      const d=fb(t);if(!i)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,T.depth,0)
+      return [r,d]
+    })
+    T.s1=image(gl.R11F_G11F_B10F,w,h);T.s1f=fb(T.s1);T.s2=image(gl.R11F_G11F_B10F,w,h);T.s2f=fb(T.s2)
+    T.hdr=image(gl.RGBA16F,w,h);T.hdrf=fb(T.hdr)
+    T.glow=[4,8,16].map(k=>{const W=Math.max(1,w/k|0),H=Math.max(1,h/k|0),t=image(gl.R11F_G11F_B10F,W,H);return {t,f:fb(t),W,H}})
+  }
+  const tri3=()=>{gl.bindVertexArray(none);gl.drawArrays(gl.TRIANGLES,0,3)}
+  let shadowKey='',version=0
+  const stats={}
+
+  return {
+    gl,stats,
+    update(){upload();version++},
+    /** scene : caméra, tête, regards, matière et lumière déjà résolus. */
+    render(c){
+      const w=canvas.width,h=canvas.height,near=.03,far=2.5
+      targets(w,h,Math.min(c.samples,gl.getInternalformatParameter(gl.RENDERBUFFER,gl.R11F_G11F_B10F,gl.SAMPLES)[0]??0,gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA8,gl.SAMPLES)[0]??0))
+      const view=look(c.eye,c.target),proj=persp(c.fov*deg,w/h,near,far),L=c.light
+      const lv=look(V.add([0,.27,.03],V.mul(L.keyDir,.5)),[0,.27,.03]),shadowM=mult(ortho(.19,.2,.8),lv)
+      const bones={positions,normals,view,proj,headM:c.head.m4}
+      gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
+      const key=[version,...L.keyDir,...c.head.m4].map(x=>Math.round(x*2e4)).join()
+      if(key!==shadowKey){
+        shadowKey=key
+        gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFB);gl.viewport(0,0,SH,SH);gl.clear(gl.DEPTH_BUFFER_BIT)
+        use('depth',{...bones,view:lv,proj:ortho(.19,.2,.8)})
+        gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2)
+        gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL)
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,T.ms);gl.viewport(0,0,w,h)
+      gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,2,[0,0,0,1]);gl.clearBufferfv(gl.DEPTH,0,[1])
+      const shade={eye:c.eye,shadowM,shadowMap,shadowDepth:shadowMap,shadowTexel:1/SH,...L,viewMode:c.viewMode}
+      // La profondeur brute partage la texture : on force l'échantillonneur sur son unité.
+      const withRaw=(name,values,draw)=>{
+        const {p}=prog[name];use(name,values)
+        const loc=gl.getUniformLocation(p,'shadowDepth'),unit=loc?gl.getUniform(p,loc):-1
+        if(unit>=0)gl.bindSampler(unit,rawDepth)
+        draw();if(unit>=0)gl.bindSampler(unit,null)
+      }
+      gl.enable(gl.CULL_FACE)
+      withRaw('skin',{...bones,...shade,relief,pores,mottle,...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
+      gl.disable(gl.CULL_FACE)
+      for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
+      if(c.viewMode<.5||c.viewMode>3.5){
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
+        for(const [k,s] of Object.entries(c.hair)){
+          const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)continue
+          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
+        }
+        gl.disable(gl.BLEND);gl.depthMask(true)
+      }
+      T.pairs.forEach(([r,d],i)=>{
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,r);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,d)
+        gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|(i?0:gl.DEPTH_BUFFER_BIT),gl.NEAREST)
+      })
+      gl.disable(gl.DEPTH_TEST)
+      const focal=proj[5]*.5
+      if(c.scatter>0){
+        const k={albedo:T.g[2],depthT:T.depth,near,far,width:.0046*c.scatter,focal}
+        gl.bindFramebuffer(gl.FRAMEBUFFER,T.s1f);use('scatter',{...k,src:T.g[0],axis:[h/w,0]});tri3()
+        gl.bindFramebuffer(gl.FRAMEBUFFER,T.s2f);use('scatter',{...k,src:T.s1,axis:[0,1]});tri3()
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,T.hdrf)
+      use('compose',{diffuse:c.scatter>0?T.s2:T.g[0],specular:T.g[1],albedo:T.g[2],depthT:T.depth,back:c.back,near,far,focus:c.focus,aperture:c.aperture});tri3()
+      let src=T.hdr,sw=w,sh=h
+      for(const g of T.glow){gl.bindFramebuffer(gl.FRAMEBUFFER,g.f);gl.viewport(0,0,g.W,g.H);use('blur',{src,texel:[1/sw,1/sh],gain:1});tri3();src=g.t;sw=g.W;sh=g.H}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
+      use('final',{src:T.hdr,glow:T.glow[2].t,texel:[1/w,1/h],time:c.time,maxBlur:c.aperture>0?h*.014:0,exposure:c.exposure,grain:c.grain});tri3()
+      Object.assign(stats,{w,h,samples:T.samples,triangles:tri.length/3})
+    },
+    dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
+  }
+}

@@ -25,6 +25,10 @@ Deux yeux suivent le pointeur ou reprennent leur rythme autonome. Ouvre le labor
 
 Depuis la racine du dépôt, lance `python3 -m http.server 5185 --bind 127.0.0.1` puis ouvre [la pièce](http://127.0.0.1:5185/). Le rendu utilise WebGL 2. Le site est statique et les modules chargent leurs ressources par HTTP. La caméra nécessite HTTPS ou une adresse locale.
 
+## V9 expérimentale
+
+Le dossier [`v9/`](v9/) contient un visage complet en WebGL 2 sans bibliothèque ni compilation. Lance le serveur local puis ouvre [la V9](http://127.0.0.1:5185/v9/). Elle réutilise `src/presence` et les textures de `assets`, donc le dépôt entier doit être servi. `node v9/tools/check.mjs` vérifie la géométrie. Les sources et les licences sont dans [NOTICE](v9/NOTICE.md).
+
 ## Versions
 
 La V5.15 reprend le point de sauvegarde local `c87237e`. L’[archive V5.13](https://eyes.partiqle.studio/archive/v5.13/) conserve la version publique [4038a43](https://github.com/Foureveur/eyeseeyou/tree/archive-v5.13) avec un espace de réglages indépendant. L’[archive V5.9](https://eyes.partiqle.studio/archive/v5.9/) conserve la version publique [de2dae7](https://github.com/Foureveur/eyeseeyou/tree/de2dae7e2d937f4bd73e798a4a0030e9c477b948) avec ses cinq films. Elle enregistre ses réglages à part pour préserver ceux de la version actuelle. Le laboratoire publié regroupe les comparatifs vidéo, la coupe, l’étude du froncement et le lien vers les archives dans **Scène**. Les rendus intermédiaires et les bancs de recherche restent dans le projet de développement.
