@@ -51,9 +51,9 @@ vec3 studio(vec3 r,float rough,float key){
 export const skinVS=head+fetchVertex+`
 layout(location=0) in uint id;layout(location=1) in vec2 uv;
 layout(location=2) in vec4 m0;layout(location=3) in vec4 m1;layout(location=4) in vec4 m2;layout(location=5) in vec4 m3;
-out vec3 P,N;out vec2 st;out vec4 a0,a1,a2,a3;out float strain,depth;
+out vec3 P,N,Q;out vec2 st;out vec4 a0,a1,a2,a3;out float strain,depth;
 void main(){
-  vec4 v=vertexAt(id);vec3 n=normalAt(id);strain=v.w;
+  vec4 v=vertexAt(id);vec3 n=normalAt(id);strain=v.w;Q=v.xyz;
   P=mix(v.xyz,(headM*vec4(v.xyz,1.)).xyz,m3.x);N=mix(n,mat3(headM)*n,m3.x);
   st=uv;a0=m0;a1=m1;a2=m2;a3=m3;vec4 q=view*vec4(P,1.);depth=-q.z;gl_Position=proj*q;
 }`
@@ -61,7 +61,9 @@ export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
-uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;
+uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;in vec3 Q;
+// Même formule que hairline() dans hair.js.
+float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
 // Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
 uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -144,7 +146,7 @@ void main(){
   float vermil=lips*clamp(.88*min(lipMat.x,1.)+.10,0.,1.);
   alb=mix(alb,lipc*(.80+.40*mot)*(1.-.36*crease),vermil*smoothstep(-.1,.75,lips+.25*(blot-.5)));
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
-  alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95);
+  alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
   alb*=1.-cav*.34;
   float rough=mix(.47,.36,oil*sebum)+(mot-.5)*.09;
   float inner=min(length(P-canthusL),length(P-canthusR))*1e3,moist=1.-smoothstep(.2,2.6,inner);
@@ -409,6 +411,77 @@ void main(){
   if(kind>1.5&&kind<2.5)r+=(rimColor*.10+keyColor*.03*sh);
   float al=cover*opacity*(1.-.4*t)*smoothstep(1.,.55,abs(ex));
   oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*al,al);oAlbedo=vec4(0,0,0,al);
+}`
+
+// Chevelure : chaque instance est un cheveu, tiré d'une mèche guide lue dans la texture.
+export const hairVS=head+`
+layout(location=0) in vec2 corner;
+uniform sampler2D guides;uniform mat4 view,proj,headM,lagM;uniform vec3 eye,keyDir;uniform vec2 screen;
+uniform float parents,casting,widthGain,time,wind,flexGain;uniform vec4 curl,strandK; // curl : longueur d'onde, amplitude, mèche, frisottis
+out vec3 P,T,Q;out float t,rnd,cover,ex,depth,buried,arc;
+float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
+vec4 node(int i,int k){return texelFetch(guides,ivec2((i/2048)*32+k,i%2048),0);}
+vec3 path(int i,float u,float L,out vec3 d){
+  float x=clamp(u,0.,.9999)*30.;int k=int(x);float f=x-float(k);
+  vec3 b=node(i,k).xyz,c=node(i,k+1).xyz,a=k>0?node(i,k-1).xyz:2.*b-c,e=k<29?node(i,k+2).xyz:2.*c-b;
+  d=.5*((c-a)+2.*(2.*a-5.*b+4.*c-e)*f+3.*(3.*b-a-3.*c+e)*f*f);
+  return .5*(2.*b+(c-a)*f+(2.*a-5.*b+4.*c-e)*f*f+(3.*b-a-3.*c+e)*f*f*f);
+}
+void main(){
+  int n=int(parents),i=gl_InstanceID%n;float child=float(gl_InstanceID/n),id=float(gl_InstanceID)+1.;
+  vec4 info=node(i,31);float L=info.x,r1=h1(id),r2=h1(id+.37),r3=h1(id+.71);rnd=mix(r1,info.y,.35);
+  float len=child<.5?1.:mix(1.,strandK.z,r3*r3);t=corner.x;float u=t*len,s=u*L;
+  vec3 d;vec3 p=path(i,u,L,d);vec3 tan_=normalize(d+1e-7);
+  vec3 out_=normalize(p-vec3(0.,min(p.y,.315),.022)),A=normalize(cross(tan_,out_)+1e-6),B=cross(A,tan_);
+  // Les enfants partent de racines voisines et se resserrent en mèche vers la pointe.
+  float a=6.2832*r2,rad=sqrt(r3)*.0042*step(.5,child),thin=1.-curl.z*smoothstep(.05,.9,u)*(1.-.35*smoothstep(.85,1.,u));
+  vec3 off=(A*cos(a)+B*sin(a)*.6)*rad*thin*mix(1.,1.7,smoothstep(.0,.08,s)*(1.-curl.z));
+  if(curl.y>0.){
+    float tight=smoothstep(.13,.20,curl.y/curl.x),w=6.2832/curl.x*(1.+(info.y-.5)*mix(.03,.22,tight)),ph=info.z+(r1-.5)*mix(mix(.7,1.4,tight),mix(.25,.5,tight),curl.z),e=smoothstep(.0,mix(.09,.035,tight),s),amp=curl.y*e*(.75+.5*info.y);
+    float f=s*w+ph;off+=amp*(A*cos(f)+B*sin(f)*mix(.25,1.,tight));tan_=normalize(tan_+amp*w*(-A*sin(f)+B*cos(f)*mix(.35,1.,tight)));
+  }
+  float fr=curl.w*smoothstep(.0,.05,s)*(r1>.82?3.:1.);
+  off+=fr*.0011*(A*sin(s*(90.+140.*r2)+r1*40.)+B*sin(s*(70.+150.*r3)+r2*40.));
+  p+=off;Q=p;buried=mix(.35,1.,smoothstep(0.,.75,info.w));
+  // La tête entraîne la racine ; la longueur suit un repère en retard.
+  float flex=smoothstep(.015,.30,s)*flexGain;vec3 g=vec3(sin(time*1.7+p.x*14.+p.y*9.),.25*sin(time*2.3+p.x*20.),sin(time*1.3+p.y*11.+1.7))+vec3(.7,.1,-.3);
+  vec3 w0=(headM*vec4(p,1.)).xyz,w1=(lagM*vec4(p,1.)).xyz;p=mix(w0,w1,flex)+g*wind*.022*flex*(.7+.6*r1);
+  T=normalize(mat3(headM)*tan_);
+  vec4 q=view*vec4(p,1.);depth=-q.z;float w=strandK.x*widthGain*mix(.75,1.25,r2)*(1.-.75*smoothstep(.55,1.,t))*smoothstep(-.006,.012,s),W;arc=s;
+  if(casting>.5){W=max(w,strandK.y);cover=1.;p+=normalize(cross(T,keyDir)+1e-6)*corner.y*W*.5;}
+  else{float px=2.*depth/(proj[1][1]*screen.y);W=max(w,px*.95);cover=w/W;p+=normalize(cross(T,eye-p)+1e-6)*corner.y*W*.5;}
+  ex=corner.y;P=p;gl_Position=proj*view*vec4(p,1.);
+}`
+export const hairFS=head+light+`
+in vec3 P,T,Q;in float t,rnd,cover,ex,depth,buried,arc;uniform vec3 hairColor,tipColor,centre;uniform float grey,gloss,density,blunt;
+// Épaisseur de cheveux traversée par la lumière, lue dans la carte d'ombre.
+float through(vec3 p){
+  vec4 s=shadowM*vec4(p,1.);vec3 q=s.xyz*.5+.5;float a=6.283*hash(gl_FragCoord.xy),m=0.;mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
+  for(int i=0;i<6;i++)m+=exp(-max(0.,q.z-texture(shadowDepth,q.xy+R*disk[i*2]*.012).r-.0025)*.6*100.);
+  return beam(q.xy)*(.06+.94*m/6.);
+}
+void main(){
+  // Fibres opaques : l'amincissement passe par la disparition progressive des pointes, le MSAA lisse les bords.
+  if(fract(rnd*3.7)>mix(1.05,.12,smoothstep(blunt,1.,t))*mix(1.,.55,1.-smoothstep(.06,.30,cover)))discard;
+  // À la racine, seule la vraie largeur du cheveu compte : l'implantation reste clairsemée.
+  if(fract(rnd*11.3)>mix(clamp(cover*1.3,.25,1.),1.02,smoothstep(.002,.014,arc)))discard;
+  vec3 V=normalize(eye-P),L=keyDir,X=normalize(T);vec3 N=normalize(P-centre);
+  vec3 c=mix(hairColor*mix(.50,1.62,rnd),tipColor*mix(.8,1.25,rnd),smoothstep(.25,1.,t));
+  float g=fract(rnd*7.31+.5)<grey?1.:0.;c=mix(c,vec3(.36,.355,.345)*mix(.8,1.1,rnd),g);
+  float sh=through(P),wrap=clamp(dot(N,L)*.6+.4,0.,1.),tl=dot(X,L),sl=sqrt(max(0.,1.-tl*tl)),tr=dot(X,rimDir),sr=sqrt(max(0.,1.-tr*tr));
+  // Occlusion : le dessous des mèches et la racine reçoivent peu de ciel.
+  float ao=buried*mix(.62,1.,smoothstep(0.,.25,t)),back=smoothstep(-.35,.45,dot(N,rimDir))*ao;
+  vec3 r=c*(keyColor*sl*sh*wrap*.62+fillColor*(.5+.5*dot(N,normalize(vec3(.86,.12,.5))))*ao*1.1+rimColor*sr*back*.40+ambient*2.3*ao*(.6+.4*N.y));
+  // Deux reflets : la surface, blanc et décalé vers la racine ; l'intérieur de la fibre, coloré et plus large.
+  float tilt=(rnd-.5)*.13;vec3 X1=normalize(X-N*(.07+tilt)),X2=normalize(X+N*(.11-tilt)),H=normalize(L+V),Hr=normalize(rimDir+V);
+  float a1=dot(X1,H),a2=dot(X2,H),b1=dot(X1,Hr),b2=dot(X2,Hr);
+  vec3 tint=pow(c,vec3(.72))*1.7;
+  r+=keyColor*sh*wrap*gloss*(.036*pow(max(0.,1.-a1*a1),150.)+tint*.15*pow(max(0.,1.-a2*a2),38.));
+  r+=rimColor*back*gloss*(.030*pow(max(0.,1.-b1*b1),90.)+tint*.075*pow(max(0.,1.-b2*b2),22.));
+  // Contre-jour : les mèches fines s'allument.
+  r+=c*rimColor*pow(clamp(dot(-V,rimDir),0.,1.),5.)*.9*back;
+  r=max(r,0.)*smoothstep(.05,.20,P.y);
+  oDiffuse=vec4(0,0,0,1);oSpecular=vec4(r,1.);oAlbedo=vec4(0,0,0,1);
 }`
 
 const quad=head+`out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`

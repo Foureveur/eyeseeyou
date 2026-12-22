@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
 import {sculptKeys} from '../src/sculpt.js'
+import {Hair,hairDefaults,hairStyles,POINTS} from '../src/hair.js'
 globalThis.fetch=async u=>{const b=await readFile(u);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}}
 const at=n=>new URL('../assets/'+n,import.meta.url),fail=[]
 const ok=(name,pass,info='')=>{console.log(pass?'ok  ':'KO  ',name,info);pass||fail.push(name)}
@@ -30,4 +31,10 @@ face.setIdentity(null,[]);face.pose(w.fill(0),null,true);const hair=grow(face)
 ok('poils finis',Object.values(hair).every(g=>{const a=g.data??g;return !ArrayBuffer.isView(a)||a.every(Number.isFinite)}),Object.keys(hair).join(' '))
 const before=hair.brow.count,edited=hair.growBrow({browPath:Array(20).fill(3),browThick:2,browArch:2})
 ok('sourcils retracés',edited.data.every(Number.isFinite)&&edited.count>before*.6&&edited.anchors.every(Boolean),`${before} → ${edited.count} poils`)
+// Chevelure : chaque coiffure reste finie, hors de la peau, et dans le temps d'un geste.
+const mane=new Hair(face);mane.survey();let bad=[],sunk=0,slowest=0
+const combs=[...Object.values(hairStyles).map(s=>s.v),...Array.from({length:8},()=>({hairLength:rnd()*1.2,hairSides:rnd(),hairLayers:rnd(),hairVolume:rnd()*2,hairLift:rnd(),hairBack:rnd()*2-1,hairPart:rnd()*2-1,hairPartAmt:rnd(),hairFringe:rnd(),hairFace:rnd(),hairTuck:rnd(),hairCurl:rnd(),hairTie:Math.floor(rnd()*3),hairLine:rnd(),hairTemple:rnd(),hairCrown:rnd()}))]
+combs.forEach((v,k)=>{const t=performance.now();mane.style({...hairDefaults,...v});slowest=Math.max(slowest,performance.now()-t);if(!mane.count||!mane.data.every(Number.isFinite))bad.push(k);for(let i=0;i<mane.count;i++)for(let j=1;j<POINTS-1;j++){const o=mane.offset(i)+j*4;if(mane.distance(mane.data[o],mane.data[o+1],mane.data[o+2])<-.002)sunk++}})
+ok('coiffures finies',!bad.length,`${combs.length} essais, ${slowest.toFixed(0)} ms au pire`)
+ok('cheveux hors de la peau',sunk/(combs.length*mane.roots.length*30)<.002,`${sunk} points à plus de 2 mm`)
 process.exit(fail.length?1:0)
