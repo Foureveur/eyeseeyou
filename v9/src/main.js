@@ -26,7 +26,7 @@ export const defaults={
   pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
   veins:.70,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
   lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,
-  lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),seed:0,view:0,...sculptDefaults,noseShape:'',...browDefaults,...hairDefaults,extreme:0,
+  lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),person:Array(50).fill(0),seed:0,view:0,...sculptDefaults,noseShape:'',...browDefaults,...hairDefaults,extreme:0,
   mouthOpen:0,tongueOut:0,tongueUp:0,tongueSide:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0,
   lipColor:.9,lipTone:0,lipGloss:.45,lipLines:1,lipWear:.6,lipBlend:.5,paint:0,paintAmount:.85,corneaBump:1.3,earRelief:1,earGlow:1,teethWhite:.55,teethGap:0,teethLong:0,gumTone:0,saliva:1,
   exposure:1,depth:1,grain:.012,quality:'auto',...cameraDefaults,...gazeDefaults,...character
@@ -79,6 +79,7 @@ export function identity(){
     const r=stream(c.seed),n=()=>clamp(Math.sqrt(-2*Math.log(r(1e-6,1)))*Math.cos(6.2832*r()),-2.1,2.1)
     for(let i=0;i<k.length;i++)k[i]=n()*(i<2?.62:.80)
   }
+  if(id)c.person.forEach((v,i)=>{if(i<k.length)k[i]+=v})
   if(id)c.morph.forEach((v,i)=>{k[i]+=v*2.2})
   if(id&&c.gender)genderCoeffs.forEach((v,i)=>{k[i]+=v*c.gender*1.5})
   state.coeffs=k;f.setIdentity(id,k,c);behaviour?.invalidate();dirty=true;state.survey=state.comb=true
@@ -109,7 +110,7 @@ export const app={
     if(values.hairStyle in hairStyles)values={...hairStyles[values.hairStyle].v,...values}
     Object.assign(c,values)
     if(values.shot){orbit={yaw:0,pitch:0,zoom:1,ty:0,tz:1,tp:0};c.shot=values.shot}
-    if(values.morph||'seed' in values||[...sculptKeys,'teethGap','teethLong'].some(k=>k in values)){if(c.seed||c.gender||c.morph.some(Boolean))await needIdentity();identity();state.reshaped=true}
+    if(values.morph||values.person||'seed' in values||[...sculptKeys,'teethGap','teethLong'].some(k=>k in values)){if(c.seed||c.gender||c.morph.some(Boolean)||c.person.some(Boolean))await needIdentity();identity();state.reshaped=true}
     if('lidFold' in values||Object.keys(lidKeys).some(k=>k in values))state.reshaped=true
     if('lidFold' in values||'nasolabial' in values||'age' in values){state.face.foldAmount=[c.lidFold,lerp(.05,2.1,c.age),c.nasolabial*lerp(.35,1.6,c.age)];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
@@ -125,7 +126,7 @@ export const app={
     await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.45,.85),age:r()**1.4,iris:Math.floor(r()*irises.length),
       ...body,asym:(r()<.5?-1:1)*r(.35,1.2),opening:r(.42,.6),beard:0,scalp:1,...tresses(r,body.gender),brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
       irisTone:r(-.5,.35),irisMelanin:r(0,.22),irisSaturation:r(.55,.9),irisSize:r(5.7,6.25),limbus:r(.35,.76),limbusWidth:r(.085,.16),
-      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0)})
+      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0),person:Array(50).fill(0)})
     if(c.gender<0&&r()<.45)await app.set({beard:r(.35,1)})
     await app.set({hairGrey:c.age>.45?r()*(c.age-.3)*1.4:0,hairTone:clamp(.25+c.melanin*1.1+r(-.25,.35),0,1)})
     if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5
@@ -158,8 +159,14 @@ export const app={
     for(const s of [-1,1]){const o=s>0?0:10,line=browLine({...c,browPath:Array(20).fill(0)},s);for(let i=1;i<5;i++)p[o+i*2]=Math.max(p[o+i*2],line[i-1][0]+p[o+i*2-2]+2-line[i][0])}
     return app.set({browPath:p})
   },
+  /** Visage depuis une photo (image, vidéo ou canvas). La photo n'est ni gardée ni envoyée. */
+  async portrait(source){
+    const {read}=await import('./portrait.js')
+    const id=await needIdentity(),got=await read(source,state.face,id);if(!got)return null
+    await app.set({...got.values,morph:Array(8).fill(0),seed:0,noseShape:''});return got
+  },
   capture(){draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
-  reset(){return app.set({...defaults,morph:Array(8).fill(0),browPath:Array(20).fill(0),shot:c.shot})},
+  reset(){return app.set({...defaults,morph:Array(8).fill(0),person:Array(50).fill(0),browPath:Array(20).fill(0),shot:c.shot})},
   get stats(){return {...renderer?.stats,fps:Math.round(state.fps),cpu:state.cpu.toFixed(1),scale}}
 }
 
@@ -327,7 +334,7 @@ async function start(){
     // Page masquée : la caméra s'éteint vraiment, puis repart au retour.
     if(document.hidden&&eye.session){state.resume=c.mode;eye.stop()}else if(!document.hidden&&state.resume){app.set({mode:state.resume});state.resume=null}
   })
-  const given={};for(const [k,v] of q)if(k in defaults||['x','y','blink','pupilAt'].includes(k))given[k]=k==='morph'||k==='browPath'?v.split(',').map(Number):isNaN(+v)||v===''?v:+v
+  const given={};for(const [k,v] of q)if(k in defaults||['x','y','blink','pupilAt'].includes(k))given[k]=k==='morph'||k==='browPath'||k==='person'?v.split(',').map(Number):isNaN(+v)||v===''?v:+v
   identity();await app.set(given)
   if(q.has('still')){c.mode='manual';c.quality='haute';if(q.has('yaw'))orbit.yaw=+q.get('yaw');if(q.has('zoom'))orbit.zoom=+q.get('zoom')
     state.paused=true;resize();simulate(0);draw();window.v9=app;document.body.classList.add('ready');document.body.dataset.done='1';ui.sync();return}

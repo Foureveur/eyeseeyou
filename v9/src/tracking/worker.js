@@ -16,7 +16,7 @@ onmessage=async({data:{files,frame,time,preview,mode}})=>{
       },{
         baseOptions:{modelAssetPath:files.model,delegate:'CPU'},
         runningMode:portrait?'IMAGE':'VIDEO',numFaces:portrait?2:1,
-        outputFaceBlendshapes:!portrait,outputFacialTransformationMatrixes:!portrait
+        outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true
       })
       postMessage({ready:true})
       return

@@ -69,13 +69,13 @@ export function interfaceFor(app){
   section('Image',slider('Exposition','exposure',.4,2),slider('Profondeur de champ','depth',0,2),row([['auto','Auto'],['haute','Haute'],['max','Max']],'quality'))
   section('Lecture anatomique',row([[0,'Peau'],[1,'Argile'],[2,'Tension'],[3,'Épaisseur']],'view'),el('p',{textContent:'Tension : compression en rouge, étirement en bleu, mesurés sur le maillage à chaque pose. Ce sont eux qui creusent les rides.'}))
   // Vignette : ce que voit la caméra, l'état du suivi, et de quoi l'arrêter.
-  const say=el('span'),recal=el('button',{type:'button',textContent:'Recalibrer'}),cut=el('button',{type:'button',textContent:'Couper'}),thumb=el('div',{className:'thumb'})
-  const cam=el('div',{id:'camera',hidden:true},thumb,el('div',{className:'said',role:'status'},say),el('div',{className:'row'},recal,cut));document.body.append(cam)
+  const say=el('span'),recal=el('button',{type:'button',textContent:'Recalibrer'}),me=el('button',{type:'button',textContent:'Me recréer',title:'Crée le visage à partir de l’image de la caméra'}),cut=el('button',{type:'button',textContent:'Couper'}),thumb=el('div',{className:'thumb'})
+  const cam=el('div',{id:'camera',hidden:true},thumb,el('div',{className:'said',role:'status'},say),el('div',{className:'row'},me,recal,cut));document.body.append(cam)
   recal.onclick=()=>app.camera.recalibrate();cut.onclick=()=>app.set({mode:'pointer'});let gone
   const camera=(text,tone)=>{
     if(!thumb.firstChild&&app.camera)thumb.append(app.camera.view)
     if(say.textContent!==text)say.textContent=text
-    const on=tone==='live'||tone==='wait';cam.dataset.tone=tone;cam.hidden=!text;recal.hidden=!on||c.mode!=='mirror';cut.hidden=!on;thumb.hidden=!on||!c.preview||!app.camera?.session?.stream
+    const on=tone==='live'||tone==='wait';cam.dataset.tone=tone;cam.hidden=!text;recal.hidden=!on||c.mode!=='mirror';cut.hidden=!on;me.hidden=tone!=='live';thumb.hidden=!on||!c.preview||!app.camera?.session?.stream
     clearTimeout(gone);if(tone==='off')gone=setTimeout(()=>{cam.hidden=true},7000)
   }
   const stats=el('p',{id:'stats'}),reset=el('button',{type:'button',textContent:'Réinitialiser'}),shot=el('button',{type:'button',textContent:'Capture PNG'})
@@ -83,6 +83,20 @@ export function interfaceFor(app){
   shot.onclick=async()=>{const a=el('a',{href:URL.createObjectURL(await app.capture()),download:'EyeSeeYou-V9.png'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e3)}
   panel.append(el('section',{},el('div',{className:'row'},shot,reset),stats,el('p',{innerHTML:'Morphologie et expressions : <a href="https://github.com/google/GNM">GNM Head v4</a>, Google, Apache 2.0. <a href="NOTICE.md">Sources et transformations</a>.'})))
   const open=v=>{document.body.classList.toggle('open',v);$('atelier').setAttribute('aria-pressed',String(v));panel.inert=!v}
+  // Visage depuis une photo : fichier, glisser-déposer, ou l'image de la caméra en cours.
+  const pick=el('input',{type:'file',accept:'image/*',hidden:true});document.body.append(pick);let busy=false
+  const portrait=async source=>{
+    if(busy)return;busy=true;$('photo').disabled=true;camera('Lecture du visage…','info')
+    try{
+      const got=await app.portrait(source)
+      if(!got)camera('Aucun visage trouvé. Essaie une photo de face, bien éclairée.','off')
+      else{await app.set({shot:'visage'});camera(Math.abs(got.pose.yaw)>.3?'Visage créé. De face, il serait plus ressemblant.':'Visage créé. Affine le nez et les cheveux dans l’Atelier.','off')}
+    }catch(e){console.warn('Photo',e);camera(e.message||'La photo n’a pas pu être lue.','off')}finally{busy=false;$('photo').disabled=false}
+  }
+  const file=async f=>{if(!f?.type.startsWith('image/'))return;let i;try{i=await createImageBitmap(f)}catch{return camera('Ce format d’image n’est pas lisible ici.','off')}await portrait(i);i.close()}
+  $('photo').onclick=()=>pick.click();pick.onchange=()=>{file(pick.files[0]);pick.value=''}
+  addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();file(e.dataTransfer?.files[0])})
+  me.onclick=()=>portrait(app.camera.video)
   $('atelier').onclick=()=>open(!document.body.classList.contains('open'));open(false)
   $('generate').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await app.generate()}finally{b.disabled=false}}
   // L'interface s'efface pendant la contemplation.

@@ -21,7 +21,8 @@ button:hover{background:#ffffff14}
 button[aria-pressed=true]{background:var(--ink);color:#141312}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
 #generate{background:var(--ink);color:#141312;border-radius:12px;padding:0 18px}
-#generate:disabled{opacity:.55}
+#generate:disabled,#photo:disabled{opacity:.55}
+#photo{border:1px solid currentColor;border-radius:12px;padding:0 16px;background:none}
 #panel{position:fixed;top:76px;right:18px;bottom:76px;width:312px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px 16px;opacity:0;visibility:hidden;transform:translateX(10px);transition:opacity .2s,transform .2s,visibility .2s;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
 .open:not(.bare) #panel{opacity:1;visibility:visible;transform:none}
 section{padding:14px 0;border-bottom:1px solid var(--line)}section:last-child{border:0}
@@ -32,7 +33,7 @@ p{color:var(--dim);margin:10px 0 0;font-size:12px}a{color:var(--ink)}
 .slider{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:5px 0}
 .slider output{color:var(--dim)}.slider input{grid-column:1/-1;width:100%;margin:0;height:20px;accent-color:var(--warm)}
 @media(max-width:760px){
-  .top{flex-wrap:wrap;gap:6px;padding:0 10px}#lights{order:3;margin:0;max-width:100%}#generate{margin-left:auto;min-height:46px}
+  .top{flex-wrap:wrap;gap:6px;padding:0 10px}#lights{order:3;margin:0;max-width:100%}#photo{margin-left:auto;min-height:46px}#generate{min-height:46px}
   .bottom{padding:0 10px;gap:6px;justify-content:flex-start}.bottom #shots{min-width:0}button{padding:9px 10px}
   #panel{left:10px;right:10px;width:auto;top:48%;bottom:78px}
 }
@@ -63,4 +64,4 @@ nav,#panel{z-index:2}
 [data-tone=live] .said::before{background:#7fd18b}[data-tone=wait] .said::before{background:var(--warm)}
 #camera .row{margin:8px 0 0}#camera .row button{flex:1}
 .quiet #camera[data-tone=live]{opacity:.35}.bare #camera{opacity:0;pointer-events:none}
-@media(max-width:760px){#camera{left:10px;width:132px}.open #camera{display:none}#modes{flex:1 1 0;min-width:0}#modes button{padding:9px 8px}#generate{padding:0 13px}}
+@media(max-width:760px){#camera{left:10px;width:132px}.open #camera{display:none}#modes{flex:1 1 0;min-width:0}#modes button{padding:9px 8px}#generate{padding:0 13px}#photo{padding:0 11px}}
