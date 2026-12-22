@@ -108,7 +108,7 @@ export class Behaviour{
     // Langue : consigne réglée à la main ; bouche entrouverte, elle bouge un peu et revient se poser.
     const jaw=clamp(w[ix.jaw_drop]*4-.3),slack=live*jaw*(1-.8*(c.tongueOut||0)),tongue=face.tongue
     tongue.out=c.tongueOut||0;tongue.up=clamp((c.tongueUp||0)+slack*(.14*drift(.31,7)+.10*Math.max(0,drift(.83,2))),-1,1);tongue.side=clamp((c.tongueSide||0)+slack*.16*drift(.23,9),-1,1)
-    this.smile(w,ix)
+    this.smile(w,ix,1-mk)
     // La tête prend une part du regard, avec retard. Les yeux compensent.
     const share=c.headFollow,hk=dt>0?1-Math.exp(-dt/.42):1
     // Les yeux partent seuls pour un petit écart ; au-delà de 8 à 10°, la tête suit pour de bon.
@@ -179,7 +179,16 @@ export class Behaviour{
     return full?'full':eyes?'eyes':''
   }
   /** Sourire dents visibles : le modèle remonte les deux lèvres d'un bloc. La basse doit rester au bord des dents, la haute s'arrêter à la gencive. */
-  smile(w,ix){
+  smile(w,ix,free=1){
+    // Un vrai sourire monte jusqu'aux yeux : joues hautes, paupière basse tendue, front relâché. Au miroir, c'est la personne qui décide.
+    if(free>0)for(const s of ['l','r']){
+      const g=k=>w[ix[k+'_'+s]],q=clamp(g('lip_corner_puller')),e=free*ease((q-.08)/.75),t=ease(g('upper_lip_raiser')/.4),up=(k,v)=>{const i=ix[k+'_'+s];w[i]+=Math.max(0,v-w[i])*free}
+      up('cheek_raiser',q*(.80+.25*t));up('lid_tightener',q*(.20+.22*t));up('dimpler',q*.16)
+      w[ix['upper_lid_raiser_'+s]]-=e*(.10+.16*t);w[ix['outer_brow_raiser_'+s]]+=e*.10
+      w[ix['inner_brow_raiser_'+s]]*=1-.9*e;w[ix['brow_lowerer_'+s]]*=1-.8*e;w[ix['lip_pressor_'+s]]*=1-e
+      // Les dents se découvrent par les coins : ils montent davantage, la mâchoire se desserre un peu.
+      w[ix['lip_corner_puller_'+s]]+=e*t*.22;w[ix['lip_stretcher_'+s]]+=e*t*.10;w[ix.jaw_drop]+=e*t*.025
+    }
     const p=(w[ix.lip_corner_puller_l]+w[ix.lip_corner_puller_r])/2,r=(w[ix.upper_lip_raiser_l]+w[ix.upper_lip_raiser_r])/2
     if(p<.02||r<.02)return
     const over=4.65*p+10.2*r-7.2,cut=over>0?Math.min(.85,over/(10.2*r)):0,show=ease(r/.40)
