@@ -2,6 +2,7 @@ import {bed,shell} from './lids.js'
 import {vessels} from './optics.js'
 import * as S from './shaders.js'
 import {STRIDE} from './strands.js'
+import {lockTexture} from './hair.js'
 
 const deg=Math.PI/180
 export const V={
@@ -35,7 +36,7 @@ export async function createRenderer(canvas,face,strands,base){
     const p=gl.createProgram(),s=[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]].map(([t,c])=>{const o=gl.createShader(t);gl.shaderSource(o,c);gl.compileShader(o);gl.attachShader(p,o);return o})
     gl.linkProgram(p);return {p,s}
   }
-  const defs={skin:[S.skinVS,S.skinFS],depth:[S.skinVS,S.depthFS],eye:[S.eyeVS,S.eyeFS],strand:[S.strandVS,S.strandFS],hair:[S.hairVS,S.hairFS],hairDepth:[S.hairVS,S.depthFS],
+  const defs={skin:[S.skinVS,S.skinFS],depth:[S.skinVS,S.depthFS],eye:[S.eyeVS,S.eyeFS],strand:[S.strandVS,S.strandFS],card:[S.cardVS,S.cardFS],cardDepth:[S.cardVS,S.cardDepthFS],wisp:[S.wispVS,S.wispFS],
     scatter:[S.quadVS,S.scatterFS],compose:[S.quadVS,S.composeFS],blur:[S.quadVS,S.blurFS],final:[S.quadVS,S.finalFS]}
   const raw=Object.fromEntries(Object.entries(defs).map(([k,d])=>[k,build(...d)])),prog={}
   for(const [k,{p,s}] of Object.entries(raw)){
@@ -105,6 +106,7 @@ export async function createRenderer(canvas,face,strands,base){
   for(const [k,s] of Object.entries(strands))if(s.ids)plant(k,s)
   // --- chevelure : une texture de mèches guides, un ruban commun
   const guides=tex(gl.NEAREST);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,96,2048)
+  const cards=tex(gl.LINEAR);{const l=lockTexture();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,l.width,l.height,0,gl.RGBA,gl.UNSIGNED_BYTE,l.data);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,2)}
   const ribbons={};let comb=null
   const ribbon=n=>ribbons[n]??=(()=>{const v=gl.createVertexArray(),s=[];gl.bindVertexArray(v);for(let i=0;i<=n;i++)s.push(i/n,-1,i/n,1);buffer(new Float32Array(s));attr(0,2,gl.FLOAT,false,0,0);return {v,n:s.length/2}})()
   function dress(h){comb=h;gl.bindTexture(gl.TEXTURE_2D,guides);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,96,2048,gl.RGBA,gl.FLOAT,h.data);shadowKey=''}
@@ -163,14 +165,14 @@ export async function createRenderer(canvas,face,strands,base){
       const bones={positions,normals,view,proj,headM:c.head.m4}
       gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
       const mane=c.mane&&comb?.count?c.mane:null
-      const key=[version,...L.keyDir,...c.head.m4,...(mane?[...mane.lagM,mane.density,mane.widthGain,mane.wind?c.time:0]:[-1])].map(x=>Math.round(x*2e4)).join()
+      const key=[version,...L.keyDir,...c.head.m4,...(mane?[...mane.lagM,mane.card[0],mane.kept,mane.wind?c.time:0]:[-1])].map(x=>Math.round(x*2e4)).join()
       if(key!==shadowKey){
         shadowKey=key
         gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFB);gl.viewport(0,0,SH,SH);gl.clear(gl.DEPTH_BUFFER_BIT)
         use('depth',{...bones,view:lv,proj:ortho(.19,.2,.8)})
         gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2)
         gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL)
-        if(mane){const b=ribbon(mane.segments>>1);use('hairDepth',{guides,parents:comb.count,view:lv,proj:ortho(.19,.2,.8),headM:c.head.m4,...mane,keyDir:L.keyDir,eye:c.eye,time:c.time,screen:[SH,SH],casting:1});gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.round(comb.count*Math.min(2,mane.density)))}
+        if(mane){const b=ribbon(mane.segments>>1);use('cardDepth',{guides,cards,parents:comb.count,...mane,view:lv,proj:ortho(.19,.2,.8),headM:c.head.m4,keyDir:L.keyDir,eye:c.eye,time:c.time,screen:[SH,SH],casting:1});gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.ceil(comb.count*mane.kept))}
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,T.ms);gl.viewport(0,0,w,h)
       gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,2,[0,0,0,1]);gl.clearBufferfv(gl.DEPTH,0,[1])
@@ -187,9 +189,12 @@ export async function createRenderer(canvas,face,strands,base){
       gl.disable(gl.CULL_FACE)
       for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(mane&&(c.viewMode<.5||c.viewMode>3.5)){
-        // Fibres opaques, lissées par le MSAA : aucun tri à faire.
-        const b=ribbon(mane.segments);
-        withRaw('hair',{guides,parents:comb.count,view,proj,headM:c.head.m4,...shade,...mane,time:c.time,screen:[w,h],casting:0},()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.round(comb.count*mane.children*Math.min(1,mane.density)))})
+const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,headM:c.head.m4,...shade,...mane,time:c.time,screen:[w,h],casting:0}
+        const lay=soft=>withRaw('card',{...w0,soft},()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.ceil(comb.count*mane.kept))})
+        gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);lay(0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);lay(1)
+        if(mane.wisps)withRaw('wisp',w0,()=>{gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,mane.wisps)})
+        gl.depthMask(true);gl.disable(gl.BLEND)
       }
       if(c.viewMode<.5||c.viewMode>3.5){
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
@@ -218,7 +223,7 @@ export async function createRenderer(canvas,face,strands,base){
       for(const g of T.glow){gl.bindFramebuffer(gl.FRAMEBUFFER,g.f);gl.viewport(0,0,g.W,g.H);use('blur',{src,texel:[1/sw,1/sh],gain:1});tri3();src=g.t;sw=g.W;sh=g.H}
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)
       use('final',{src:T.hdr,glow:T.glow[2].t,texel:[1/w,1/h],time:c.time,maxBlur:c.aperture>0?h*.014:0,exposure:c.exposure,grain:c.grain});tri3()
-      Object.assign(stats,{w,h,samples:T.samples,triangles:tri.length/3+(mane?comb.count*mane.children*Math.min(1,mane.density)*mane.segments*2:0)})
+      Object.assign(stats,{w,h,samples:T.samples,triangles:tri.length/3+(mane?(comb.count*mane.kept*2+mane.wisps)*mane.segments*2:0)})
     },
     dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
   }

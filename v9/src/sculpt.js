@@ -18,6 +18,14 @@ const fields={
   noseFlare:p=>[0,3*g((p.a-13)/6,(p.y-262)/6)*step(108,120,p.z),0],
   noseHoles:p=>{const w=.42*g((p.a-7.2)/6,(p.y-260)/6)*step(118,126,p.z);return [p.s*(p.a-7.2)*w,0,(p.z-134)*w*.8]},
   noseColumella:p=>[0,-3*g(p.a/5,(p.y-259)/5)*step(122,132,p.z),0],
+  noseHeight:p=>[0,0,4.2*g(p.a/9)*band(259,276,297,311,p.y)*step(96,112,p.z)],
+  noseBone:p=>[p.s*2.8*g((p.a-11)/8)*band(280,290,303,314,p.y),0,0],
+  noseBall:p=>out(p,3.2*g(p.a/10,(p.y-268)/8.5)*step(119,131,p.z)),
+  noseHook:p=>{const w=g(p.a/9,(p.y-266)/10)*step(118,133,p.z);return [0,-5.5*w,.8*w]},
+  noseSplit:p=>{const w=g((p.y-268)/7)*step(125,133,p.z);return [0,0,w*(-1.9*g(p.x/1.9)+.9*g((p.a-4.4)/2.6))]},
+  noseThick:p=>out(p,2*g((p.a-14)/4.5,(p.y-262)/6.5)*step(104,117,p.z)),
+  noseGroove:p=>out(p,-1.7*g((p.a-15)/3,(p.y-269)/4)*step(100,112,p.z)),
+  noseSlit:p=>{const w=.34*g((p.a-7.2)/6,(p.y-260)/6)*step(118,126,p.z);return [-p.s*(p.a-7.2)*w,0,(p.z-134)*w*.9]},
   noseTwist:p=>[4.5*noseW(p)*step(304,268,p.y)*step(245,258,p.y),0,0],
   // Bouche
   mouthWidth:p=>[p.x*.24*flat(p.a,36)*g((p.y-232)/14)*step(70,95,p.z),0,0],
@@ -94,13 +102,27 @@ const feminine={jawWidth:-.75,jawAngle:-.8,chinWidth:-.45,chinLength:-.3,chinPro
 export const sculptGroups={
   'Visage':[['faceWidth','Largeur du visage'],['foreHeight','Hauteur du front'],['foreWidth','Largeur du front'],['foreSlope','Front fuyant'],['browRidge','Arcade sourcilière'],['temples','Tempes'],['skullBack','Arrière du crâne'],['neck','Largeur du cou']],
   'Yeux : position':[['eyeGap','Écartement'],['eyeY','Hauteur'],['eyeZ','Saillie'],['eyeSize','Taille']],
-  'Nez':[['noseLength','Longueur'],['noseProj','Projection'],['noseRoot','Racine'],['noseBump','Bosse'],['noseBridge','Largeur de l’arête'],['noseTip','Largeur de la pointe'],['noseTurn','Pointe relevée'],['noseWings','Largeur des ailes'],['noseFlare','Ailes relevées'],['noseHoles','Taille des narines'],['noseColumella','Cloison'],['noseTwist','Déviation']],
+  'Nez':[['noseLength','Longueur'],['noseProj','Projection'],['noseRoot','Racine'],['noseHeight','Hauteur de l’arête'],['noseBump','Creux / bosse'],['noseBone','Largeur de l’os'],['noseBridge','Largeur de l’arête'],['noseTip','Largeur de la pointe'],['noseBall','Rondeur de la pointe'],['noseTurn','Pointe relevée'],['noseHook','Pointe tombante'],['noseSplit','Pointe fendue'],['noseWings','Largeur des ailes'],['noseThick','Épaisseur des ailes'],['noseFlare','Ailes relevées'],['noseGroove','Sillon des ailes'],['noseHoles','Taille des narines'],['noseSlit','Narines allongées'],['noseColumella','Cloison'],['noseTwist','Déviation']],
   'Bouche':[['mouthWidth','Largeur'],['mouthY','Hauteur'],['mouthZ','Avancée'],['lipUpper','Lèvre supérieure'],['lipLower','Lèvre inférieure'],['lipPillow','Relief des lèvres'],['cupid','Arc de Cupidon'],['lipEdge','Ourlet'],['lipSplit','Sillon central'],['mouthCorner','Coins relevés'],['philtrum','Philtrum'],['mouthTwist','Asymétrie']],
   'Pommettes et joues':[['cheekWidth','Largeur des pommettes'],['cheekProj','Saillie des pommettes'],['cheekY','Hauteur des pommettes'],['cheeks','Joues creuses / rondes']],
   'Mâchoire et menton':[['jawWidth','Largeur de la mâchoire'],['jawAngle','Angle de la mâchoire'],['chinWidth','Largeur du menton'],['chinLength','Longueur du menton'],['chinProj','Avancée du menton'],['chinCleft','Fossette']],
   'Oreilles':[['earSize','Taille'],['earOut','Décollement'],['earY','Hauteur'],['earLobe','Lobe'],['earTip','Pointe']]
 }
 export const sculptKeys=[...Object.values(sculptGroups).flat().map(([k])=>k),'browY','weight','gender']
+const nose=(label,v)=>({label,v:{...Object.fromEntries(sculptGroups['Nez'].map(([k])=>[k,0])),...v}})
+/** Formes de nez de départ : chacune ne fait que placer les curseurs. */
+export const noseShapes={
+  droit:nose('Droit',{noseHeight:.5,noseBump:.1,noseTip:-.4,noseBridge:-.3}),
+  fin:nose('Fin',{noseBridge:-1.2,noseBone:-1,noseTip:-1.1,noseWings:-1.1,noseThick:-.7,noseHeight:.5,noseHoles:-.4,noseSlit:.8}),
+  retrousse:nose('Retroussé',{noseTurn:.9,noseBump:-1,noseLength:-.5,noseHeight:-.3,noseTip:-.3,noseBall:.3}),
+  aquilin:nose('Aquilin',{noseBump:1.7,noseHeight:.9,noseHook:.7,noseProj:.7,noseLength:.5,noseBridge:-.4}),
+  crochu:nose('Crochu',{noseBump:1.4,noseHook:1.8,noseLength:1.2,noseProj:1.2,noseColumella:.8,noseWings:-.3}),
+  grec:nose('Grec',{noseRoot:1.7,noseHeight:1.1,noseBump:.2,noseTip:-.4,noseLength:.4}),
+  rond:nose('Rond',{noseBall:1.5,noseTip:1.2,noseLength:-.4,noseHeight:-.4,noseThick:.7,noseWings:.4}),
+  large:nose('Large',{noseWings:1.6,noseTip:1.3,noseBridge:1,noseBone:.9,noseHeight:-1,noseRoot:-.8,noseThick:.8,noseHoles:.6}),
+  epate:nose('Épaté',{noseWings:1.9,noseProj:-1.4,noseHeight:-1.4,noseRoot:-1,noseBall:.6,noseTip:.8,noseGroove:.8}),
+  boxeur:nose('Boxeur',{noseTwist:1.1,noseBump:.9,noseBone:1.3,noseHeight:-.7,noseBridge:1,noseTip:.4})
+}
 export const browDefaults={browHeight:0,browTilt:0,browArch:0,browGap:0,browLong:0,browThick:1,browHair:1,browMess:1,browLinked:1,browPath:Array(20).fill(0)}
 export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.5,lipEdge:.7,lipPillow:.9}
 

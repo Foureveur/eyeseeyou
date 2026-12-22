@@ -20,10 +20,10 @@ export const hairStyles={
   arriere:look('En arrière',{hairLength:.24,hairSides:.35,hairLift:.12,hairBack:1,hairPartAmt:0,hairVolume:.45,hairCurl:.12}),
   carre:look('Carré',{hairLength:.36,hairSides:1,hairLayers:.05,hairVolume:.45,hairLift:0,hairPart:.35,hairPartAmt:1,hairBack:.1,hairCurl:.05,hairFrizz:.18}),
   frange:look('Carré à frange',{hairLength:.32,hairSides:1,hairLayers:0,hairVolume:.45,hairLift:0,hairPart:0,hairPartAmt:1,hairBack:0,hairFringe:.75,hairCurl:0,hairFrizz:.15}),
-  long:look('Long',{hairLength:.8,hairSides:1,hairLayers:.35,hairVolume:.5,hairLift:0,hairPart:.2,hairPartAmt:1,hairBack:.2,hairCurl:.15,hairFrizz:.2}),
+  long:look('Long',{hairLength:.8,hairSides:1,hairLayers:.35,hairVolume:.5,hairLift:0,hairPart:.2,hairPartAmt:1,hairBack:.2,hairCurl:.08,hairFrizz:.2}),
   ondule:look('Ondulé',{hairLength:.68,hairSides:1,hairLayers:.45,hairVolume:.6,hairLift:.02,hairPart:.45,hairPartAmt:1,hairBack:.25,hairCurl:.32,hairCurlSize:.7,hairClump:.65,hairFrizz:.2}),
   boucle:look('Bouclé',{hairLength:.42,hairSides:1,hairLayers:.7,hairVolume:.95,hairLift:.15,hairPart:.3,hairPartAmt:.8,hairBack:.15,hairCurl:.88,hairClump:.75,hairFrizz:.5}),
-  afro:look('Afro',{hairLength:.20,hairSides:.9,hairLayers:1,hairVolume:.8,hairLift:1,hairPartAmt:0,hairBack:0,hairCurl:1,hairCurlSize:.35,hairClump:.45,hairFrizz:.9}),
+  afro:look('Afro',{hairLength:.20,hairSides:.9,hairLayers:1,hairVolume:.8,hairLift:1,hairPartAmt:0,hairBack:0,hairCurl:1,hairCurlSize:0,hairClump:.45,hairFrizz:.9}),
   queue:look('Queue',{hairLength:.62,hairSides:1,hairLayers:.4,hairVolume:.25,hairLift:0,hairPartAmt:0,hairBack:1,hairTie:1,hairTieHeight:.6,hairCurl:.15}),
   chignon:look('Chignon',{hairLength:.7,hairSides:1,hairLayers:.4,hairVolume:.3,hairLift:0,hairPartAmt:0,hairBack:1,hairTie:2,hairTieHeight:.85,hairCurl:.1})
 }
@@ -39,6 +39,31 @@ export function hairline([x,y,z],c){
   const f=y-.355+(.112-z)*.6,edge=(c.hairLine*.055+c.hairTemple*.05*step(.014,.042,Math.abs(x)))*step(.325,.35,y)
   const front=edge>.0005?step(-.004,.006,f-edge):1,r=Math.hypot(x,(y-.400)*.8,z+.012)
   return front*(1-c.hairCrown*(1-step(.012+.03*c.hairCrown,.030+.045*c.hairCrown,r)))
+}
+
+/** Texture des mèches : huit motifs côte à côte, racine en haut. Couverture, tirage, hauteur, inclinaison du cheveu. */
+export function lockTexture(seed=5){
+  const W=128,H=1024,N=8,r=stream(seed),out=new Uint8Array(W*N*H*4),z=new Float32Array(W*N*H).fill(-1)
+  for(let q=0;q<out.length;q+=4){out[q+1]=out[q+2]=out[q+3]=128}
+  for(let n=0;n<N;n++){
+    const curly=n>4,many=curly?4:6+n%2,locks=Array.from({length:many},(_,i)=>({x:.5+((i+.5)/many-.5)*.64+(r()-.5)*.08,id:r(),h:r(),end:lerp(.70,1,r())})),count=curly?96:128
+    for(let i=0;i<count;i++){
+      const x0=.5+(r()+r()-1)*.44,lock=locks.reduce((b,l)=>Math.abs(l.x-x0)<Math.abs(b.x-x0)?l:b),end=lock.end*lerp(.80,1,r()**.6),h=(lock.h*.35+r()*.65)*(i<44?.78:1),id=clamp(lock.id*.30+r()*.70)
+      const a1=(r()-.5)*.05,f1=2+r()*3,p1=r()*TAU,a2=curly?.035+r()*.05:(r()-.5)*.018,f2=curly?14+r()*10:8+r()*8,p2=r()*TAU,wide=i<44?lerp(3.2,7.5,r()):lerp(1.3,2.8,r()),pull=lerp(.45,.92,r()),loose=r()<.12?2.6:1
+      const X=v=>{const e=v*v*(3-2*v);return x0+(lock.x-x0)*pull*e+(a1*Math.sin(f1*v*3+p1)*loose+a2*Math.sin(f2*v*3+p2))*Math.min(1,v*5)}
+      for(let y=0;y<H*end;y++){
+        const v=y/H,x=clamp(X(v),.045,.955)*W,dx=(X(v+.004)-X(v-.004))/.008,w=wide*.8*(1-.72*step(end-.22,end,v)),hh=h*.85+.15*(1-v)
+        for(let k=Math.floor(x-w);k<=x+w+1;k++){
+          if(k<1||k>W-2)continue
+          const c=clamp(w*.5+.6-Math.abs(k+.5-x));if(c<=0)continue
+          const q=y*W*N+n*W+k,o=q*4,round=1-.35*Math.min(1,Math.abs(k+.5-x)/w)
+          out[o]=Math.max(out[o],Math.round(255*(out[o]/255+c*(1-out[o]/255))))
+          if(hh*c>z[q]){z[q]=hh*c;out[o+1]=id*255;out[o+2]=hh*round*255;out[o+3]=clamp(.5+dx*.35)*255}
+        }
+      }
+    }
+  }
+  return {data:out,width:W*N,height:H}
 }
 
 export class Hair{
@@ -100,30 +125,31 @@ export class Hair{
     const {data:out,n:N}=this,d=this.face.data,K=POINTS-1,long=.012+c.hairLength**1.35*.50
     const curl=clamp(c.hairCurl,0,1.2),size=lerp(.6,1.5,c.hairCurlSize)
     // Des ondulations plates et larges aux boucles serrées.
-    const wave=curl<.02?0:lerp(.085,.013,Math.min(1,curl**.9))*size,amp=curl<.02?0:wave*lerp(.05,.24,step(0,.8,curl))
+    const wave=curl<.02?0:lerp(.085,.021,Math.min(1,curl**.9))*size,amp=curl<.02?0:wave*lerp(.05,.24,step(0,.8,curl))
     this.shape={wave,amp,long}
     const px=c.hairPart*.045,tie=c.hairTie|0,W=[px*.35,.404,-.018]
     // Nœud d'attache, posé sur l'arrière du crâne.
     const ta=lerp(-.55,1.02,c.hairTieHeight),T=[0,C[1]+.1*Math.sin(ta),C[2]-.1*Math.cos(ta)]
     for(let k=0;k<4;k++){const g=this.distance(...T)-.010;T[0]-=N[0]*g;T[1]-=N[1]*g;T[2]-=N[2]*g}
     const Tn=[0,Math.sin(ta)*.9,-Math.cos(ta)],tl=Math.hypot(...Tn);Tn[1]/=tl;Tn[2]/=tl
-    let count=0
-    for(const root of this.roots){
+    // Peu de mèches suffisent quand elles sont longues ; les plus hautes d'abord, elles masquent les autres.
+    let count=0;const chosen=this.roots.slice(0,Math.round(PARENTS*lerp(1,.62,step(.05,.30,long))*lerp(1,.62,step(.6,.95,curl)*step(.05,.12,long))*clamp(c.hairDensity,.1,1)*(this.share??1))).sort((a,b)=>b.r[0]-a.r[0])
+    for(const root of chosen){
       const [r0,r1,r2,r3,r4,r5]=root.r,{v,a,b}=root,w=[(1-a)*(1-b),a*(1-b),a*b,(1-a)*b]
       const p=[0,1,2].map(k=>w[0]*d[v[0]*4+k]+w[1]*d[v[1]*4+k]+w[2]*d[v[2]*4+k]+w[3]*d[v[3]*4+k])
-      if(r5>hairline(p,c))continue
+      if(r5>hairline(p,c)||p[1]<.359&&p[2]>.108)continue
       this.distance(...p);const n=[...N],x0=p[0],y0=p[1],z0=p[2],g=(r1+r2+r3)/1.5-1
       const top=step(.318,.372,y0),frontal=step(.045,.085,z0)*step(.335,.352,y0)
-      const bangs=c.hairFringe>0&&!tie&&z0>.050&&y0>.345&&Math.abs(x0)<.034+.012*step(.05,.1,z0)&&r4<.35+c.hairFringe
+      const bangs=c.hairFringe>0&&!tie&&z0>.050&&y0>.345&&Math.abs(x0)<.034+.012*step(.05,.1,z0)&&r4<.55+c.hairFringe
       const s=x0+g*.0026>px?1:-1,parted=c.hairPartAmt*step(-.035,.015,z0)*step(.33,.36,y0)
       let L=long*lerp(c.hairSides,1,top)
       if(!tie)L+=(1-c.hairLayers)*step(.05,.13,long)*(y0-.318)*1.25
       L=Math.max(.006,L*(1+.10*g))
-      if(bangs)L=Math.max(.02,Math.hypot(y0-.362,z0-.112)*1.08+.016+.044*c.hairFringe+.004*g)
+      if(bangs)L=Math.max(.02,Math.hypot(y0-.362,z0-.112)*1.10+.022+.046*c.hairFringe+.004*g)
       let reach=0
       if(tie){reach=Math.hypot(p[0]-T[0],p[1]-T[1],p[2]-T[2])*1.35;L=reach+long*(tie===2?.7:1)*lerp(.72,1,r0**(c.hairLayers+.2))}
       const D=[n[0],n[1],n[2]],ds=L/(K-1)
-      const layer=.0012+r0*.0055*(.4+c.hairDensity*.6)*step(.01,.07,L),puff=c.hairVolume*(tie?.35:1)*lerp(.6,1,top)*(1-.7*Math.max(0,c.hairBack)**2)
+      const layer=bangs?.0008+.0075*step(0,.07,Math.hypot(y0-.362,z0-.112))+.0006*r0:.0012+r0*.0055*(.4+c.hairDensity*.6)*step(.01,.07,L),puff=c.hairVolume*(tie?.35:1)*lerp(.6,1,top)*(1-.7*Math.max(0,c.hairBack)**2)
       const lift=bangs?0:c.hairLift*(1-(tie?1:0)),hold=lift*.93,phase=lerp(x0*38+z0*24+y0*30+r3*1.3,r3*TAU,step(.5,.85,curl)),ring=r0**.5
       let q=0,tail=-1;const o=this.offset(count)
       out[o]=p[0];out[o+1]=p[1];out[o+2]=p[2];out[o+3]=r0
@@ -131,7 +157,7 @@ export class Hair{
       for(let k=1;k<K;k++){
         q+=ds
         let cx,cy,cz,grav=(1-hold)*lerp(.5,1.25,step(.02,.16,L)),turn=1-Math.exp(-ds*lerp(95,62,step(.03,.2,L)))
-        const slick=Math.max(0,c.hairBack)**2*(1-parted),near=1-step(lerp(.03,.12,slick),lerp(.12,.22,slick),q)
+        const slick=Math.max(0,c.hairBack)**2*(1-parted),sweep=Math.max(slick,.6*parted*frontal),near=1-step(lerp(.03,.12,sweep),lerp(.12,.22,sweep),q)
         if(tie&&tail<0){
           const tx=T[0]-p[0],ty=T[1]-p[1],tz=T[2]-p[2],l=Math.hypot(tx,ty,tz)
           if(l<ds*1.1+.004)tail=q
@@ -142,7 +168,7 @@ export class Hair{
         else{
           // Peignage : depuis l'épi du sommet, de part et d'autre de la raie, puis vers l'arrière.
           let bx=p[0]-W[0],by=p[1]-W[1],bz=p[2]-W[2];const l=Math.hypot(bx,by,bz)||1;bx/=l;by/=l;bz/=l
-          const m=(1-parted)*(1-.9*slick);cx=bx*m+s*1.35*parted;cy=by*m*.6-.15*parted;cz=bz*m-.30*parted*frontal
+          const m=(1-parted)*(1-.9*slick);cx=bx*m+s*1.35*parted;cy=by*m*.6-.15*parted;cz=bz*m-1.25*parted*frontal
           cz-=c.hairBack*1.7*(frontal+.45*(1-frontal));cy+=c.hairBack*.25*frontal;grav*=1-.8*slick*near
           const o_=Math.max(0,cx*N[0]+cy*N[1]+cz*N[2]);cx=(cx-N[0]*o_)*near;cy=(cy-N[1]*o_)*near;cz=(cz-N[2]*o_)*near
         }
@@ -164,13 +190,15 @@ export class Hair{
           if(f<want){const g=want-f;p[0]+=N[0]*g;p[1]+=N[1]*g;p[2]+=N[2]*g;const t=D[0]*N[0]+D[1]*N[1]+D[2]*N[2];if(t<0){D[0]-=N[0]*t;D[1]-=N[1]*t;D[2]-=N[2]*t}}
           // Visage dégagé : les longueurs passent sur les côtés.
           if(!bangs&&!tie&&c.hairFace&&p[2]>.03&&p[1]<.352){
-            const edge=lerp(.012,.066,c.hairFace)*step(.03,.075,p[2])*step(.355,.335,p[1])+.004*r0,sx=Math.abs(p[0])>.006?Math.sign(p[0]):s
+            const edge=lerp(.012,.088,c.hairFace)*step(.03,.075,p[2])*step(.355,.335,p[1])+.004*r0,sx=Math.abs(p[0])>.006?Math.sign(p[0]):s
             if(Math.abs(p[0])<edge){const g=(edge-Math.abs(p[0]))*Math.min(1,ds*60);p[0]+=sx*g;D[0]+=sx*.25;p[2]-=g*.5}
           }
           if(tail>=0){const u=step(0,.05,q-tail),A=phase;const k=ring*.024*(.5+c.hairVolume)*ds/.05*(1-u);p[0]+=Math.cos(A)*k;p[1]+=Math.sin(A)*k}
         }
         const i=o+k*4;out[i]=p[0];out[i+1]=p[1];out[i+2]=p[2];out[i+3]=q
       }
+      // Le guide est lissé : ni cassure au contact du visage, ni tremblement hérité des collisions.
+      if(tie!==2)for(let pass=0;pass<6;pass++)for(let k=2;k<K-1;k++){const i=o+k*4;for(let e=0;e<3;e++)out[i+e]+=.5*((out[i+e-4]+out[i+e+4])*.5-out[i+e])}
       // Dernier texel : longueur, tirage, phase, part enfouie sous les autres mèches.
       const i=o+K*4;out[i]=L;out[i+1]=r1;out[i+2]=phase;out[i+3]=tie?1:r0;out[o+3]=0
       count++
