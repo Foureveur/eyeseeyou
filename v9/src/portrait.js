@@ -179,6 +179,20 @@ export function look(ctx,marks){
   return {skin:norm(skin),fore:norm(fore),lips:norm(lips),brow:norm(dark),chin:norm(chin),above:norm(lipUp),iris:irisAll.length>12?norm(middle(irisAll)):null,irisPx:eyes[0].rad,white,open:(eyes[0].open+eyes[1].open)/2}
 }
 
+/** Pilosité par zone : les poils assombrissent la peau et lui ajoutent du grain ; sur poil blanc, la peau perd sa couleur. */
+export function whiskers(ctx,marks){
+  const N=ctx.canvas.width,img=ctx.getImageData(0,0,N,N).data,F=Math.hypot((marks[10].x-marks[152].x)*N,(marks[10].y-marks[152].y)*N),mid=(a,b,t)=>[marks[a].x*N*(1-t)+marks[b].x*N*t,marks[a].y*N*(1-t)+marks[b].y*N*t]
+  const patch=list=>{const cols=[];let e=0,n=0;for(const [cx,cy] of list){const R=Math.max(3,F*.022);for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const X=Math.round(cx+x),Y=Math.round(cy+y);if(X<1||Y<1||X>N-3||Y>N-3)continue;const o=(Y*N+X)*4,g=q=>Math.log(16+img[q]*.3+img[q+1]*.59+img[q+2]*.11);cols.push([linear(img[o]),linear(img[o+1]),linear(img[o+2])]);const h=g(o+4)-g(o-4),v=g(o+N*4)-g(o-N*4);e+=h*h+v*v;n++}}const c=middle(cols);return {c,L:lum(c),sat:c[0]/Math.max(c[2],.004),e:e/n}}
+  const cheek=patch([[50,1],[280,1]].map(([i])=>[marks[i].x*N,marks[i].y*N])),zone={must:patch([mid(0,2,.42),mid(39,165,.5),mid(269,391,.5)]),chin:patch([mid(152,17,.35),mid(148,17,.4),mid(377,17,.4)]),soul:patch([mid(17,18,.8)]),jaw:patch([mid(172,57,.18),mid(397,287,.18),mid(58,57,.2),mid(288,287,.2)])}
+  const hairy=z=>{const dark=clamp((.74-z.L/cheek.L)*2.6),rough=clamp((z.e/Math.max(cheek.e,4e-5)-2)/7)*clamp(z.e*260),pale=clamp((cheek.sat/z.sat-1.35)*1.6);return {v:clamp(Math.max(dark*(.15+.85*rough),rough*clamp((.92-z.L/cheek.L)*3),pale*rough*clamp((z.e*1e3-8)/6))*1.15),pale:pale*(z.L/cheek.L>.22&&z.e>.008?1:0)}}
+  const out=Object.fromEntries(Object.entries(zone).map(([k,z])=>[k,hairy(z)]));out.raw=Object.fromEntries(Object.entries({...zone,cheek}).map(([k,z])=>[k,[+(z.L/cheek.L).toFixed(2),+(z.sat/cheek.sat).toFixed(2),+(z.e*1e3).toFixed(2)]]));return out
+}
+export function shaveBack(w){
+  const top=Math.max(w.must.v,w.chin.v,w.jaw.v),bristle=Math.max(w.raw.must[2],w.raw.chin[2]);if(top<.30||bristle<4||w.chin.v<.2&&w.must.v<.35)return {beardStyle:'rase'}
+  const v={beardStyle:'courte',beard:clamp(.35+top*.65),beardMous:clamp(w.must.v/top*1.1),beardChin:clamp(w.chin.v/top*1.1),beardSoul:clamp(w.soul.v/top*1.1),beardCheek:w.jaw.v/top<.35?0:clamp(w.jaw.v/top),beardLength:.05+.13*top,beardGrey:clamp(Math.max(w.must.pale,w.chin.pale))}
+  if(v.beardCheek<.1)v.beardNeck=.1;return v
+}
+
 /** La coupe, lue dans le masque des cheveux. Longueurs en hauteurs de visage (front → menton). */
 export function mane(ctx,marks,mask){
   const N=ctx.canvas.width,img=ctx.getImageData(0,0,N,N).data,P=i=>[marks[i].x*N,marks[i].y*N],top=P(10),chin=P(152),F=Math.hypot(top[0]-chin[0],top[1]-chin[1]),up=[(top[0]-chin[0])/F,(top[1]-chin[1])/F],right=[-up[1],up[0]]
@@ -206,8 +220,6 @@ const lookup=(x,xs,ys)=>{const up=xs[0]<xs.at(-1);if(up?x<=xs[0]:x>=xs[0])return
 export function colours(l){
   const real=c=>c.map((v,k)=>v*l.white[k]),q=real(l.skin),Lq=lum(q),melanin=.65*lookup(q[1]/q[0],[.76,.68,.62,.52,.43,.32],[0,.15,.35,.55,.68,.92])+.35*lookup(Lq,[.70,.60,.45,.30,.15],[0,.15,.5,.8,1])
   const v={melanin:+melanin.toFixed(3),lipColor:lookup(l.lips[1]/l.skin[1],[.80,.70,.48,.40],[.1,.4,.9,1.5]),paint:0,hairDye:0,hairGrey:0,hairRed:.05}
-  // Une barbe assombrit le menton et la moustache ; une simple ombre n'en touche qu'un.
-  const shade=Math.max(lum(real(l.chin)),lum(real(l.above)))/Lq;v.beard=clamp((.62-shade)*2.3,0,1);if(v.beard<.12)v.beard=0
   if(l.iris){const [r,g,b]=real(l.iris),rel=lum([r,g,b])/Lq;v.iris=b/r>1.1?1:g>r*.96&&g>b*1.12?3:b/r>.6&&rel>.12?2:rel<.05?5:rel<.12?4:0}
   v.opening=clamp(.55+(l.open-.83)*1.1,.3,.8);return v
 }
@@ -236,7 +248,7 @@ export async function read(source,face,identity){
   const reading=await reader()
   try{
     const [found,table]=await Promise.all([frame(source,reading),landmarks()]);if(!found)return null
-    const g=found.canvas.getContext('2d',{willReadFrequently:true}),f=fit(found,1,face,identity,table,{trust:3}),seen=look(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
-    return {...f,look:seen,hair,count:found.count,pixels:found.pixels,values:{...colours(seen),...haircut(hair),browThick:clamp(1.2+f.browThick*.3,.5,1.8),gender:0,person:f.person,...f.sculpt,browPath:f.browPath}}
+    const g=found.canvas.getContext('2d',{willReadFrequently:true}),f=fit(found,1,face,identity,table,{trust:3}),seen=look(g,found.marks),beard=whiskers(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
+    return {...f,look:seen,hair,beard,count:found.count,pixels:found.pixels,values:{...colours(seen),...haircut(hair),...shaveBack(beard),...(hair.color?{beardGrey:haircut(hair).hairGrey??0}:{}),browThick:clamp(1.2+f.browThick*.3,.5,1.8),gender:0,person:f.person,...f.sculpt,browPath:f.browPath}}
   }finally{reading.close()}
 }

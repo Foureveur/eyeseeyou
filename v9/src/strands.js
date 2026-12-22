@@ -26,12 +26,30 @@ export function browLine(b={},sx=1){
   const {browHeight:h=0,browTilt:a=0,browArch:c=0,browGap:g=0,browLong:l=0,browPath:p=[]}=b,o=sx>0?0:10
   return KNOTS.map(([x,y],i)=>{const t=i/4;return [x+3.5*g*(1-.45*t)+6*l*t*t+(p[o+i*2]??0),y+4*h+4*a*(t-.35)+4.5*c*(Math.sin(Math.PI*t**1.25)-.45)+(p[o+i*2+1]??0)]})
 }
+export const beardDefaults={beard:0,beardLength:.05,beardMous:1,beardChin:1,beardSoul:.8,beardCheek:1,beardNeck:.35,beardLine:.5,beardCurl:.3,beardTone:0,beardGrey:0}
+const cut=(label,v)=>({label,v:{...beardDefaults,...v}})
+export const beardStyles={
+  rase:cut('Rasé',{}),ombre:cut('Trois jours',{beard:.7,beardLength:.07}),courte:cut('Courte',{beard:.9,beardLength:.16}),pleine:cut('Pleine',{beard:1,beardLength:.34}),longue:cut('Longue',{beard:1,beardLength:.85,beardCurl:.5}),
+  bouc:cut('Bouc',{beard:1,beardLength:.2,beardCheek:0,beardNeck:.1}),moustache:cut('Moustache',{beard:1,beardLength:.32,beardChin:0,beardSoul:0,beardCheek:0,beardNeck:0}),collier:cut('Collier',{beard:1,beardLength:.18,beardMous:0,beardSoul:.2})
+}
+const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},neckMask=p=>{const y=p[1]*1e3;return p[2]>.03?sm(150,172,y)*(1-sm(186,196,y))*(1-sm(48,64,Math.abs(p[0]*1e3)))*.8:0}
+/** Part de poils et longueur relative en un point (mm). Le shader de peau a la même formule. */
+export function beardZones(b){
+  const c={...beardDefaults,...b}
+  return (x,y)=>{
+    const a=Math.abs(x),must=sm(236,240,y)*(1-sm(26,33,a)),soul=(1-sm(5,10,a))*sm(212,217,y)*(1-sm(232,236,y)),side=1-sm(33,41,a+(y-215)*.10),neck=1-sm(178,190,y),line=228+26*c.beardLine-.35*(60-a)
+    const cheek=(1-side)*(1-sm(line-3,line+5,y)),chin=side*(1-must)*(1-soul)*(1-sm(5,9,Math.max(0,y-214))*(1-sm(14,21,a)))
+    const w=(1-neck)*(must*c.beardMous+soul*c.beardSoul+chin*c.beardChin+cheek*(1-must)*c.beardCheek)+neck*c.beardNeck*Math.max(c.beardChin,c.beardCheek)
+    return [Math.min(1,w)*Math.min(1,c.beard*1.15),must*.6+(1-must)*(.55+.45*side*(1-neck))*(1-.75*neck)]
+  }
+}
 export function grow(face,seed=9){
   // Le neutre de référence est gardé : les sourcils se replantent quand leur tracé change.
   const r=stream(seed),{quads,masks,partFace}=face,data=face.data.slice()
   const F=quads.length/4,P=v=>[data[v*4],data[v*4+1],data[v*4+2]],M=(v,k)=>masks[v*16+k]/255
   // Tirage proportionnel à l'aire et à la densité.
-  function scatter(count,density,make){
+  const scatter=(...a)=>scatterWith(r,...a)
+  function scatterWith(r,count,density,make){
     const cum=new Float64Array(F);let sum=0
     for(let f=0;f<F;f++){
       if(!partFace[f]){
@@ -59,10 +77,18 @@ export function grow(face,seed=9){
     const d=norm(mad(mad(away,swirl,.35+r(-.25,.25)),n,.75+r(-.15,.3)))
     s.add(tri,u,v,lerp(.0025,.0062,M(tri[0],7))*r(.7,1.15),r(.00008,.00012),d,mad([0,0,0],n,-.45),r())
   }).done(2,0)
-  const beard=scatter(9000,v=>M(v,8)**1.5,(s,tri,u,v,p,n)=>{
-    const d=norm(mad(flat([p[0]*3,-1,.1],n),n,.8+r(-.2,.2)))
-    s.add(tri,u,v,r(.0006,.0019),r(.00006,.0001),mad(d,[r(-.3,.3),r(-.3,.3),0],1),[0,0,0],r())
-  }).done(2,1)
+  // Barbe : replantée quand la coupe change, comme les sourcils. Chaque zone a sa densité et sa longueur.
+  const growBeard=(b={})=>{
+    const z=beardZones(b),size=b.beardLength??.03,curl=b.beardCurl??.3,long=.0007+.062*size**1.6,rb=stream(seed+31)
+    return scatterWith(rb,30000,(v,p)=>{const m=Math.max(M(v,8),neckMask(p));return m>.02&&M(v,3)<.35&&M(v,11)<.2?m**.8:0},(s,tri,u,v,p,n)=>{
+      const [w,share]=z(p[0]*1e3,p[1]*1e3,p[2]*1e3);if(rb()>w)return
+      const wild=curl*(.25+.75*Math.min(1,size*3)),side=Math.sign(p[0])||1,must=p[1]>.2375&&Math.abs(p[0])<.03
+      const L=long*share*(.62+.55*rb())*(must?Math.min(1,.013/(long*share)):1),lay=Math.min(1,L/.006)
+      const down=flat(must?[side*(1.1+Math.abs(p[0])*20),-.75,.1]:[p[0]*(3+4*lay),-1,.1],n),clump=Math.sin(p[0]*900+p[1]*340)*.22*lay
+      const d=norm(mad(mad(down,cross(n,down),clump+rb(-.22,.22)*(1+wild)),n,.85-.35*lay+rb(-.2,.2))),g=[rb(-.5,.5)*wild-(must?0:p[0]*3*lay),-.55*lay+rb(-.4,.4)*wild,rb(-.4,.4)*wild+(must?.0:.12*lay)]
+      s.add(tri,u,v,L,rb(.00009,.00015),mad(d,[rb(-.2,.2),rb(-.2,.2),0],1),g,rb())
+    }).done(6,1)
+  }
   const vellus=scatter(12000,(v,p)=>p[2]>.02&&p[1]>.18?(1-M(v,3))*(1-M(v,4))*(1-M(v,9)*.9)*(1-M(v,7))*(1-M(v,11)):0,(s,tri,u,v,p,n)=>{
     const d=norm(mad(flat([p[0]*8,-1,-.2],n),n,.55+r(-.2,.4)))
     s.add(tri,u,v,r(.0009,.0026),r(.000014,.000024),mad(d,[r(-.3,.3),r(-.3,.3),0],1),mad([0,0,0],n,-.4),r())
@@ -160,5 +186,5 @@ export function grow(face,seed=9){
       }
     }
   }
-  return {growBrow,scalp,beard,vellus,brow:growBrow(),lash:upper.done(10,4),lower:lower.done(8,4)}
+  return {growBrow,growBeard,scalp,beard:growBeard(),vellus,brow:growBrow(),lash:upper.done(10,4),lower:lower.done(8,4)}
 }

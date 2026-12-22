@@ -206,7 +206,7 @@ const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,head
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
         const strands_=(k,s,cast)=>{
           const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)return
-          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,casting:cast,R:c.eyes[0].R,socketL:c.eyes[0].center,socketR:c.eyes[1].center,follow:[0,0,0,0],turn:[0,0],...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
+          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,casting:cast,R:c.eyes[0].R,socketL:c.eyes[0].center,socketR:c.eyes[1].center,follow:[0,0,0,0],turn:[0,0],grey:0,...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
         }
         if(L.keyDir[2]>.1)for(const [k,type] of [['brow',1],['lash',2]])if(c.hair[k])strands_(k,c.hair[k],type)
         for(const [k,s] of Object.entries(c.hair))strands_(k,s,0)
