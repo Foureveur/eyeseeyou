@@ -1,24 +1,48 @@
 // Visage depuis une photo. Tout se passe dans la page : la photo est lue, mesurée, puis oubliée.
 // 1. MediaPipe pose 468 repères. 2. On cherche la caméra, la morphologie (espace GNM + réglages de
 // l'atelier) et l'expression qui expliquent le mieux ces repères. 3. L'expression est jetée, le visage reste.
+import {hairStyles} from './hair.js'
 import {sculptor,sculptKeys} from './sculpt.js'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),url=p=>new URL(p,import.meta.url).href
-const files={bundle:'../assets/vision/vision_bundle.js',loader:'../assets/vision/wasm/vision_wasm_internal.js',wasm:'../assets/vision/wasm/vision_wasm_internal.wasm',model:'../assets/vision/face_landmarker.bin'}
+const files={bundle:'../assets/vision/vision_bundle.js',loader:'../assets/vision/wasm/vision_wasm_internal.js',wasm:'../assets/vision/wasm/vision_wasm_internal.wasm',model:'../assets/vision/face_landmarker.bin',hair:'../assets/vision/hair_segmenter.bin'}
 
-/** Repères et mesures d'expression d'une image. Rend null s'il n'y a pas de visage. */
-export function detect(source){
-  return new Promise((ok,no)=>{
-    const w=new Worker(url('./tracking/worker.js')),end=(f,v)=>{clearTimeout(timer);w.terminate();f(v)},timer=setTimeout(()=>end(no,Error('L’analyse met trop de temps. Réessaie.')),60000)
-    w.onerror=()=>end(no,Error('L’analyse n’a pas pu se charger.'))
-    w.onmessage=async({data})=>{
-      if(data.error)return end(no,Error('L’analyse de la photo a échoué.'))
-      if(data.ready){const frame=await createImageBitmap(source);w.postMessage({frame},[frame]);return}
-      const all=data.result.faceLandmarks??[],size=m=>Math.max(...m.map(p=>p.y))-Math.min(...m.map(p=>p.y))
-      let k=0;all.forEach((m,i)=>{if(size(m)>size(all[k]))k=i})
-      end(ok,all.length?{marks:all[k],scores:Object.fromEntries((data.result.faceBlendshapes?.[k]?.categories??[]).map(q=>[q.categoryName,q.score])),count:all.length}:null)
-    }
-    w.postMessage({mode:'IMAGE',files:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,url(v)]))})
+/** Le détecteur, ouvert le temps d'une photo. */
+export async function reader(){
+  try{return await launch(url('./tracking/worker.js'))}
+  catch(e){
+    // Certains cadres refusent un worker chargé par adresse : le même fichier, passé en mémoire.
+    console.warn('Photo, second essai',e);const own=URL.createObjectURL(new Blob([await (await fetch(url('./tracking/worker.js'))).text()],{type:'text/javascript'}))
+    try{return await launch(own)}finally{URL.revokeObjectURL(own)}
+  }
+}
+async function launch(address){
+  const w=new Worker(address);let wait=null
+  const ask=(m,t=[])=>new Promise((ok,no)=>{
+    const timer=setTimeout(()=>no(Error('L’analyse met trop de temps. Réessaie.')),60000);wait={ok:v=>{clearTimeout(timer);ok(v)},no:e=>{clearTimeout(timer);no(e)}};w.postMessage(m,t)
   })
+  w.onerror=()=>wait?.no(Error('L’analyse n’a pas pu se charger.'));w.onmessage=({data})=>{if(data.error){console.warn('Photo',data.error);wait?.no(Error('L’analyse de la photo a échoué.'))}else wait?.ok(data)}
+  try{await ask({mode:'IMAGE',files:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,url(v)]))})}catch(e){w.terminate();throw e}
+  const face=async source=>{
+    const frame=await createImageBitmap(source),{result}=await ask({frame},[frame]),all=result.faceLandmarks??[],size=m=>Math.max(...m.map(p=>p.y))-Math.min(...m.map(p=>p.y))
+    let k=0;all.forEach((m,i)=>{if(size(m)>size(all[k]))k=i})
+    return all.length?{marks:all[k],scores:Object.fromEntries((result.faceBlendshapes?.[k]?.categories??[]).map(q=>[q.categoryName,q.score])),count:all.length}:null
+  }
+  const hair=async source=>{const frame=await createImageBitmap(source);return (await ask({frame,want:'hair'},[frame])).mask}
+  return {face,hair,close:()=>w.terminate()}
+}
+/** Cherche le visage partout dans l'image, même petit ou plein cadre, puis recadre toujours de la même façon. */
+export async function frame(source,read){
+  const W=source.naturalWidth||source.videoWidth||source.width,H=source.naturalHeight||source.videoHeight||source.height
+  const cut=(x,y,s,n)=>{const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#777';g.fillRect(0,0,n,n);g.imageSmoothingQuality='high';g.drawImage(source,(-x)*n/s,(-y)*n/s,W*n/s,H*n/s);return c}
+  const L=Math.max(W,H),tries=[[(W-L)/2,(H-L)/2,L],[(W-L*1.6)/2,(H-L*1.6)/2,L*1.6]]
+  for(const k of [.5,.3]){const s=L*k;for(let y=0;y<=H-s*.5;y+=s*.6)for(let x=0;x<=W-s*.5;x+=s*.6)tries.push([x,y,s])}
+  for(const [x,y,s] of tries){
+    const got=await read.face(cut(x,y,s,512));if(!got)continue
+    const p=got.marks.slice(0,468),xs=p.map(q=>x+q.x*s),ys=p.map(q=>y+q.y*s),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),S=Math.max(x1-x0,y1-y0)*2.3
+    const c=cut((x0+x1)/2-S/2,(y0+y1)/2-S*.54,S,1024),fine=await read.face(c)
+    if(fine)return {canvas:c,...fine,pixels:(y1-y0)}
+  }
+  return null
 }
 
 const brows={r:[[107,55],[66,65],[105,52],[63,53],[70,46]],l:[[336,285],[296,295],[334,282],[293,283],[300,276]]}
@@ -155,23 +179,64 @@ export function look(ctx,marks){
   return {skin:norm(skin),fore:norm(fore),lips:norm(lips),brow:norm(dark),chin:norm(chin),above:norm(lipUp),iris:irisAll.length>12?norm(middle(irisAll)):null,irisPx:eyes[0].rad,white,open:(eyes[0].open+eyes[1].open)/2}
 }
 
+/** La coupe, lue dans le masque des cheveux. Longueurs en hauteurs de visage (front → menton). */
+export function mane(ctx,marks,mask){
+  const N=ctx.canvas.width,img=ctx.getImageData(0,0,N,N).data,P=i=>[marks[i].x*N,marks[i].y*N],top=P(10),chin=P(152),F=Math.hypot(top[0]-chin[0],top[1]-chin[1]),up=[(top[0]-chin[0])/F,(top[1]-chin[1])/F],right=[-up[1],up[0]]
+  // Repère du visage : u vers la droite, v vers le haut, origine au menton.
+  const pos=(u,v)=>[chin[0]+(right[0]*u+up[0]*v)*F,chin[1]+(right[1]*u+up[1]*v)*F],hair=(u,v)=>{const [x,y]=pos(u,v);return x>=0&&y>=0&&x<N&&y<N&&mask.data[Math.floor(y*mask.height/N)*mask.width+Math.floor(x*mask.width/N)]>0}
+  const half=i=>{const [x,y]=P(i);return Math.abs((x-chin[0])*right[0]+(y-chin[1])*right[1])/F},wide=(half(234)+half(454))/2
+  let crown=0,area=0;for(let v=.7;v<2;v+=.01){let n=0;for(let u=-.35;u<=.35;u+=.05)n+=hair(u,v);area+=n;if(n>3)crown=v}
+  const sides=[-1,1].map(s=>{let low=2,thick=0,rows=0;for(let v=1;v>-.9;v-=.02){let n=0;for(let u=wide*.72;u<1.3;u+=.02)n+=hair(s*u,v);if(n>2)low=v;if(v<.85&&v>.6){thick+=n*.02;rows++}}return {low,thick:thick/rows}})
+  let fr=0,ft=0;for(let v=.80;v<.96;v+=.02)for(let u=-.24;u<=.24;u+=.04){ft++;fr+=hair(u,v)}
+  // Couleur médiane et désordre des mèches : cohérence des orientations dans de petites fenêtres.
+  const cols=[];let co=0,cn=0,energy=0;const g=(x,y)=>{const o=(y*N+x)*4;return Math.log(12+img[o]*.3+img[o+1]*.59+img[o+2]*.11)},R=Math.max(3,Math.round(F*.02))
+  for(let v=-.6;v<1.8;v+=.035)for(let u=-1.1;u<=1.1;u+=.035){
+    if(!hair(u,v)||!hair(u+.04,v)||!hair(u-.04,v)||!hair(u,v+.04)||!hair(u,v-.04))continue
+    const [x,y]=pos(u,v).map(Math.round);if(x<R+2||y<R+2||x>N-R-3||y>N-R-3)continue
+    const o=(y*N+x)*4;cols.push([linear(img[o]),linear(img[o+1]),linear(img[o+2])]);let xx=0,yy=0,xy=0
+    for(let b=-R;b<=R;b+=1)for(let a=-R;a<=R;a+=1){const gx=g(x+a+1,y+b)-g(x+a-1,y+b),gy=g(x+a,y+b+1)-g(x+a,y+b-1);xx+=gx*gx;yy+=gy*gy;xy+=gx*gy}
+    const e=xx+yy;if(e>1e-3){co+=Math.hypot(xx-yy,2*xy)/e;cn++;energy+=e/(2*R+1)**2}
+  }
+  return {crown:Math.max(0,crown-1),low:Math.min(sides[0].low,sides[1].low),lows:sides.map(s=>s.low),side:(sides[0].thick+sides[1].thick)/2,fringe:fr/ft,color:cols.length>20?middle(cols):null,order:cn?co/cn:1,energy:cn?energy/cn:0,area,wide}
+}
+
 // Tables relevées sur nos propres rendus : même mesure, réglage connu.
 const lookup=(x,xs,ys)=>{const up=xs[0]<xs.at(-1);if(up?x<=xs[0]:x>=xs[0])return ys[0];for(let i=1;i<xs.length;i++)if(up?x<=xs[i]:x>=xs[i])return ys[i-1]+(ys[i]-ys[i-1])*(x-xs[i-1])/(xs[i]-xs[i-1]);return ys.at(-1)}
-const irisTable=[[.77,.36,.62],[1.29,1.45,.60],[.98,.82,.60],[1.03,.45,.58],[.48,.22,.36],[.44,.26,.15]]
+/** Couleurs lues telles que la photo les montre : le blanc de l'œil, trop petit et souvent à l'ombre, ne sert plus de référence. */
 export function colours(l){
-  const m=[0,.25,.5,.75,1],q=l.skin,melanin=.3*lookup(q[1],[1.41,1.28,1.03,.72,.36],m)+.4*lookup(q[1]/q[0],[.85,.81,.725,.59,.52],m)+.3*lookup(q[2]/q[0],[.74,.665,.52,.35,.33],m)
-  const v={melanin:+melanin.toFixed(3),lipColor:lookup(l.lips[1]/q[1],[.80,.70,.48,.40],[.1,.4,.9,1.5]),paint:0,hairTone:clamp(1-1.7*lum(l.brow),.05,1),hairDye:0,hairGrey:0}
-  const shade=Math.min(lum(l.chin),lum(l.above))/lum(q);v.beard=clamp((.72-shade)*2.2,0,1)
-  if(l.iris){const [r,g,b]=l.iris,score=irisTable.map(([a,c,y])=>Math.hypot(Math.log(g/r/a),.6*Math.log(b/r/c),.3*Math.log(lum(l.iris)/y)));v.iris=score.indexOf(Math.min(...score))}
+  const real=c=>c.map((v,k)=>v*l.white[k]),q=real(l.skin),Lq=lum(q),melanin=.65*lookup(q[1]/q[0],[.76,.68,.62,.52,.43,.32],[0,.15,.35,.55,.68,.92])+.35*lookup(Lq,[.70,.60,.45,.30,.15],[0,.15,.5,.8,1])
+  const v={melanin:+melanin.toFixed(3),lipColor:lookup(l.lips[1]/l.skin[1],[.80,.70,.48,.40],[.1,.4,.9,1.5]),paint:0,hairDye:0,hairGrey:0,hairRed:.05}
+  // Une barbe assombrit le menton et la moustache ; une simple ombre n'en touche qu'un.
+  const shade=Math.max(lum(real(l.chin)),lum(real(l.above)))/Lq;v.beard=clamp((.62-shade)*2.3,0,1);if(v.beard<.12)v.beard=0
+  if(l.iris){const [r,g,b]=real(l.iris),rel=lum([r,g,b])/Lq;v.iris=b/r>1.1?1:g>r*.96&&g>b*1.12?3:b/r>.6&&rel>.12?2:rel<.05?5:rel<.12?4:0}
   v.opening=clamp(.55+(l.open-.83)*1.1,.3,.8);return v
+}
+const metres=m=>clamp((m/.5)**(1/1.35),.04,1)
+/** Mesures de la chevelure → coupe la plus proche de l'atelier, puis ses curseurs. */
+export function haircut(z){
+  const v={},[a,b]=z.lows,low=Math.abs(a-b)>.45?Math.max(a,b):Math.min(a,b)
+  if(z.area<70||z.crown<.12)return {hairStyle:'rase',scalp:z.area<25?.1:.8}
+  const curly=clamp((.50-z.order)*3)*clamp((z.energy-.02)*40),pick=n=>Object.assign(v,hairStyles[n].v,{hairStyle:n})
+  if(low>.55){
+    if(curly>.5){pick('afro');v.hairSides=z.side>.10?.9:.22;v.hairLength=clamp(.10+(z.crown-.34)*.55,.06,.45)}
+    else{pick(z.crown>.47?'brosse':'court');v.hairLength=clamp(.10+(z.crown-.34)*.5,.06,.24)}
+  }else{
+    const n=curly>.45?'boucle':z.order<.58?'ondule':low>.3?(z.fringe>.15?'frange':'carre'):'long';pick(n);v.hairLength=metres((1.16-low)*.19);v.hairVolume=clamp(.25+(z.side-.10)*2,.2,1)
+  }
+  if(z.fringe>.15)v.hairFringe=Math.max(v.hairFringe??0,clamp(z.fringe*2.2,.4,.85))
+  if(z.color){
+    const [r,g,b]=z.color,L=Math.log(Math.max(.004,lum(z.color)));v.hairTone=lookup(L,[.50,.31,.124,.05,.02,.007].map(Math.log),[0,.2,.42,.68,.93,1])
+    v.hairRed=clamp((r/Math.max(g,.002)-1.65)*.9);if(L>Math.log(.10)&&r/Math.max(b,.002)<1.45){v.hairGrey=.85;v.hairTone=.7}
+  }
+  return v
 }
 
 /** Photo → réglages de l'atelier. */
 export async function read(source,face,identity){
-  const W=source.naturalWidth||source.videoWidth||source.width,H=source.naturalHeight||source.videoHeight||source.height,k=Math.min(1,1280/Math.max(W,H))
-  const cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);cv.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0,cv.width,cv.height)
-  const [found,table]=await Promise.all([detect(cv),landmarks()]);if(!found)return null
-  const f=fit(found,cv.width/cv.height,face,identity,table)
-  const seen=look(cv.getContext('2d'),found.marks)
-  return {...f,look:seen,count:found.count,values:{...colours(seen),browThick:clamp(1.2+f.browThick*.3,.5,1.8),gender:0,person:f.person,...f.sculpt,browPath:f.browPath}}
+  const reading=await reader()
+  try{
+    const [found,table]=await Promise.all([frame(source,reading),landmarks()]);if(!found)return null
+    const g=found.canvas.getContext('2d',{willReadFrequently:true}),f=fit(found,1,face,identity,table,{trust:3}),seen=look(g,found.marks),hair=mane(g,found.marks,await reading.hair(found.canvas))
+    return {...f,look:seen,hair,count:found.count,pixels:found.pixels,values:{...colours(seen),...haircut(hair),browThick:clamp(1.2+f.browThick*.3,.5,1.8),gender:0,person:f.person,...f.sculpt,browPath:f.browPath}}
+  }finally{reading.close()}
 }

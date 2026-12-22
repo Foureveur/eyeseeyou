@@ -66,7 +66,7 @@ export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
-uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;uniform vec4 scalpTint;in vec3 Q;
+uniform vec3 tone,canthusL,canthusR;uniform vec3 socketL,socketR;uniform float grainGain,socketGain,redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;uniform vec4 scalpTint;in vec3 Q;
 // Même formule que hairline() dans hair.js.
 float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
 // Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
@@ -100,6 +100,13 @@ float through(vec3 p,vec3 n){
   return A/(A+2.2*q+2e-6)*clamp(dot(n,to/sqrt(q+1e-9))*.55+.45,0.,1.);
 }
 vec2 dhx,dhy;
+// Grain de la V8 : la même photo de peau donne le pigment, le micro-relief et la rugosité, à sa vraie taille (39 mm).
+const vec3 skinMean=vec3(.644,.272,.136);
+void dermis(vec2 uv,float w,inout vec3 tex,inout vec2 slope){
+  if(w<.004)return;vec2 dx=dFdx(uv),dy=dFdy(uv);vec2 px=vec2(length(dx),length(dy))*39.,k=max(vec2(.036),px)/max(px,vec2(1e-5));vec2 u=dx*k.x,v=dy*k.y;
+  tex+=w*textureGrad(mottle,uv,dx,dy).rgb;
+  slope+=w*vec2(sqrt(textureGrad(mottle,uv+u,dx,dy).g)-sqrt(textureGrad(mottle,uv-u,dx,dy).g),sqrt(textureGrad(mottle,uv+v,dx,dy).g)-sqrt(textureGrad(mottle,uv-v,dx,dy).g))/k;
+}
 vec3 bump(vec3 n,vec3 g){return normalize(n-g+n*dot(n,g));}
 float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
 float V_(float nl,float nv,float a){return .5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5);}
@@ -110,7 +117,7 @@ void main(){
   vec3 px=dFdx(P),py=dFdy(P);vec2 ux=dFdx(st),uy=dFdy(st);
   vec3 r1=cross(py,n0),r2=cross(n0,px);float det=dot(px,r1);float s=sign(det);det=max(abs(det),1e-14);
   float uvd=ux.x*uy.y-uy.x*ux.y;
-  vec3 g=vec3(0);float cav=0.,mot=.5,pig=.5,crease=0.,even=1.;
+  vec3 g=vec3(0),derm=vec3(0);vec2 dslope=vec2(0);float cav=0.,mot=.5,pig=.5,crease=0.,even=1.;
   if(part<.5&&wet<.9){
     float e=1./2048.;
     float squeeze=clamp(-strain*4.2,0.,1.);
@@ -132,7 +139,8 @@ void main(){
     relax*=even;
     dh+=((gd1*.000075+gd2*.000036)*mix(1.,.42,orb)-gp1*.00017*pore)*poreGain*relax*(1.-lips*.45)*(1.-.6*tip);
     float fade=1.-hair*.7;dh*=fade;
-    vec2 dxy=vec2(dot(dh,ux),dot(dh,uy));
+    float own=(1.-smoothstep(.02,.75,orb))*smoothstep(.0,.6,even);dermis(st*12.,own,derm,dslope);dermis(vec2(Q.x,-Q.y)*25.64+vec2(.13,.07),1.-own,derm,dslope);
+    vec2 dxy=vec2(dot(dh,ux),dot(dh,uy))+dslope*.000050*grainGain*fade*(1.-lips)*mix(.8,1.25,age);
     g=s*(dxy.x*r1+dxy.y*r2)/det;float gl=length(g);g*=min(1.,1.1/max(gl,1e-5));
     cav=clamp(d1.g*pore*.9+(1.-d1.r)*.28+crease*.8,0.,1.);
     mot=mix(d1.b,d2.b,.5);
@@ -149,10 +157,15 @@ void main(){
   vec3 n=bump(n0,g*1.25),nd=bump(n0,g*.8);
   if(dot(n0,V)<0.)n0=-n0;
 
+  // Creux de l'orbite : sous l'arcade et contre le nez, la peau ne voit presque plus la lumière (V8 « socketShade »).
+  float hollow=0.;if(part<.5&&Q.z>.03){float sd=Q.x>0.?1.:-1.;vec2 k=(Q.xy-(sd>0.?socketL:socketR).xy)*vec2(sd,1.)*1000.;
+    hollow=exp(-pow((k.y-12.5-.012*k.x*k.x*step(0.,-k.x)+.010*k.x*k.x*step(0.,k.x))/5.2,2.)-pow((k.x+3.)/17.,2.))+.75*exp(-pow((k.x+18.5)/5.2,2.)-pow((k.y-5.)/8.5,2.))+.30*exp(-pow((k.y+13.-.02*k.x*k.x)/3.6,2.)-pow((k.x+7.)/11.,2.));}
+  vec3 socket=exp(-hollow*socketGain*vec3(1.15,1.38,1.46));
   // Pigments : mélanine (tone), hémoglobine (rougeurs, lèvres, afflux), taches.
   vec3 alb=tone;
   vec3 photo=texture(mottle,st*3.1).rgb/vec3(.655,.315,.160),close=texture(mottle,st.yx*8.7).rgb/vec3(.655,.315,.160);
-  alb*=mix(vec3(1),mix(vec3(dot(photo,vec3(.333))),photo,.45)*pow(mix(vec3(dot(close,vec3(.333))),close,.4),vec3(.8)),.8*(1.-lips*.6)*mix(.45,1.08,age)*mix(.35,1.,even));
+  alb*=mix(vec3(1),mix(vec3(dot(photo,vec3(.333))),photo,.45)*pow(mix(vec3(dot(close,vec3(.333))),close,.4),vec3(.8)),.8*(1.-lips*.6)*mix(.45,1.08,age)*mix(.6,.35,orb));
+  if(derm.g>0.){vec3 d=clamp(derm/skinMean,.25,2.2);float dl=dot(d,vec3(.35,.5,.15));alb*=mix(vec3(1),mix(vec3(dl),d,vec3(.75,.75,.35))*mix(1.,dl,.35),min(1.,grainGain)*(1.-lips*.85));}
   float blood=redness*(red*.85+(mot-.5)*.5)+flush*(red+.25*ear)+clamp(-strain,0.,.4)*.25-clamp(strain,0.,.4)*.35;
   alb*=pow(vec3(1.02,.60,.56),vec3(clamp(blood,-.25,1.4)));
   alb*=mix(vec3(1),vec3(.90,.80,.84),orb*mix(.22,.95,age));
@@ -205,7 +218,7 @@ void main(){
     else{alb=mix(enamel,gums,gum);rough=mix(.17,.30,gum);f0=mix(.052,.035,gum);mask=mix(.45,1.,gum);}
     rough=mix(rough,.14,clamp(oral.z-.6,0.,1.)*.7);
   }else if(wet>.02){
-    float w=smoothstep(.15,.95,wet);alb=mix(alb,mix(vec3(.60,.27,.23),tone*vec3(.9,.55,.5),.35),w*.85);rough=mix(rough,.17,w);f0=mix(f0,.035,w);n=normalize(mix(n,n0,w*.7));
+    float w=smoothstep(.15,.95,wet);alb=mix(alb,mix(vec3(.50,.27,.235),tone*vec3(.86,.62,.57),.55)*mix(vec3(.40,.56,.60),vec3(1.),smoothstep(-.55,.25,n0.y)),w*.80);rough=mix(rough,.17,w);f0=mix(f0,.035,w);n=normalize(mix(n,n0,w*.7));
   }
   rough=mix(rough,mix(.48,.25,clamp(lipMat.z+.45*(1.-smoothstep(.2,.95,a0.x)),0.,1.))+(.10+.14*lipWear)*(patchy-.5)+.10*lipWear+.22*dry.x+.14*lipWear*(tint-.5),lips);
   alb*=1.-nostril*.72;
@@ -220,7 +233,7 @@ void main(){
   float cave=(1.-.9*ear*(1.-smoothstep(.45,.95,ao)))*veil;dif+=rimColor*cave*clamp((dot(nd,rimDir)+.1)/1.1,0.,1.)*mix(ao,1.,.3);
   vec3 bounce=vec3(1.,.72,.62);
   // Occlusion colorée : la lumière qui rebondit dans un creux de peau en ressort rouge.
-  vec3 aoc=ao/(1.-(1.-ao)*vec3(.50,.33,.27)*(1.-.45*orb)+1e-4*bounce);aoc=pow(aoc,vec3(1.12));
+  vec3 aoc=ao/(1.-(1.-ao)*vec3(.50,.33,.27)*(1.-.45*orb)*(1.-.75*smoothstep(.05,.6,wet)*(1.-step(.5,part)))+1e-4*bounce);aoc=pow(aoc,vec3(1.12));
   dif+=ambient*mix(.35,1.2,n.y*.5+.5)*2.4*aoc;
   // Transmission des tissus fins : oreilles, ailes du nez, paupières.
   float back=clamp(dot(-n0,L)*.75+.25,0.,1.)*sh+.0;
@@ -242,7 +255,7 @@ void main(){
   float Fe=f0+(max(1.-rough,f0)-f0)*pow(1.-nv,5.);
   sp+=studio(reflect(-V,n),rough,0.)*Fe*so*mix(.8,1.25,oil)*mix(.25,1.,veil);
   if(wet>.02&&part<.5)sp+=studio(reflect(-V,n),.12,.4)*.035*smoothstep(.3,.95,wet)*ao;
-  dif*=1.-.85*nostril;
+  dif*=1.-.85*nostril;dif*=socket;sp*=mix(vec3(1),socket,.8);
   // Film de salive : un second reflet net, posé sur la normale lisse.
   if(part>.5||wet>.5){dif+=keyColor*vec3(.075,.030,.026)*smoothstep(0.,.0004,mouthS.x*mouthS.y*3.)*sqrt(ao);float film=.045*oral.z;vec3 hs=normalize(L+V);sp+=studio(reflect(-V,normalize(mix(n,n0,.35))),part>2.5||part<.5?.30:part>1.4?.34:.24,.35)*film*(1.+4.*pow(1.-nv,4.))*ao*1.3;sp+=keyColor*sh*D(max(dot(normalize(mix(n,n0,.5)),hs),0.),.055)*film*.10*nls;dif*=mix(.35,1.,smoothstep(0.,.25,ao));sp*=smoothstep(0.,.12,ao);}
   else if(lips>.02&&lipMat.z>.3){float film=.035*(lipMat.z-.3)*lips;sp+=studio(reflect(-V,normalize(mix(n,n0,.45))),.10,.8)*film*(1.+5.*pow(1.-nv,4.))*mix(sh,1.,.35)*so;}
@@ -370,7 +383,7 @@ void main(){
   vec3 lo=normalize(o);vec2 ang=vec2(atan(lo.x,max(-.87,lo.z)),asin(clamp(lo.y,-1.,1.))),vuv=.5+ang*vec2(.19*side,.28)+side*vec2(.014,.064);
   float exterior=smoothstep(.85,1.29,rim),blush=smoothstep(.34,1.,abs(t));
   float ves=mix(texture(veinsMap,vuv).r,textureLod(veinsMap,vuv,1.6).r,.3),vas=saturate1(white.x*ves*exterior*(.52+1.13*blush));
-  vec3 scl=mix(vec3(.560,.540,.536),vec3(.58,.375,.335),blush*.92);scl*=mix(vec3(1.),vec3(.85,.25,.19),vas);
+  vec3 scl=mix(vec3(.560,.566,.600),vec3(.59,.430,.405),blush*.80);scl*=mix(vec3(1.),vec3(.85,.25,.19),vas);
   scl*=white.y*vec3(1.+.25*white.z,1.-.1*white.z,1.-.23*white.z)*(.95+.10*grain(o.xy*.9));
   scl*=mix(vec3(.52,.57,.62),vec3(1.),smoothstep(.95,1.22,rim));
   // Caroncule et repli : chair humide, rose, vascularisée, à grain fin.
@@ -446,13 +459,13 @@ void main(){
   }
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
-  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*.95)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;ex=corner.y;
+  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;ex=corner.y;
   vec3 S=normalize(cross(T,eye-p));p+=S*corner.y*W*.5;P=p;gl_Position=proj*view*vec4(p,1.);
 }`
 export const strandFS=head+light+`
 in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind,casting;
 void main(){
-  if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.030,.036);oDiffuse=vec4(hue*al*keyColor,al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
+  if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.046,.052);oDiffuse=vec4(hue*al*keyColor,al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
   vec3 V=normalize(eye-P),L=keyDir,H=normalize(L+V);vec3 tt=normalize(T);
   float tl=dot(tt,L),th=dot(tt,H),s=sqrt(max(0.,1.-tl*tl));float sh=mix(.35,1.,shadow(P,normalize(L+V)*.6));
   vec3 c=hairColor*mix(.72,1.35,rnd);
@@ -460,7 +473,7 @@ void main(){
   float th2=dot(tt,normalize(rimDir+V));
   r+=(keyColor*sh*pow(max(0.,1.-th*th),70.)*.035+rimColor*pow(max(0.,1.-th2*th2),30.)*.05)*(.35+c*2.);
   if(kind>1.5&&kind<2.5)r+=(rimColor*.10+keyColor*.03*sh);
-  float al=cover*opacity*(1.-.4*t)*smoothstep(1.,.55,abs(ex));
+  float al=cover*opacity*(1.-.4*t)*smoothstep(1.,.25,abs(ex))*1.25;
   oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*al,al);oAlbedo=vec4(0,0,0,al);
 }`
 

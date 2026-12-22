@@ -15,7 +15,7 @@ GNM Prediction n’est pas utilisé. Le modèle est statistique : il reflète la
 Rides, pores, taches, vaisseaux, plis et pilosité sont procéduraux. Ils ne viennent pas de scans. Les textures d’iris et de peau sont celles de la V5, originales et synthétiques. L’optique de l’œil, les formes de pupille, les vaisseaux, la lumière Spot et l’implantation des cils et des sourcils sont repris de la V8 et adaptés à ce visage.
 
 ## Suivi du visage
-`assets/vision/` contient MediaPipe Face Landmarker, © Google LLC, Apache 2.0 ([licence](assets/vision/LICENSE.txt), [notices](assets/vision/NOTICE.txt)), sans modification. L’analyse se fait sur l’appareil : aucune image n’est envoyée ni enregistrée. `src/tracking/` reprend les suivis de la tête et des yeux de la V8.
+`assets/vision/` contient MediaPipe Face Landmarker et Hair Segmenter (coupe lue sur une photo), © Google LLC, Apache 2.0 ([licence](assets/vision/LICENSE.txt), [notices](assets/vision/NOTICE.txt)), sans modification. L’analyse se fait sur l’appareil : aucune image n’est envoyée ni enregistrée. `src/tracking/` reprend les suivis de la tête et des yeux de la V8.
 
 ## Technique
 La diffusion sous la peau suit l’approche séparable de Jimenez et al., *Separable Subsurface Scattering* (2015). Police Space Mono sous [OFL 1.1](../assets/fonts/LICENSE).

@@ -191,7 +191,7 @@ export async function createRenderer(canvas,face,strands,base){
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,c.feed.canvas);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
       }
       gl.enable(gl.CULL_FACE)
-      withRaw('skin',{...bones,...shade,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
+      withRaw('skin',{...bones,...shade,socketL:c.eyes[0].center,socketR:c.eyes[1].center,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
       for(const e of c.eyes)withRaw('eye',{feed,feedGain:c.feed?c.feed.gain:0,view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(mane&&(c.viewMode<.5||c.viewMode>3.5)){
