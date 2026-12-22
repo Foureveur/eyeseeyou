@@ -62,6 +62,18 @@ export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
 uniform vec3 tone,canthusL,canthusR;uniform float redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;
+// Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
+uniform vec3 mouthC,mouthX,mouthY;uniform vec2 mouthS;uniform float earGlow;uniform vec4 lipMat,lipPaint,oral;
+float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// Fissures verticales des lèvres, q en millimètres.
+float fissure(vec2 q){q.x+=1.5*vn(q*vec2(.3,.42));float a=1.-abs(2.*vn(vec2(q.x*.85,q.y*.16))-1.),b=1.-abs(2.*vn(vec2(q.x*2.1+9.,q.y*.30))-1.);float w=.35+.9*vn(q*vec2(.22,.11)+3.);return (pow(a,6.)*.55+pow(b,4.)*.35)*w;}
+float papilla(vec2 q){return vn(q*2.6)*.6+vn(q*5.3)*.4;}
+// Part du ciel de la pièce vue par l'ouverture des lèvres.
+float through(vec3 p,vec3 n){
+  vec3 d=p-mouthC;vec2 c=vec2(clamp(dot(d,mouthX),-mouthS.x*.8,mouthS.x*.8),clamp(dot(d,mouthY),-mouthS.y*.8,mouthS.y*.8));
+  vec3 to=mouthX*c.x+mouthY*c.y-d;float A=3.14159*mouthS.x*mouthS.y,q=dot(to,to);
+  return A/(A+2.2*q+2e-6)*clamp(dot(n,to/sqrt(q+1e-9))*.55+.45,0.,1.);
+}
 vec2 dhx,dhy;
 vec3 bump(vec3 n,vec3 g){return normalize(n-g+n*dot(n,g));}
 float D(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.14159*d*d);}
@@ -100,6 +112,15 @@ void main(){
     cav=clamp(d1.g*pore*.9+(1.-d1.r)*.28+crease*.8,0.,1.);
     mot=mix(d1.b,d2.b,.5);
   }
+  if(lips>.02&&wet<.9){
+    vec2 q=st*470.;float e=.06,h=fissure(q);vec2 dl=vec2(fissure(q+vec2(e,0))-h,fissure(q+vec2(0,e))-h)/e*-470.*.000062*lipMat.w*lips;
+    vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;crease=max(crease,h*.75*lips*min(1.,lipMat.w));
+  }else if(part>1.5){
+    vec2 q=st*470.;float e=.05,k=(part>2.5?.00007:.00003)*clamp(1.6-length(fwidth(q))*3.,0.,1.),h=papilla(q);vec2 dl=vec2(papilla(q+vec2(e,0))-h,papilla(q+vec2(0,e))-h)/e*470.*k;
+    vec2 dxy=vec2(dot(dl,ux),dot(dl,uy));g+=s*(dxy.x*r1+dxy.y*r2)/det;mot=h;
+  }
+  float gl2=length(g);g*=min(1.,1.1/max(gl2,1e-5));
+  if(wet>.02||lips>.02||part>.5){float t=through(P,n0);ao=part>.5||wet>.5?t:max(ao,t*.9);}
   vec3 n=bump(n0,g*1.25),nd=bump(n0,g*.8);
   if(dot(n0,V)<0.)n0=-n0;
 
@@ -111,8 +132,14 @@ void main(){
   alb*=pow(vec3(1.02,.60,.56),vec3(clamp(blood,-.25,1.4)));
   alb*=mix(vec3(1),vec3(.90,.80,.84),orb*mix(.22,.95,age));
   alb*=mix(1.,.5+pig,.55)*mix(vec3(1),vec3(.86,.68,.52),clamp((.47-pig)*3.2,0.,1.)*freckles);
-  vec3 lipc=mix(tone*vec3(.66,.40,.375),vec3(.33,.135,.115),.40);
-  alb=mix(alb,lipc*(.66+.62*mot)*(1.-.25*crease),lips*.80);
+  // Lèvres : peau fine, le sang domine. Plus sombres vers la ligne de contact, plus brunes sur peau foncée.
+  float seam=1.-smoothstep(.15,.90,a0.x),dark=oral.w;
+  vec3 lipc=mix(tone*vec3(.74,.46,.44),mix(vec3(.50,.195,.175),vec3(.20,.080,.068),dark),.44)*vec3(1.+.10*lipMat.y,1.,1.-.22*lipMat.y);
+  lipc*=mix(vec3(1),vec3(.66,.46,.47),seam*.75);
+  lipc=pow(max(lipc,1e-4),vec3(1.,1.+.16*(lipMat.x-1.),1.+.14*(lipMat.x-1.)));
+  float vermil=lips*clamp(.88*min(lipMat.x,1.)+.10,0.,1.);
+  alb=mix(alb,lipc*(.80+.40*mot)*(1.-.26*crease),vermil);
+  alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   alb*=mix(vec3(1),vec3(.55,.55,.56),beard*beardShade);alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95);
   alb*=1.-cav*.34;
   float rough=mix(.47,.36,oil*sebum)+(mot-.5)*.09;
@@ -120,27 +147,38 @@ void main(){
   alb=mix(alb,alb*vec3(.97,.70,.66),.62*moist+.24*(1.-smoothstep(1.,7.,inner)));rough=mix(rough,.30,moist);
   float f0=.028,mask=1.;
   if(part>.5){ // dents, gencives, langue
-    if(part<1.5){alb=vec3(.62,.55,.43);rough=.2;f0=.045;mask=.35;}else{alb=part<2.5?vec3(.45,.13,.12):vec3(.46,.17,.15);rough=.28;}
+    float t=a3.z,gap=a3.w,gum=smoothstep(1.25,1.75,part);
+    // Émail : collet jaune, corps ivoire, bord libre translucide et bleuté ; l'ombre se loge entre les couronnes.
+    vec3 body=mix(vec3(.60,.47,.29),vec3(.84,.82,.77),oral.x),neck=body*vec3(.90,.78,.60),edge=body*vec3(.76,.83,.88);
+    vec3 enamel=mix(neck,body,smoothstep(.0,.42,t));enamel=mix(enamel,edge,smoothstep(.70,1.,t)*.7);
+    enamel*=(.94+.12*vn(st*470.*vec2(.35,.12)))*mix(vec3(1),vec3(.50,.36,.27),gap*.9);
+    vec3 gums=mix(vec3(.56,.235,.215),vec3(.27,.115,.10),clamp(oral.w*.75+oral.y,0.,1.))*(.84+.3*mot);
+    if(part>2.5){float mid=exp(-pow(dot(P-mouthC,mouthX)/.0016,2.));alb=mix(vec3(.50,.20,.185),vec3(.62,.40,.36),mot*.55)*(1.-.30*mid);rough=.36;}
+    else{alb=mix(enamel,gums,gum);rough=mix(.17,.30,gum);f0=mix(.052,.035,gum);mask=mix(.45,1.,gum);}
+    rough=mix(rough,.14,clamp(oral.z-.6,0.,1.)*.7);
   }else if(wet>.02){
     float w=smoothstep(.15,.95,wet);alb=mix(alb,mix(vec3(.60,.27,.23),tone*vec3(.9,.55,.5),.35),w*.85);rough=mix(rough,.17,w);f0=mix(f0,.035,w);n=normalize(mix(n,n0,w*.7));
   }
-  rough=mix(rough,.36,lips);
+  rough=mix(rough,mix(.46,.24,clamp(lipMat.z,0.,1.)),lips);
   alb*=1.-nostril*.72;
-  // La cavité buccale reste sombre malgré l'occlusion calculée bouche fermée.
   vec3 L=keyDir;float sh=shadow(P,n0);
   float nl=dot(nd,L);
   float wrap=clamp((nl+.12)/1.12,0.,1.);float base=clamp((dot(n0,L)+.16)/1.16,0.,1.);
   vec3 dif=keyColor*sh*mix(vec3(wrap),vec3(base,wrap,wrap),vec3(.5-.35*orb,0.,0.));
   vec3 F=normalize(vec3(.86,.12,.5));
   float fl=clamp(dot(nd,F)*.5+.5,0.,1.);dif+=fillColor*fl*fl*ao;
-  dif+=rimColor*clamp((dot(nd,rimDir)+.1)/1.1,0.,1.)*mix(ao,1.,.3);
+  float cave=1.-.9*ear*(1.-smoothstep(.45,.95,ao));dif+=rimColor*cave*clamp((dot(nd,rimDir)+.1)/1.1,0.,1.)*mix(ao,1.,.3);
   vec3 bounce=vec3(1.,.72,.62);
   // Occlusion colorée : la lumière qui rebondit dans un creux de peau en ressort rouge.
   vec3 aoc=ao/(1.-(1.-ao)*vec3(.50,.33,.27)*(1.-.45*orb)+1e-4*bounce);aoc=pow(aoc,vec3(1.12));
   dif+=ambient*mix(.35,1.2,n.y*.5+.5)*2.4*aoc;
   // Transmission des tissus fins : oreilles, ailes du nez, paupières.
   float back=clamp(dot(-n0,L)*.75+.25,0.,1.)*sh+.0;
-  dif+=(keyColor*back*.55+rimColor*clamp(dot(-n0,rimDir)*.7+.3,0.,1.)*.5)*exp(-vec3(1.6,4.2,6.5)*(1.-thin)*1.9)*thin*vec3(1.,.42,.3)*clamp(ear+.18,0.,1.)*(1.-wet);
+  // Pavillon : 1,5 à 6 mm de peau et de cartilage. Le rouge traverse, le vert et le bleu sont mangés par le sang ; veinules visibles en contre-jour.
+  float mm=mix(6.5,1.5,thin)*(1.+.35*(mot-.5));float vein=1.-.30*ear*smoothstep(.62,.90,1.-abs(2.*vn(st*vec2(95.,70.))-1.));
+  vec3 pass=exp(-vec3(.26,.95,1.35)*mm)*vec3(1.35,.85,.62)*vein;
+  vec3 behind=keyColor*back*.9+rimColor*pow(clamp(dot(-n0,rimDir)*.5+.5,0.,1.),1.6)*.75;
+  dif+=behind*pass*thin*mix(.10,.48*earGlow,smoothstep(.15,.8,ear))*mix(1.,.45,oral.w)*(1.-wet);
 
   // Double lobe spéculaire : film gras large, sébum serré.
   float nv=max(dot(n,V),.02),so=clamp(pow(nv+ao,2.)-1.+ao,0.,1.)*(1.-cav*.55);
@@ -150,12 +188,14 @@ void main(){
   float glint=mix(.62,1.5,smoothstep(.25,.95,1.-cav+(mot-.5)*.6));
   vec3 sp=glint*keyColor*3.14159*spec*Fk*mix(1.15,2.1,oil*sebum);
   vec3 HR=normalize(rimDir+V);float nr=max(dot(n,rimDir),0.);
-  sp+=rimColor*(1.-lips*.8)*3.14159*D(max(dot(n,HR),0.),aA)*V_(nr,nv,aA)*nr*(f0+(1.-f0)*pow(1.-max(dot(V,HR),0.),5.))*ao;
+  sp+=rimColor*cave*(1.-lips*.8)*3.14159*D(max(dot(n,HR),0.),aA)*V_(nr,nv,aA)*nr*(f0+(1.-f0)*pow(1.-max(dot(V,HR),0.),5.))*ao;
   float Fe=f0+(max(1.-rough,f0)-f0)*pow(1.-nv,5.);
   sp+=studio(reflect(-V,n),rough,0.)*Fe*so*mix(.8,1.25,oil);
   if(wet>.02&&part<.5)sp+=studio(reflect(-V,n),.12,.4)*.035*smoothstep(.3,.95,wet)*ao;
   dif*=1.-.85*nostril;
-  if(part>.5){dif*=ao*ao;sp*=ao;}
+  // Film de salive : un second reflet net, posé sur la normale lisse.
+  if(part>.5||wet>.5){dif+=keyColor*vec3(.075,.030,.026)*smoothstep(0.,.0004,mouthS.x*mouthS.y*3.)*sqrt(ao);float film=.045*oral.z;vec3 hs=normalize(L+V);sp+=studio(reflect(-V,normalize(mix(n,n0,.35))),part>2.5||part<.5?.24:.10,.35)*film*(1.+4.*pow(1.-nv,4.))*sqrt(ao)*1.6;sp+=keyColor*sh*D(max(dot(normalize(mix(n,n0,.5)),hs),0.),.055)*film*.10*nls;dif*=mix(.35,1.,smoothstep(0.,.25,ao));sp*=smoothstep(0.,.12,ao);}
+  else if(lips>.02&&lipMat.z>.3){float film=.035*(lipMat.z-.3)*lips;sp+=studio(reflect(-V,normalize(mix(n,n0,.45))),.10,.8)*film*(1.+5.*pow(1.-nv,4.))*mix(sh,1.,.35)*so;}
   float flag=smoothstep(.115,.205,P.y);dif*=flag;sp*=flag;
 
   if(viewMode>.5){

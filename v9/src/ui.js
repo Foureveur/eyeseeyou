@@ -43,7 +43,10 @@ export function interfaceFor(app){
   const zone=(label,key,min=-1,max=1)=>slider(label,key,min,max,undefined,2.5)
   const toggle=(key,entries)=>row(entries,key)
   section('Silhouette',slider('Masculin / féminin','gender',-1.2,1.2),slider('Corpulence','weight',-1,1.4,undefined,2.5),toggle('extreme',[[0,'Plages réalistes'],[1,'Valeurs extrêmes']]))
-  for(const [title,list] of Object.entries(sculptGroups))section(title,...list.map(([k,n])=>zone(n,k)),...(title==='Bouche'?[slider('Sillon nasogénien','nasolabial',0,2)]:[]))
+  for(const [title,list] of Object.entries(sculptGroups))section(title,...list.map(([k,n])=>zone(n,k)),...(title==='Bouche'?[slider('Sillon nasogénien','nasolabial',0,2)]:title==='Oreilles'?[slider('Relief du cartilage','earRelief',0,1.8),slider('Lumière traversante','earGlow',0,2.5)]:[]))
+  section('Bouche : pose',slider('Ouverture','mouthOpen'),slider('Sourire','smile',-1,1),slider('Dents du haut','teethTop'),slider('Dents du bas','teethLow'),slider('Étirement','lipStretch'),slider('Moue','pucker'),slider('Lèvres en avant','funnel'),slider('Lèvres serrées','lipPress'))
+  section('Lèvres',slider('Couleur','lipColor',0,2),slider('Froid / chaud','lipTone',-1,1),slider('Brillance','lipGloss',0,1.6),slider('Ridules','lipLines',0,2.5),row([[0,'Naturelles'],[1,'Rouge'],[2,'Rose'],[3,'Nude'],[4,'Prune'],[5,'Noir']],'paint'),slider('Intensité du fard','paintAmount'))
+  section('Dents, gencives, langue',slider('Blancheur','teethWhite'),slider('Écart entre les dents','teethGap',-.3,1),slider('Longueur des dents','teethLong',-1,1),slider('Gencives foncées','gumTone'),slider('Salive','saliva',0,2))
   section('Sourcils',brows(),slider('Densité','brows'),zone('Hauteur','browHeight'),zone('Inclinaison','browTilt'),zone('Arc','browArch'),zone('Écartement','browGap'),zone('Longueur','browLong'),slider('Épaisseur','browThick',.3,2.2),slider('Longueur des poils','browHair',.4,2),slider('Désordre','browMess',0,2.5),zone('Hauteur de l’arcade','browY'))
   section('Morphologie globale',slider('Volume du crâne','morph',-1,1,0),slider('Longueur du visage','morph',-1,1,1),...[2,3,4,5].map(i=>slider('Morphologie '+(i-1),'morph',-1,1,i)))
   section('Peau',row([[.05,'Lisse'],[.35,'Naturelle'],[1,'Marquée']],'age'),slider('Âge de la peau','age'),slider('Mélanine','melanin'),slider('Rougeurs','redness',0,1.4),slider('Sébum','sebum',0,1.5),slider('Pores et grain','pores',0,2),slider('Rides','wrinkles',0,1.6),slider('Taches de rousseur','freckles',0,1.5),slider('Diffusion sous-cutanée','scatter',0,2))
@@ -72,7 +75,7 @@ export function interfaceFor(app){
   addEventListener('keydown',e=>{
     if(e.target.matches?.('input')||e.metaKey||e.ctrlKey)return
     const k=e.key.toLowerCase(),ids=Object.keys(app.shots)
-    if(/^[1-5]$/.test(k))app.set({shot:ids[k-1]});else if(k==='l')open(!document.body.classList.contains('open'))
+    if(/^[1-7]$/.test(k))app.set({shot:ids[k-1]});else if(k==='l')open(!document.body.classList.contains('open'))
     else if(k==='g')app.generate();else if(k==='b')app.blink();else if(k==='h')document.body.classList.toggle('bare')
     else if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
   })

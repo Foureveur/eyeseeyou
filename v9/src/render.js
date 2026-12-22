@@ -144,6 +144,8 @@ export async function createRenderer(canvas,face,strands,base){
   let shadowKey='',version=0
   const stats={}
 
+  /** Ouverture des lèvres dans le monde : elle seule éclaire l'intérieur de la bouche. */
+  const mouth=m=>{const o=face.mouth(),[x,y,z]=o.at,axis=k=>V.norm([m[k*4],m[k*4+1],m[k*4+2]]);return {mouthC:[0,1,2].map(i=>m[i]*x+m[4+i]*y+m[8+i]*z+m[12+i]),mouthX:axis(0),mouthY:axis(1),mouthS:o.size}}
   return {
     gl,stats,
     update(){upload();version++},plant,
@@ -174,7 +176,7 @@ export async function createRenderer(canvas,face,strands,base){
         draw();if(unit>=0)gl.bindSampler(unit,null)
       }
       gl.enable(gl.CULL_FACE)
-      withRaw('skin',{...bones,...shade,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
+      withRaw('skin',{...bones,...shade,canthusL:canthus(c.eyes[0],c.head.m4),canthusR:canthus(c.eyes[1],c.head.m4),relief,pores,mottle,...mouth(c.head.m4),...c.skin},()=>{gl.bindVertexArray(skin);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_INT,0)})
       gl.disable(gl.CULL_FACE)
       for(const e of c.eyes)withRaw('eye',{view,proj,headM:c.head.m4,...shade,iris,veinsMap,...c.iris,...e},()=>{gl.bindVertexArray(eyeVAO);gl.drawElements(gl.TRIANGLES,gi.length,gl.UNSIGNED_SHORT,0)})
       if(c.viewMode<.5||c.viewMode>3.5){

@@ -95,7 +95,9 @@ export class Face{
     const one=this.one=level(a.quads,uvs,N)
     // Second niveau : orbites et lèvres.
     const sel=[],rest=[]
-    for(let f=0;f<one.F*4;f++)(a.refine[f>>2]?sel:rest).push(f)
+    // Le pavillon passe aussi au niveau fin, avec une marge : son relief s'annule avant le raccord.
+    const K=a.masks.length/this.N,ear=q=>[0,1,2,3].some(k=>a.masks[a.quads[q*4+k]*K+10]>20)
+    for(let f=0;f<one.F*4;f++)(a.refine[f>>2]||ear(f>>2)?sel:rest).push(f)
     const take=(list,src,n)=>{const r=new src.constructor(list.length*n);list.forEach((f,i)=>r.set(src.subarray(f*n,f*n+n),i*n));return r}
     const two=this.two=level(take(sel,one.child,4),take(sel,one.childUV,8),one.total)
     this.total=two.total
@@ -114,15 +116,59 @@ export class Face{
     this.pose(this.weights,null,true)
   }
   setupMasks(a){
-    const K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
+    const oral=this.oral(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
     for(let g=0;g<4;g++){
       for(let v=0;v<this.N;v++)for(let k=0;k<4;k++){
         const m=g*4+k
-        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:0
+        p[v*4+k]=m<K?a.masks[v*K+m]:m===12?a.headWeight[v]:m===13?a.part[v]*80:(oral[v*2+m-14]*255)
       }
       evaluate(this.one,p);evaluate(this.two,p)
       for(let v=0;v<this.total;v++)for(let k=0;k<4;k++)out[v*16+g*4+k]=Math.max(0,Math.min(255,p[v*4+k]+.5))
     }
+  }
+  /** Dents : hauteur depuis la gencive (0) jusqu'au bord (1) et creux entre les couronnes. Repère aussi le bord interne des lèvres. */
+  oral(a){
+    const {N}=this,P=a.position,out=new Float32Array(N*2),d=new Float32Array(N).fill(1),near=Array.from({length:N},()=>new Set())
+    for(let q=0;q<a.quads.length;q+=4)for(let k=0;k<4;k++){
+      const v=a.quads[q+k];if(a.part[v]!==1)continue
+      for(const w of [a.quads[q+(k+1)%4],a.quads[q+(k+3)%4]]){near[v].add(w);if(a.part[w]===2)d[v]=0}
+    }
+    const len=(v,w)=>Math.hypot(P[v*3]-P[w*3],P[v*3+1]-P[w*3+1],P[v*3+2]-P[w*3+2])
+    for(let pass=0,moved=true;moved&&pass<40;pass++){moved=false;for(let v=0;v<N;v++)for(const w of near[v])if(a.part[w]===1){const t=d[w]+len(v,w);if(t<d[v]-1e-7){d[v]=t;moved=true}}}
+    for(let v=0;v<N;v++)if(a.part[v]===1&&near[v].size){
+      out[v*2]=Math.min(1,d[v]/.0085)
+      let x=0,y=0,z=0,l=0;for(const w of near[v]){x+=P[w*3]-P[v*3];y+=P[w*3+1]-P[v*3+1];z+=P[w*3+2]-P[v*3+2];l+=len(v,w)}
+      const px=P[v*3],pz=P[v*3+2]-.080,r=Math.hypot(px,pz)||1 // l'arcade tourne autour de ce centre : dehors = vers la joue
+      out[v*2+1]=Math.min(1,Math.max(0,(x*px+z*pz)/r/l*2.6))
+    }
+    // Une couronne = un îlot d'émail. On garde son centre et sa direction le long de l'arcade.
+    const seen=new Uint8Array(N);this.crowns=[]
+    for(let v=0;v<N;v++)if(a.part[v]===1&&near[v].size&&!seen[v]){
+      const ids=[v];seen[v]=1
+      for(let i=0;i<ids.length;i++)for(const w of near[ids[i]])if(a.part[w]===1&&!seen[w]){seen[w]=1;ids.push(w)}
+      const c=[0,1,2].map(k=>ids.reduce((s,i)=>s+P[i*3+k],0)/ids.length),r=Math.hypot(c[0],c[2]-.080)
+      const y=ids.map(i=>P[i*3+1])
+      this.crowns.push({ids:Uint16Array.from(ids),t:Float32Array.from(ids,i=>Math.min(1,.35+out[i*2])),along:[(c[2]-.080)/r,-c[0]/r],up:c[1]>.2325,y0:c[1]>.2325?Math.max(...y):Math.min(...y)})
+    }
+    // Bord interne des lèvres : la lèvre basse suit la mâchoire, la haute non.
+    const jaw=new Float32Array(N),s=this.shapes[this.index.jaw_drop];for(let k=0;k<s.n;k++)jaw[a.shapeIndex[s.o+k]]=-a.shapeDelta[(s.o+k)*3+1]*s.s
+    const K=a.masks.length/N,pick=(score,test)=>{let b=0,m=-1e9;for(let v=0;v<N;v++)if(!a.part[v]&&a.masks[v*K+3]>127&&test(v)){const q=score(v);if(q>m){m=q;b=v}}return b}
+    const mid=v=>Math.abs(P[v*3])<.0012
+    this.rim=[pick(v=>-P[v*3+1],v=>mid(v)&&jaw[v]<.012),pick(v=>P[v*3+1],v=>mid(v)&&jaw[v]>.012),pick(v=>P[v*3],()=>true),pick(v=>-P[v*3],()=>true)]
+    return out
+  }
+  /** Dents : largeur (contact ou diastème) et longueur des couronnes, dans le neutre. */
+  crown(gap,long){
+    const n=this.neutral
+    for(const {ids,t,along:[ax,az],y0} of this.crowns){
+      let cx=0,cz=0;for(const i of ids){cx+=n[i*3];cz+=n[i*3+2]}cx/=ids.length;cz/=ids.length
+      ids.forEach((v,i)=>{const o=v*3,u=(n[o]-cx)*ax+(n[o+2]-cz)*az,k=u*(.17-.30*gap)*t[i];n[o]+=ax*k;n[o+2]+=az*k;n[o+1]+=(n[o+1]-y0)*(.14+.30*long)*t[i]})
+    }
+  }
+  /** Ouverture de la bouche, repère du crâne : centre, demi-largeur, demi-hauteur. */
+  mouth(){
+    const [u,l,r,k]=this.rim.map(v=>[...this.data.subarray(v*4,v*4+3)])
+    return {at:[(r[0]+k[0])/2,(u[1]+l[1])/2,(u[2]+l[2])/2],size:[Math.max(.002,(r[0]-k[0])/2-.003),Math.max(0,(u[1]-l[1])/2-.0002)]}
   }
   /** Sommets de rendu : un par couple (sommet, UV), les coutures sont dédoublées. */
   split(uv){
@@ -188,7 +234,7 @@ export class Face{
       lines.push([s,[[-9.2,4],[-6.5,5.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>-.52*Math.exp(-((t/.95)**2))+(t>0?0:.08*Math.exp(-(((t+1.6)/1.1)**2))),s>0?0:1],[s,[[-9.2,4],[-6.5,5.6],[-1.5,7.4],[4,7.5],[9.5,5],[14.5,.2]].map(o),t=>t>0?.62*Math.exp(-(((t-2.3)/2)**2)):0,s>0?5:6])
       // Sillon palpébro-malaire et poche infra-orbitaire.
       lines.push([s,[[-12,-5],[-7,-9],[0,-11.3],[7,-10.6],[12.5,-7.5]].map(o),t=>-.30*Math.exp(-((t/1.5)**2))+.22*Math.exp(-(((t-2.8)/2)**2)),2])
-      lines.push([s,[[18.5*s,262],[24.5*s,252],[30*s,241],[33*s,230]],t=>-1.15*Math.exp(-((t/1.9)**2))+.55*Math.exp(-(((t-4)/3)**2)),s>0?3:4])
+      lines.push([s,[[18.5*s,262],[24.5*s,252],[30*s,241],[33*s,230]],t=>-.80*Math.exp(-((t/2.7)**2))+.45*Math.exp(-(((t-4.2)/3)**2)),s>0?3:4])
     }
     const catmull=(P,n)=>{const out=[];for(let i=0;i<=n;i++){const u=i/n*(P.length-1),k=Math.min(P.length-2,Math.floor(u)),f=u-k,g=q=>P[Math.max(0,Math.min(P.length-1,q))];out.push([0,1].map(c=>{const a=g(k-1)[c],b=g(k)[c],e=g(k+1)[c],h=g(k+2)[c];return .5*(2*b+(e-a)*f+(2*a-5*b+4*e-h)*f*f+(3*b-a-3*e+h)*f**3)}))}return out}
     const V=[],A=[],N=[]
@@ -209,8 +255,45 @@ export class Face{
         V.push(v);A.push(k*1e-3,driver);N.push(n[0]/m,n[1]/m,n[2]/m)
       }
     }
-    this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(7)}
+    this.pinna(V,A,N)
+    this.folds={v:Uint32Array.from(V),a:Float32Array.from(A),n:Float32Array.from(N),gain:new Float32Array(8)}
     const lid=i=>[0,1,5,6].includes(A[i*2+1]),all=V.map((_,i)=>i);this.folds.lid=all.filter(lid);this.folds.rest=all.filter(i=>!lid(i))
+  }
+  /** Relief du pavillon : anthélix et sa fourche, gouttière, tragus, antitragus, conque, lobe. Tracés en vue de côté, dixièmes de mm environ. */
+  pinna(V,A,N){
+    const d=this.data,c=[.076,(this.joints[2][1]+this.joints[3][1])/2-.030,(this.joints[2][2]+this.joints[3][2])/2-.078]
+    const ridge=(pts,w,k,fade=.5)=>({pts,w,k,fade}),spot=(x,y,r,k)=>({pts:[[x,y]],w:r,k})
+    const marks=[
+      ridge([[452,196],[385,190],[330,232],[308,310],[312,400],[345,490],[395,555]],15,-1.7),   // gouttière scaphoïde
+      ridge([[480,160],[385,146],[300,192],[264,290],[272,410],[318,520]],17,.75),               // bourrelet de l'hélix
+      ridge([[448,512],[402,478],[368,425],[356,365],[366,318]],21,1.75,.35),                    // anthélix
+      ridge([[366,330],[368,280],[392,232]],17,1.35),ridge([[366,330],[412,298],[474,284]],15,1.35), // sa fourche
+      spot(424,254,26,-1.0),                                                                       // fossette triangulaire
+      ridge([[512,318],[486,350],[440,376]],13,1.0),                                             // racine de l'hélix
+      spot(462,425,46,-2.2),spot(470,318,20,-.9),                                                // conque
+      spot(474,502,19,1.3),spot(512,498,13,-1.7),spot(552,418,24,2.0),spot(556,356,15,-.8),      // antitragus, incisure, tragus
+      spot(500,585,52,1.0),ridge([[606,560],[606,625],[588,672]],14,-1.1)                        // lobe et sa jonction
+    ]
+    for(let v=0;v<this.total;v++){
+      const ear=this.masks[v*16+10];if(ear<40)continue
+      const s=d[v*4]>0?1:-1,x=450+((-(d[v*4]*s)+c[0])*.208+(d[v*4+2]-c[2])*.978)/.00011,y=400-(d[v*4+1]-c[1])/.00011
+      const e=this.normal[v],f=[Math.floor(e/4096)/4095*2-1,e%4096/4095*2-1],n=[f[0],f[1],1-Math.abs(f[0])-Math.abs(f[1])]
+      if(n[2]<0){const a=n[0];n[0]=(1-Math.abs(n[1]))*Math.sign(a||1);n[1]=(1-Math.abs(a))*Math.sign(n[1]||1)}
+      const m=Math.hypot(...n),face=Math.max(0,Math.min(1,(n[0]*s/m+.05)/.45));if(!face)continue
+      let k=0,hollow=0
+      for(const {pts,w,k:h,fade} of marks){
+        let best=1e9,at=0
+        if(pts.length<2)best=Math.hypot(x-pts[0][0],y-pts[0][1])
+        else for(let i=0;i<pts.length-1;i++){
+          const [ax,ay]=pts[i],bx=pts[i+1][0]-ax,by=pts[i+1][1]-ay,u=Math.max(0,Math.min(1,((x-ax)*bx+(y-ay)*by)/(bx*bx+by*by))),r=Math.hypot(x-ax-bx*u,y-ay-by*u)
+          if(r<best){best=r;at=(i+u)/(pts.length-1)}
+        }
+        const q=h*Math.exp(-((best/w)**2))*(fade?Math.sin(Math.PI*(at*.9+.05))**fade:1);k+=q;if(q<0)hollow-=q
+      }
+      k*=face*Math.min(1,(ear-40)/120);if(Math.abs(k)<.01)continue
+      V.push(v);A.push(k*1e-3,7);N.push(n[0]/m,n[1]/m,n[2]/m)
+      this.masks[v*16]*=1-.38*Math.min(1,hollow*face/1.6)
+    }
   }
   /** Peau de l'orbite, au niveau fin, et bords à garder hors du globe. */
   setupWarp(){
@@ -266,6 +349,7 @@ export class Face{
       g[5+i]=g[i]*Math.min(1,this.lid?.[2+i].full??1)
       g[3+i]=naso*Math.min(1.3,.16+1.5*W('lip_corner_puller_',s)+.9*W('nose_wrinkler_',s)+.6*W('upper_lip_raiser_',s)+.5*W('cheek_raiser_',s))
     })
+    g[7]=this.earRelief??1
     g[2]=bag*(.7+.5*(W('cheek_raiser_','l')+W('cheek_raiser_','r')))
     for(const i of f.rest){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
   }
@@ -281,6 +365,7 @@ export class Face{
     })
     // Les réglages par zone s'ajoutent à l'identité, dans le même neutre.
     if(sculpt)this.radius*=(this.sculpt??=sculptor(this.pack))(sculpt,n,this.joints)
+    if(this.crowns)this.crown(sculpt?.teethGap??0,sculpt?.teethLong??0)
     this.restArea=null
   }
   /** gaze : direction de chaque globe {2:[x,y,z],3:[…]}. Rend 'full' ou 'eyes'. */

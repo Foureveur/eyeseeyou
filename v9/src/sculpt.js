@@ -29,7 +29,7 @@ const fields={
   lipEdge:p=>[0,0,1.3*step(118,127,p.z)*flat(p.a,19)*(g((p.y-242)/1.9)+.8*g((p.y-221.8)/1.9))],
   lipSplit:p=>[0,0,-1.5*step(120,128,p.z)*g(p.x/2.7,(p.y-227)/4.5)],
   mouthCorner:p=>[0,4.5*g((p.a-24)/8,(p.y-232)/8)*step(88,104,p.z),0],
-  philtrum:p=>{const w=band(240.5,244.5,251,256.5,p.y)*step(118,127,p.z);return [0,0,w*(-1.9*g(p.x/2.5)+1.15*g((p.a-5)/2.1))]},
+  philtrum:p=>{const w=band(240.5,244.5,251,256.5,p.y)*step(118,127,p.z);return [0,0,w*(-2.5*g(p.x/2.6)+1.7*g((p.a-5.2)/2.2))]},
   mouthTwist:p=>[0,3*p.x/24*flat(p.a,36)*g((p.y-232)/14)*step(80,100,p.z),0],
   // Pommettes et joues
   cheekWidth:p=>[p.s*6*g((p.a-58)/17,(p.y-274)/15,(p.z-82)/30)*(1-p.ear),0,0],
@@ -100,7 +100,7 @@ export const sculptGroups={
 }
 export const sculptKeys=[...Object.values(sculptGroups).flat().map(([k])=>k),'browY','weight','gender']
 export const browDefaults={browHeight:0,browTilt:0,browArch:0,browGap:0,browLong:0,browThick:1,browHair:1,browMess:1,browLinked:1,browPath:Array(20).fill(0)}
-export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.45}
+export const sculptDefaults={...Object.fromEntries(sculptKeys.map(k=>[k,0])),philtrum:.6,cupid:.45,lipEdge:.35}
 
 /** Prépare l'évaluateur pour un visage. Rend (réglages, cible, articulations) → facteur de rayon du globe. */
 export function sculptor(pack){

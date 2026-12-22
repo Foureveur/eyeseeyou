@@ -32,6 +32,13 @@ export class Behaviour{
     add('brow_lowerer_l',live*(.05*clamp(f.tension-.2)+.025*drift(.23,4)));add('brow_lowerer_r',live*(.05*clamp(f.tension-.2)+.025*drift(.23,4.4)))
     add('lip_pressor_l',live*.05*(1+drift(.19,2)));add('lip_pressor_r',live*.05*(1+drift(.19,2.4)))
     add('jaw_drop',live*.004*(1+f.breath))
+    // Pose de bouche réglée à la main, ajoutée à l'humeur.
+    const both=(n,v)=>{if(v){add(n+'_l',v);add(n+'_r',v)}}
+    if(c.mouthOpen)add('jaw_drop',c.mouthOpen*.8)
+    both('upper_lip_raiser',c.teethTop*.75);both('lower_lip_depressor',c.teethLow*.9)
+    both(c.smile<0?'lip_corner_depressor':'lip_corner_puller',Math.abs(c.smile)*.9)
+    both('lip_stretcher',c.lipStretch*.8);both('lip_pucker',c.pucker*.9);both('lip_pressor',c.lipPress*.8)
+    if(c.funnel)for(const q of ['lb','lt','rb','rt'])add('lip_funneler_'+q,c.funnel*.8)
     // La tête prend une part du regard, avec retard. Les yeux compensent.
     const share=c.headFollow,hk=dt>0?1-Math.exp(-dt/.42):1
     this.head.yaw+=((f.x*28*share)*rad-this.head.yaw)*hk;this.head.pitch+=((f.y*20*share*.8)*rad-this.head.pitch)*hk
