@@ -115,6 +115,13 @@ export class Face{
     this.foldAmount=[1,1,1];this.setupFolds();this.setupWarp()
     this.pose(this.weights,null,true)
   }
+  /** Peint la carte de pilosité du menton et des joues (canal 8) à partir d'une fonction de la position au repos, en mm. */
+  stubble(fn){
+    const a=this.pack.arrays,P=a.position,K=a.masks.length/this.N,p=new Float32Array(this.total*4);let any=false
+    for(let v=0;v<this.N;v++)if(!a.part[v]){const lip=a.masks[v*K+3]/255,w=fn(P[v*3]*1e3,P[v*3+1]*1e3,P[v*3+2]*1e3)[0]*(1-Math.min(1,lip*2))*(a.masks[v*K+11]>50?0:1);p[v*4]=w*255;any||=w>0}
+    if(any){evaluate(this.one,p);evaluate(this.two,p)}
+    for(let v=0;v<this.total;v++)this.masks[v*16+8]=Math.max(0,Math.min(255,p[v*4]+.5))
+  }
   setupMasks(a){
     const oral=this.oral(a),halo=this.halo(a),_=this.commissures(a),K=a.masks.length/this.N,out=this.masks=new Uint8Array(this.total*16),p=new Float32Array(this.total*4)
     for(let g=0;g<4;g++){

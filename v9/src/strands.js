@@ -36,16 +36,24 @@ export const beardStyles={
   rase:cut('Rasé',{}),ombre:cut('Trois jours',{beard:.7,beardLength:.07}),courte:cut('Courte',{beard:.9,beardLength:.16}),pleine:cut('Pleine',{beard:1,beardLength:.34}),longue:cut('Longue',{beard:1,beardLength:.85,beardCurl:.5}),
   bouc:cut('Bouc',{beard:1,beardLength:.2,beardCheek:0,beardNeck:.1,beardBurn:0}),moustache:cut('Moustache',{beard:1,beardLength:.32,beardChin:0,beardSoul:0,beardCheek:0,beardNeck:0,beardBurn:0}),collier:cut('Collier',{beard:1,beardLength:.18,beardMous:0,beardSoul:.2})
 }
-const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},burn=(y,z)=>sm(31,38,z)*(1-sm(50,63,z))*sm(203,216,y)*(1-sm(292,306,y)),neckMask=p=>{const y=p[1]*1e3;return p[2]>.03?sm(150,172,y)*(1-sm(186,196,y))*(1-sm(48,64,Math.abs(p[0]*1e3)))*.8:0}
-/** Part de poils et longueur relative en un point (mm). Le shader de peau a la même formule. */
+const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
+const cell=(i,j)=>{const q=Math.sin(i*127.1+j*311.7)*43758.5453;return (q-Math.floor(q))*2-1}
+const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=sm(0,1,x-i),v=sm(0,1,y-j);return (cell(i,j)*(1-u)+cell(i+1,j)*u)*(1-v)+(cell(i,j+1)*(1-u)+cell(i+1,j+1)*u)*v}
+/** Densité (0–1) et longueur relative en un point du visage au repos (mm). */
 export function beardZones(b){
-  const c={...beardDefaults,...b}
-  return (x,y,z=0)=>{
-    const a=Math.abs(x),must=sm(236,240,y)*(1-sm(26,33,a)),soul=(1-sm(5,10,a))*sm(212,217,y)*(1-sm(232,236,y)),side=1-sm(33,41,a+(y-215)*.10),neck=1-sm(178,190,y),line=228+26*c.beardLine-.35*(60-a)
-    const cheek=(1-side)*(1-sm(line-3,line+5,y)),chin=side*(1-must)*(1-soul)*(1-sm(5,9,Math.max(0,y-214))*(1-sm(14,21,a)))
-    let w=(1-neck)*(must*c.beardMous+soul*c.beardSoul+chin*c.beardChin+cheek*(1-must)*c.beardCheek)+neck*c.beardNeck*Math.max(c.beardChin,c.beardCheek)
-    const side_=burn(y,z)*c.beardBurn;w=Math.max(w,side_)
-    return [Math.min(1,w)*Math.min(1,c.beard*1.15),must*.6+(1-must)*(.55+.45*side*(1-neck))*(1-.75*neck)*(1-.55*sm(228,262,y))]
+  const c={...beardDefaults,...b},power=Math.min(1,c.beard*1.15)
+  return (x,y,z=60)=>{
+    if(z<26||y>310||y<148)return [0,0]
+    const a=Math.abs(x),must=sm(231,236,y)*(1-sm(248,253.5,y+Math.max(0,a-13)*.30))*(1-sm(25,33,a)),goat=1-sm(31,43,a+(y-215)*.10)
+    // Ligne de joue : part des commissures, reste basse, puis remonte vers les pattes.
+    const t=Math.max(0,Math.min(1,(a-27)/44)),line=236+26*(c.beardLine-.5)+3*t+25*t*t,below=1-sm(line-11,line+5,y),neck=1-sm(180,193,y),back=sm(29,43,z)
+    const soul=(1-sm(5,9,a))*sm(209,215,y),gap=sm(211,218,y)*sm(6,10,a)*(1-sm(17,23,a))
+    const beside=goat*(1-sm(236,243,y))*(1-must),chin=beside*(1-soul)*(1-.45*gap),cheek=(1-goat)*(1-must)*below*back
+    const burn=sm(31,39,z)*(1-sm(48,64,z))*sm(203,216,y)*(1-sm(290,307,y))*sm(44,50,a)
+    let w=(1-neck)*(must*c.beardMous+beside*soul*c.beardSoul+chin*Math.max(c.beardChin,sm(224,234,y)*c.beardMous*.8)+cheek*c.beardCheek)
+    w+=neck*c.beardNeck*Math.max(c.beardChin,c.beardCheek)*sm(152,176,y)*(1-sm(44,62,a))*.8;w=Math.max(w,burn*c.beardBurn)
+    const long=(1-neck)*(must*.55+(1-must)*(.36+.64*goat*(1-.45*sm(206,232,y))))+neck*.30
+    return [Math.min(1,w)*power,long*(1-.5*sm(232,268,y)*(1-must))]
   }
 }
 export function grow(face,seed=9){
@@ -82,16 +90,25 @@ export function grow(face,seed=9){
     const d=norm(mad(mad(away,swirl,.35+r(-.25,.25)),n,.75+r(-.15,.3)))
     s.add(tri,u,v,lerp(.0025,.0062,M(tri[0],7))*r(.7,1.15),r(.00008,.00012),d,mad([0,0,0],n,-.45),r())
   }).done(2,0)
-  // Barbe : replantée quand la coupe change, comme les sourcils. Chaque zone a sa densité et sa longueur.
+  // Barbe : replantée quand la coupe change. La même carte de zones sert aux poils et à l'ombre de la peau (Face.stubble).
   const growBeard=(b={})=>{
-    const z=beardZones(b),size=b.beardLength??.03,curl=b.beardCurl??.3,long=.0007+.062*size**1.6,rb=stream(seed+31)
-    return scatterWith(rb,b.beard>0?30000:0,(v,p)=>{const m=Math.max(M(v,8),neckMask(p),burn(p[1]*1e3,p[2]*1e3)*(M(v,10)<.25?.8:0));return m>.02&&M(v,3)<.35&&M(v,11)<.2?m**.8*(p[1]>.236&&Math.abs(p[0])<.034?2.6:1):0},(s,tri,u,v,p,n)=>{
-      const [w,share]=z(p[0]*1e3,p[1]*1e3,p[2]*1e3);if(rb()>w)return
-      const wild=curl*(.25+.75*Math.min(1,size*3)),side=Math.sign(p[0])||1,must=p[1]>.2375&&Math.abs(p[0])<.03
-      const L=long*share*(.62+.55*rb())*(must?Math.min(1,.013/(long*share)):1),lay=Math.min(1,L/.006)
-      const down=flat(must?[side*(1.1+Math.abs(p[0])*20),-.75,.1]:[p[0]*(3+4*lay),-1,.1],n),clump=Math.sin(p[0]*900+p[1]*340)*.22*lay
-      const d=norm(mad(mad(down,cross(n,down),clump+rb(-.22,.22)*(1+wild)),n,.85-.35*lay+rb(-.2,.2))),g=[rb(-.5,.5)*wild-(must?0:p[0]*3*lay),-.55*lay+rb(-.4,.4)*wild,rb(-.4,.4)*wild+(must?.0:.12*lay)]
-      s.add(tri,u,v,L,rb(.00009,.00015),mad(d,[rb(-.2,.2),rb(-.2,.2),0],1),g,rb())
+    const c={...beardDefaults,...b},z=beardZones(c),rb=stream(seed+31),size=c.beardLength,curl=c.beardCurl,long=.0007+.062*size**1.6,full=Math.min(1,size*4)
+    const lip=(tri,u,v)=>(M(tri[0],3)*(1-u-v)+M(tri[1],3)*u+M(tri[2],3)*v)
+    // Mèches : un bruit doux oriente ensemble les poils voisins.
+    const lay2=(x,y)=>noise(x/4.2+7,y/6+3)*.62+noise(x/1.7+31,y/2.6+11)*.38
+    return scatterWith(rb,c.beard>0?Math.round((22000+26000*full)*(face.light?.6:1)):0,(v,p)=>{const w=z(p[0]*1e3,p[1]*1e3,p[2]*1e3)[0],up=p[1]>.232&&Math.abs(p[0])<.03;return p[2]>.026&&p[1]>.15&&p[1]<.312?(w*1.2+.04)*(up?1.9:1):0},(s,tri,u,v,p,n)=>{
+      const A=P(tri[0]),B=P(tri[1]),C=P(tri[2]),x=(A[0]*(1-u-v)+B[0]*u+C[0]*v)*1e3,y=(A[1]*(1-u-v)+B[1]*u+C[1]*v)*1e3,d=(A[2]*(1-u-v)+B[2]*u+C[2]*v)*1e3
+      if(lip(tri,u,v)>.42||M(tri[0],10)>.35||M(tri[0],11)>.2)return
+      // Lisière irrégulière : quelques poils dépassent, d'autres manquent.
+      const wob=noise(x/3+50,y/3)*2.6,[w,share]=z(x+wob,y+wob+rb(-1.6,1.6),d);if(rb()>w)return
+      const a=Math.abs(x),side=Math.sign(x)||1,must=y>233&&a<32,g=lay2(x,y),wild=(.15+curl)*(.3+.7*full),bulk=.55+.6*rb()**.7
+      let L=long*share*bulk*(rb()<.06?1.35:1);const lie=Math.min(1,L/.005)
+      if(must)L=Math.min(L,.0125,(y-232)*.0009+.0018)
+      const down=must?[side*(.10+a*.034),-1,.05]:[x*(a>30?.004:.010)*(1-.6*lie)*(1+.8*rb()),-1,.08+(y<205?.5*lie:0)]
+      const f=flat(down,n),t=norm(mad(f,cross(n,f),g*.75*(.35+lie*.65)+rb(-.13,.13)*(1+2*wild))),stand=(must?.34:.62)-.30*lie
+      const dir=norm(mad(t,n,stand+rb(-.10,.16)+.25*wild*rb()))
+      const bend=[-x*.026*Math.min(1,L/.03)*(must?0:1)+g*.35*lie+rb(-.35,.35)*wild-side*(must?-.10:a*.004*lie),-.42*lie+rb(-.25,.25)*wild,(must?-.06:-.02-.10*lie)+rb(-.25,.3)*wild]
+      s.add(tri,u,v,L,(.045+.05*rb())*(1+.25*full)*1e-3*(face.light?1.35:1),dir,bend,rb())
     }).done(6,1)
   }
   const vellus=scatter(12000,(v,p)=>p[2]>.02&&p[1]>.18?(1-M(v,3))*(1-M(v,4))*(1-M(v,9)*.9)*(1-M(v,7))*(1-M(v,11)):0,(s,tri,u,v,p,n)=>{

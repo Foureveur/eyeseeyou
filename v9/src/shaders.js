@@ -66,7 +66,7 @@ export const depthFS=head+`void main(){}`
 export const skinFS=head+light+`
 in vec3 P,N;in vec2 st;in vec4 a0,a1,a2,a3;in float strain,depth;
 uniform sampler2D relief,pores,mottle;
-uniform vec3 tone,canthusL,canthusR;uniform vec3 socketL,socketR;uniform vec4 beardZone,beardMore;uniform float grainGain,socketGain,redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;uniform vec4 scalpTint;in vec3 Q;
+uniform vec3 tone,canthusL,canthusR;uniform vec3 socketL,socketR;uniform vec4 beardMore;uniform float grainGain,socketGain,redness,sebum,poreGain,wrinkle,freckles,beardShade,scalpShade,viewMode,flush,age;uniform vec3 hairEdge;uniform vec4 scalpTint;in vec3 Q;
 // Même formule que hairline() dans hair.js.
 float hairline(){float f=Q.y-.355+(.112-Q.z)*.6,e=(hairEdge.x*.055+hairEdge.y*.05*smoothstep(.014,.042,abs(Q.x)))*smoothstep(.325,.35,Q.y),r=length(vec3(Q.x,(Q.y-.400)*.8,Q.z+.012));return (e>.0005?smoothstep(-.004,.006,f-e):1.)*(1.-hairEdge.z*(1.-smoothstep(.012+.03*hairEdge.z,.030+.045*hairEdge.z,r)));}
 // Bouche : ouverture (centre, axes, demi-tailles), lèvres (couleur, teinte, brillance, ridules), fard, intérieur (blancheur, gencive, salive, mélanine).
@@ -196,11 +196,7 @@ void main(){
   alb*=mix(vec3(1),vec3(.62,.30,.30),lips*smoothstep(.62,1.05,crease)*clamp(lipWear-.35,0.,1.)); // gerçures
   alb=mix(alb,lipPaint.rgb*(.88+.2*mot)*(1.-.35*crease),lips*lipPaint.a);
   
-  if(beardShade>0.&&part<.5&&Q.z>.03){vec2 q=vec2(abs(Q.x),Q.y)*1000.;float must=smoothstep(236.,240.,q.y)*(1.-smoothstep(26.,33.,q.x)),soul=(1.-smoothstep(5.,10.,q.x))*smoothstep(212.,217.,q.y)*(1.-smoothstep(232.,236.,q.y)),flank=1.-smoothstep(33.,41.,q.x+(q.y-215.)*.10),neck=1.-smoothstep(178.,190.,q.y),line=228.+26.*beardMore.y-.35*(60.-q.x);
-    float cheek=(1.-flank)*(1.-smoothstep(line-3.,line+5.,q.y)),chin=flank*(1.-must)*(1.-soul)*(1.-smoothstep(5.,9.,max(0.,q.y-214.))*(1.-smoothstep(14.,21.,q.x)));
-    float w=(1.-neck)*(must*beardZone.x+soul*beardZone.z+chin*beardZone.y+cheek*(1.-must)*beardZone.w)+neck*beardMore.x*max(beardZone.y,beardZone.w)*smoothstep(150.,172.,q.y)*(1.-smoothstep(48.,64.,q.x));
-    float burn=smoothstep(31.,38.,Q.z*1000.)*(1.-smoothstep(50.,63.,Q.z*1000.))*smoothstep(203.,216.,q.y)*(1.-smoothstep(292.,306.,q.y))*step(45.,q.x)*beardMore.w;w=max(w,burn);
-    alb*=mix(vec3(1),beardMore.z*vec3(1.,.98,.98)+vec3(.0),min(1.,w)*max(max(smoothstep(.05,.4,beard),neck),burn)*beardShade*(1.-lips));}
+  float coat=skin*beard*beardShade*(1.-lips);alb*=mix(vec3(1),beardMore.z*vec3(1.,.97,.97),coat*(.82+.36*(mot-.5)));
   alb*=mix(vec3(1),vec3(.40,.37,.36),smoothstep(.0,.9,hair+(mot-.5)*.5)*scalpShade*.95*hairline());
   // Sous une chevelure, le cuir prend la teinte des cheveux : aucun trou clair entre les mèches.
   alb=mix(alb,scalpTint.rgb,smoothstep(.10,.55,hair)*scalpTint.a*hairline());
@@ -261,7 +257,7 @@ void main(){
   float Fe=f0+(max(1.-rough,f0)-f0)*pow(1.-nv,5.);
   sp+=studio(reflect(-V,n),rough,0.)*Fe*so*mix(.8,1.25,oil)*mix(.25,1.,veil);
   if(wet>.02&&part<.5)sp+=studio(reflect(-V,n),.12,.4)*.035*smoothstep(.3,.95,wet)*ao;
-  dif*=1.-.85*nostril;dif*=socket;sp*=mix(vec3(1),socket,.8);
+  sp*=1.-beardMore.w*min(1.,coat*1.3);dif*=1.-.85*nostril;dif*=socket;sp*=mix(vec3(1),socket,.8);
   // Film de salive : un second reflet net, posé sur la normale lisse.
   if(part>.5||wet>.5){dif+=keyColor*vec3(.075,.030,.026)*smoothstep(0.,.0004,mouthS.x*mouthS.y*3.)*sqrt(ao);float film=.045*oral.z;vec3 hs=normalize(L+V);sp+=studio(reflect(-V,normalize(mix(n,n0,.35))),part>2.5||part<.5?.30:part>1.4?.34:.24,.35)*film*(1.+4.*pow(1.-nv,4.))*ao*1.3;sp+=keyColor*sh*D(max(dot(normalize(mix(n,n0,.5)),hs),0.),.055)*film*.10*nls;dif*=mix(.35,1.,smoothstep(0.,.25,ao));sp*=smoothstep(0.,.12,ao);}
   else if(lips>.02&&lipMat.z>.3){float film=.035*(lipMat.z-.3)*lips;sp+=studio(reflect(-V,normalize(mix(n,n0,.45))),.10,.8)*film*(1.+5.*pow(1.-nv,4.))*mix(sh,1.,.35)*so;}
@@ -465,21 +461,21 @@ void main(){
   }
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
-  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;else if(kind>.5&&kind<1.5)p+=normalize(eye-p)*(casting>.5?.0009:.0013);ex=corner.y;
+  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:kind>.5&&kind<1.5?1.7:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;else if(kind>.5&&kind<1.5)p+=normalize(eye-p)*(casting>.5?.0009:.0013);ex=corner.y;
   vec3 S=normalize(cross(T,eye-p));p+=S*corner.y*W*.5;P=p;gl_Position=proj*view*vec4(p,1.);
 }`
 export const strandFS=head+light+`
-in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind,casting,grey;
+in vec3 P,T;in float t,rnd,cover,ex,depth;uniform vec3 hairColor;uniform float opacity,kind,casting,grey,pre;
 void main(){
   if(casting>.5){float e=1.-ex*ex,al=clamp(cover*e*e,0.,.8);vec3 hue=casting>1.5?vec3(.0,.016,.022):vec3(.0,.046,.052);oDiffuse=vec4(hue*al*keyColor,al);oSpecular=vec4(0,0,0,al*(casting>1.5?1.:.8));oAlbedo=vec4(0);return;}
   vec3 V=normalize(eye-P),L=keyDir,H=normalize(L+V);vec3 tt=normalize(T);
   float tl=dot(tt,L),th=dot(tt,H),s=sqrt(max(0.,1.-tl*tl));float sh=mix(.35,1.,shadow(P,normalize(L+V)*.6));
-  vec3 c=mix(hairColor*mix(.72,1.35,rnd),vec3(.33,.315,.295)*mix(.6,1.2,fract(rnd*7.3)),step(fract(rnd*31.7),grey));if(kind>.5&&kind<1.5)c*=mix(.5,1.1,t);
+  vec3 c=mix(hairColor*mix(.72,1.35,rnd),vec3(.31,.275,.24)*mix(.6,1.2,fract(rnd*7.3)),step(fract(rnd*31.7),grey));if(kind>.5&&kind<1.5)c*=mix(.38,1.2,t);
   vec3 r=c*(keyColor*s*sh*.62+fillColor*.35+rimColor*.55*sqrt(max(0.,1.-pow(dot(tt,rimDir),2.)))+ambient*2.1);
   float th2=dot(tt,normalize(rimDir+V));
   r+=(keyColor*sh*pow(max(0.,1.-th*th),70.)*.035+rimColor*pow(max(0.,1.-th2*th2),30.)*.05)*(.35+c*2.);
   if(kind>1.5&&kind<2.5)r+=(rimColor*.10+keyColor*.03*sh);
-  float al=cover*opacity*(1.-.4*t)*smoothstep(1.,.25,abs(ex))*1.25;
+  float al=cover*opacity*(1.-.4*t)*smoothstep(1.,.25,abs(ex))*1.25;if(pre>.5&&al*2.2<fract(rnd*61.7))discard;
   oDiffuse=vec4(0,0,0,al);oSpecular=vec4(r*al,al);oAlbedo=vec4(0,0,0,al);
 }`
 

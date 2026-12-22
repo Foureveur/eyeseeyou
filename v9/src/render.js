@@ -87,13 +87,15 @@ export async function createRenderer(canvas,face,strands,base){
   ids.forEach((v,i)=>m.set(face.masks.subarray(v*16,v*16+16),i*16))
   buffer(ids);gl.enableVertexAttribArray(0);gl.vertexAttribIPointer(0,1,gl.UNSIGNED_INT,0,0)
   buffer(uv);attr(1,2,gl.UNSIGNED_SHORT,true,0,0)
-  buffer(m);for(let k=0;k<4;k++)attr(2+k,4,gl.UNSIGNED_BYTE,true,16,k*4)
+  const maskBuffer=buffer(m);for(let k=0;k<4;k++)attr(2+k,4,gl.UNSIGNED_BYTE,true,16,k*4)
   buffer(tri,gl.ELEMENT_ARRAY_BUFFER)
   const eyeVAO=gl.createVertexArray();gl.bindVertexArray(eyeVAO)
   const A=72,B=96,gv=[],gi=[]
   for(let i=0;i<=A;i++)for(let j=0;j<=B;j++){gv.push(i/A,j/B);if(i<A&&j<B){const a=i*(B+1)+j;gi.push(a,a+B+1,a+1,a+1,a+B+1,a+B+2)}}
   buffer(new Float32Array(gv));attr(0,2,gl.FLOAT,false,0,0);buffer(new Uint16Array(gi),gl.ELEMENT_ARRAY_BUFFER)
   const hair={}
+  /** Renvoie les masques de peau après un changement de barbe. */
+  function repaint(){ids.forEach((v,i)=>{m[i*16+8]=face.masks[v*16+8]});gl.bindBuffer(gl.ARRAY_BUFFER,maskBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,m)}
   /** (Re)plante un jeu de poils ; les tampons précédents sont libérés. */
   function plant(k,s){
     if(hair[k]){gl.deleteVertexArray(hair[k].vao);hair[k].buffers.forEach(b=>gl.deleteBuffer(b))}
@@ -157,7 +159,7 @@ export async function createRenderer(canvas,face,strands,base){
   const mouth=m=>{const o=face.mouth(),[x,y,z]=o.at,axis=k=>V.norm([m[k*4],m[k*4+1],m[k*4+2]]);return {mouthC:[0,1,2].map(i=>m[i]*x+m[4+i]*y+m[8+i]*z+m[12+i]),mouthX:axis(0),mouthY:axis(1),mouthS:o.size}}
   return {
     gl,stats,
-    update(){upload();version++},plant,dress,
+    update(){upload();version++},plant,repaint,dress,
     /** scene : caméra, tête, regards, matière et lumière déjà résolus. */
     render(c){
       const w=canvas.width,h=canvas.height,near=.03,far=2.5
@@ -204,12 +206,14 @@ const b=ribbon(mane.segments),w0={guides,cards,parents:comb.count,view,proj,head
       }
       if(c.viewMode<.5||c.viewMode>3.5){
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
-        const strands_=(k,s,cast)=>{
+        const strands_=(k,s,cast,pre=0)=>{
           const b=hair[k],n=Math.round(b.count*Math.min(1,s.density));if(!n)return
-          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,casting:cast,R:c.eyes[0].R,socketL:c.eyes[0].center,socketR:c.eyes[1].center,follow:[0,0,0,0],turn:[0,0],grey:0,...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
+          withRaw('strand',{...bones,...shade,screen:[w,h],kind:b.kind,casting:cast,R:c.eyes[0].R,socketL:c.eyes[0].center,socketR:c.eyes[1].center,follow:[0,0,0,0],turn:[0,0],grey:0,pre,...s},()=>{gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.verts,n)})
         }
         if(L.keyDir[2]>.1)for(const [k,type] of [['brow',1],['lash',2]])if(c.hair[k])strands_(k,c.hair[k],type)
         for(const [k,s] of Object.entries(c.hair))strands_(k,s,0)
+        // La barbe a du volume : sa profondeur est écrite après coup, un poil sur n selon sa finesse, pour que le flou d'arrière-plan l'épargne.
+        if(c.hair.beard?.density>0){gl.colorMask(false,false,false,false);gl.depthMask(true);gl.disable(gl.BLEND);strands_('beard',c.hair.beard,0,1);gl.enable(gl.BLEND);gl.colorMask(true,true,true,true)}
         gl.disable(gl.BLEND);gl.depthMask(true)
       }
       T.pairs.forEach(([r,d],i)=>{

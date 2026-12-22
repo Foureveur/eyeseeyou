@@ -1,5 +1,5 @@
 import {Face,unpack} from './mesh.js'
-import {grow,browLine,beardDefaults,beardStyles} from './strands.js'
+import {grow,browLine,beardDefaults,beardStyles,beardZones} from './strands.js'
 import {createRenderer,rotation,V} from './render.js'
 import {Viewer,aim,gazeDefaults} from './gaze.js'
 import {Behaviour,moods} from './behaviour.js'
@@ -116,7 +116,7 @@ export const app={
     if('lidFold' in values||'nasolabial' in values||'age' in values){state.face.foldAmount=[c.lidFold,lerp(.05,2.1,c.age),c.nasolabial*lerp(.35,1.6,c.age)];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in browDefaults)){strands.brow=strands.growBrow(c);renderer.plant('brow',strands.brow)}
-    if(Object.keys(values).some(k=>k in beardDefaults&&k!=='beardTone'&&k!=='beardGrey')){strands.beard=strands.growBeard(c);renderer.plant('beard',strands.beard)}
+    if(Object.keys(values).some(k=>k in beardDefaults&&k!=='beardTone'&&k!=='beardGrey')){state.face.stubble(beardZones(c));renderer.repaint();strands.beard=strands.growBeard(c);renderer.plant('beard',strands.beard)}
     if('corneaBump' in values){state.face.corneaBump=c.corneaBump;behaviour.invalidate()}
     if('earRelief' in values){state.face.earRelief=c.earRelief;behaviour.invalidate()}
     if(combKeys.some(k=>k in values))state.comb=true
@@ -266,7 +266,7 @@ function draw(){
   renderer.render({
     eye:cam.eye,target:cam.target,fov:cam.fov,head,light:L,back:L.back,time,viewMode:c.view,samples:state.samples,
     focus:V.dot(V.sub(cam.eye,front),cam.dir),aperture:cam.aperture*c.depth*(scale<.6?0:1),exposure:.92*c.exposure,grain:c.grain,scatter:c.scatter,
-    skin:{tone,grainGain:c.skinGrain,socketGain:c.socketShade,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores*lerp(.40,1.3,c.age),wrinkle:c.wrinkles*lerp(.05,2.8,c.age),age:c.age,freckles:c.freckles,beardShade:Math.min(1,c.beard*1.2)*lerp(.72,1,Math.min(1,c.beardLength*4))*(1-dark*.25),beardZone:[c.beardMous,c.beardChin,c.beardSoul,c.beardCheek],beardMore:[c.beardNeck,c.beardLine,lerp(.30,.55,c.beardGrey)*lerp(1,.8,Math.min(1,c.beardLength*4)),c.beardBurn],scalpShade:styled?Math.max(c.scalp,.9):c.scalp,scalpTint:[...V.mul(hc,.55),styled?.85*step(.012,.026,.012+c.hairLength**1.35*.5)*Math.min(1,c.hairDensity*1.4):0],hairEdge:[c.hairLine,c.hairTemple,c.hairCrown],earGlow:c.earGlow,lipWear:c.lipWear,lipBlend:c.lipBlend,lipMat:[c.lipColor,c.lipTone,c.lipGloss,c.lipLines],lipPaint:[...paints[c.paint],c.paint?c.paintAmount:0],oral:[c.teethWhite,c.gumTone,c.saliva,dark],flush:behaviour.flush*(1-.6*dark)},
+    skin:{tone,grainGain:c.skinGrain,socketGain:c.socketShade,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores*lerp(.40,1.3,c.age),wrinkle:c.wrinkles*lerp(.05,2.8,c.age),age:c.age,freckles:c.freckles,beardShade:Math.min(1,c.beard*1.2)*lerp(.72,1,Math.min(1,c.beardLength*4))*(1-dark*.25),beardMore:[0,0,lerp(lerp(.55,.10,Math.min(1,c.beardLength*3.6)),.5,c.beardGrey*.6),lerp(.35,.95,Math.min(1,c.beardLength*5))],scalpShade:styled?Math.max(c.scalp,.9):c.scalp,scalpTint:[...V.mul(hc,.55),styled?.85*step(.012,.026,.012+c.hairLength**1.35*.5)*Math.min(1,c.hairDensity*1.4):0],hairEdge:[c.hairLine,c.hairTemple,c.hairCrown],earGlow:c.earGlow,lipWear:c.lipWear,lipBlend:c.lipBlend,lipMat:[c.lipColor,c.lipTone,c.lipGloss,c.lipLines],lipPaint:[...paints[c.paint],c.paint?c.paintAmount:0],oral:[c.teethWhite,c.gumTone,c.saliva,dark],flush:behaviour.flush*(1-.6*dark)},
     iris:{pupil,irisR:c.irisSize*1e-3,wetness:f.wetness,irisTint:[...iris.c,iris.a],tissueTone:[c.irisTone,c.irisMelanin+iris.m,c.irisSaturation*iris.s,c.irisRelief],band:[c.limbus,c.limbusWidth,c.limbusSoft,c.chamber],white:[c.veins,c.sclera,c.scleraTone,0],gloss:[c.glints,c.windowSize,c.tears,c.caustic]},
     feed:eye?.live&&c.feed>0?{canvas:eye.view,version:eye.version,gain:c.feed}:state.feed,
     eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],...aperture(side===2?1:-1,pupil)}}),
@@ -332,7 +332,7 @@ async function start(){
   const mobile=matchMedia('(pointer: coarse)').matches
   state.samples=mobile?2:4;state.light=mobile;if(mobile)scale=.8
   const pack=await unpack(new URL('../assets/head.bin',import.meta.url))
-  const face=state.face=new Face(pack);strands=grow(face);mane=new Hair(face);mane.share=state.light?.6:1
+  const face=state.face=new Face(pack);face.light=state.light;face.stubble(()=>[0]);strands=grow(face);mane=new Hair(face);mane.share=state.light?.6:1
   behaviour=new Behaviour(face);state.behaviour=behaviour
   renderer=await createRenderer(canvas,face,strands,new URL('../',import.meta.url))
   eye=new Camera((text,tone)=>ui?.camera(text,tone));eye.onstop=()=>{if(c.mode==='follow'||c.mode==='mirror')app.set({mode:'pointer'})}
