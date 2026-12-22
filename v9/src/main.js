@@ -123,6 +123,9 @@ function draw(){
   const face=state.face,f=state.frame,cam=camera(),L=framed(lights[c.light],c.shot),h=behaviour.head
   const breath=f.breath*.00035*c.life,head=rotation(h.yaw,h.pitch,h.roll,face.joints[1],[0,breath,0])
   const world=side=>{const j=face.joints[side],m=head.m4;return [0,1,2].map(i=>m[i]*j[0]+m[4+i]*j[1]+m[8+i]*j[2]+m[12+i])}
+  // Cadrages serrés : la caméra accompagne l'œil quand la tête suit le regard.
+  const keep={oeil:.92,regard:.6}[c.shot]
+  if(keep){const k=c.shot==='oeil'?[3]:[2,3],o=V.mul(k.reduce((t,i)=>V.add(t,V.sub(world(i),face.joints[i])),[0,0,0]),keep/k.length);cam.eye=V.add(cam.eye,o);cam.target=V.add(cam.target,o)}
   const front=V.add(world(cam.dir[0]>0?2:3),V.mul(cam.dir,.012)),tone=melanin(),dark=clamp(c.melanin*1.4),iris=irises[c.iris]
   const hc=mix3([.095,.052,.026],[.010,.0075,.006],clamp(c.melanin*1.9)),pupil=clamp(lerp(.16,.62,f.pupil)+c.pupil*.30,.06,.90)
   // Les cils accompagnent la fermeture et, plus discrètement, le regard vertical.
