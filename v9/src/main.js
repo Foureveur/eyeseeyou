@@ -17,7 +17,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,mix3=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t))
 
 // Visage de départ : quelqu'un, plutôt que la moyenne du modèle.
-const character={opening:.55,browHeight:-.7,browThick:1.2,browRidge:.7,eyeZ:-.45,foreSlope:.3,foreHeight:.25,temples:-.75,orbitSide:-.7,cheekProj:.6,cheekWidth:.1,cheeks:-.85,jawAngle:.2,jawWidth:-.35,noseHeight:.6,noseBump:.55,noseTip:-.4,noseBridge:-.3,noseLength:.3,chinProj:.4,chinCleft:.4,chinLength:.2,lipUpper:-.25,mouthWidth:.35,faceWidth:-.6,neck:-.35,age:.38,lidTilt:.1,nasolabial:1.15,hairVolume:.16,beard:.22}
+const character={opening:.55,browHeight:-.7,browThick:1.2,browRidge:.7,eyeZ:-.45,foreSlope:.3,foreHeight:.25,temples:-.8,orbitSide:-.5,skullWidth:.4,cheekProj:.6,cheekWidth:.1,cheeks:-.85,jawAngle:.2,jawWidth:-.35,noseHeight:.6,noseBump:.55,noseTip:-.4,noseBridge:-.3,noseLength:.3,chinProj:.4,chinCleft:.4,chinLength:.2,lipUpper:-.25,mouthWidth:.35,faceWidth:-.6,neck:-.35,age:.38,lidTilt:.1,nasolabial:1.15,hairVolume:.16,beard:.22}
 export const defaults={
   shot:'regard',light:'spot',mode:'pointer',mood:'neutre',intensity:1,life:1,react:1,posture:1,breathing:1,personality:'curious',curiosity:.55,tension:.42,
   melanin:.42,age:.22,redness:.5,sebum:.55,pores:1,skinGrain:1,socketShade:1,wrinkles:.62,foreheadLines:.7,frownLines:.7,skinLoose:.7,foldMap:1,freckles:.35,scatter:.7,scalp:1,beardStyle:'rase',...beardDefaults,brows:1,lidFold:1,nasolabial:1,vellus:1,
@@ -94,7 +94,7 @@ function sculpted(r){
   const n=(k=.42)=>(r()+r()+r()-1.5)*2*k,v={},gender=clamp((r()<.5?-1:1)*r(.25,1.1),-1,1),w=r()
   for(const k of sculptKeys)v[k]=n()
   for(const k of Object.keys(noseShapes.droit.v))v[k]*=1.3
-  v.orbitSide-=.45;v.temples-=.3;v.faceWidth-=.35;v.jawWidth-=.35;v.neck-=.8 // le modèle moyen est épais sur les côtés
+  v.orbitSide-=.45;v.temples-=.35;v.skullWidth=v.skullWidth*.8+.2;v.faceWidth-=.35;v.jawWidth-=.35;v.neck-=.8 // le modèle moyen est épais sur les côtés
   Object.assign(v,{noseShape:'',noseSplit:0,noseHook:Math.max(0,n(.5)),gender,weight:w<.55?n(.6):w<.85?r(.2,1.1):r(1,2.3),lipColor:r(.55,1),lipWear:clamp(.6+n(.22),.15,1.1),lipBlend:clamp(.5+n(.2),.1,1),teethGap:n(.12),teethLong:n(.4),noseTwist:n(.12),mouthTwist:n(.12),chinCleft:r()<.2?r(.4,1):0,earTip:0,lipSplit:n(.3),philtrum:r(.2,.9),
     browHeight:n(.35),browTilt:n(.5),browArch:gender*.3+n(.5),browGap:n(.4),browLong:n(.4),browThick:r(.75,1.15)-gender*.22,browHair:r(.85,1.15),browMess:r(.6,1.3),browPath:Array(20).fill(0)})
   return v

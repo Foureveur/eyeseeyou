@@ -5,6 +5,8 @@ const g=(...u)=>Math.exp(-u.reduce((s,x)=>s+x*x,0)),flat=(x,r)=>Math.exp(-((x/r)
 
 // p : x y z (mm, +x gauche du modèle), a=|x|, s=signe, n normale, ear et lip masques. Rend [dx,dy,dz].
 const out=(p,k)=>p.n.map(v=>v*k),noseW=p=>flat(p.a,20)*step(100,118,p.z)
+// L'oreille se déplace d'un bloc, avec la peau qui la porte.
+const seat=p=>{const e=p.ear;return {a:p.a+(72-p.a)*e,y:p.y+(284-p.y)*e,z:p.z+(20-p.z)*e}}
 const fields={
   // Nez
   noseLength:p=>[0,-5*noseW(p)*step(304,268,p.y)*step(243,257,p.y),0],
@@ -58,9 +60,11 @@ const fields={
   foreSlope:p=>[0,0,-10*step(322,372,p.y)*step(20,80,p.z)],
   foreWidth:p=>[p.x*.10*g((p.y-338)/26)*step(-10,60,p.z),0,0],
   browRidge:p=>[0,0,4.5*(g((p.a-20)/17,(p.y-319)/7)+.5*g(p.a/9,(p.y-315)/8))*step(90,108,p.z)],
-  temples:p=>[p.s*6*g((p.a-64)/14,(p.y-312)/20,(p.z-72)/26),0,0],
-  // Rebord externe de l'orbite : entre le coin de l'œil et la tempe, le visage doit tourner vite.
-  orbitSide:p=>{const w=g((p.a-68)/15,(p.y-304)/25)*step(25,75,p.z)*(1-p.ear);return [p.s*5*w,0,3*w]},
+  // Tempe : un creux large derrière le rebord osseux de l'œil, qui reste saillant ; la boîte crânienne suit.
+  temples:p=>{const q=seat(p),hollow=g((q.y-318)/27,(q.z-50)/27)*step(46,62,q.a),follow=step(270,318,q.y)*step(-85,10,q.z)*(1-.55*step(70,98,p.z));return [p.s*(4.6*hollow+.036*q.a*follow),0,0]},
+  // Côté de l'œil : du coin de l'œil jusqu'à l'oreille, d'un seul tenant, pour que le visage tourne sans marche.
+  orbitSide:p=>{const q=seat(p),w=g((q.y-303)/33)*step(40,70,q.a)*step(-75,30,q.z)*(1-p.eye);return [p.s*5*w,0,2.4*w*step(30,75,q.z)]},
+  skullWidth:p=>{const q=seat(p);return [p.s*q.a*.10*step(278,342,q.y)*(1-.35*step(75,110,p.z)),0,0]},
   faceWidth:p=>[p.x*.085,0,0],
   skullBack:p=>[0,0,-12*step(20,-70,p.z)*step(215,275,p.y)],
   // Oreilles
@@ -107,7 +111,7 @@ const feminine={jawWidth:-.75,jawAngle:-.8,chinWidth:-.45,chinLength:-.3,chinPro
 
 /** Réglages présentés dans l'atelier : groupe → [clé, nom, étiquette gauche/droite]. */
 export const sculptGroups={
-  'Visage':[['faceWidth','Largeur du visage'],['foreHeight','Hauteur du front'],['foreWidth','Largeur du front'],['foreSlope','Front fuyant'],['browRidge','Arcade sourcilière'],['temples','Tempes'],['skullBack','Arrière du crâne'],['neck','Largeur du cou']],
+  'Visage':[['faceWidth','Largeur du visage'],['foreHeight','Hauteur du front'],['foreWidth','Largeur du front'],['foreSlope','Front fuyant'],['browRidge','Arcade sourcilière'],['temples','Tempes'],['skullWidth','Largeur du crâne'],['skullBack','Arrière du crâne'],['neck','Largeur du cou']],
   'Yeux : position':[['eyeGap','Écartement'],['eyeY','Hauteur'],['eyeZ','Saillie'],['eyeSize','Taille'],['orbitSide','Épaisseur sur les côtés']],
   'Nez':[['noseLength','Longueur'],['noseProj','Projection'],['noseRoot','Racine'],['noseHeight','Hauteur de l’arête'],['noseBump','Creux / bosse'],['noseBone','Largeur de l’os'],['noseBridge','Largeur de l’arête'],['noseTip','Largeur de la pointe'],['noseBall','Rondeur de la pointe'],['noseTurn','Pointe relevée'],['noseHook','Pointe tombante'],['noseSplit','Pointe fendue'],['noseWings','Largeur des ailes'],['noseThick','Épaisseur des ailes'],['noseFlare','Ailes relevées'],['noseGroove','Sillon des ailes'],['noseHoles','Taille des narines'],['noseSlit','Narines allongées'],['noseColumella','Cloison'],['noseTwist','Déviation']],
   'Bouche':[['mouthWidth','Largeur'],['mouthY','Hauteur'],['mouthZ','Avancée'],['lipUpper','Lèvre supérieure'],['lipLower','Lèvre inférieure'],['lipPillow','Relief des lèvres'],['cupid','Arc de Cupidon'],['lipEdge','Ourlet'],['lipSplit','Sillon central'],['mouthCorner','Coins relevés'],['philtrum','Philtrum'],['mouthTwist','Asymétrie']],

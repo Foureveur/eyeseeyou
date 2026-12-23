@@ -76,7 +76,7 @@ export function rim(ctx,line,mm,mask,box){
 const browIds=new Set(Object.values(brows).flat(2)),irisIds=468
 // Expressions cherchées en même temps que la morphologie : sans elles, un sourire élargirait le visage.
 const moves=[['jaw_drop','jawOpen',1.2],...[['Left','r'],['Right','l']].flatMap(([a,s])=>[['lip_corner_puller_'+s,'mouthSmile'+a,.95],['lip_corner_depressor_'+s,'mouthFrown'+a,.9],['upper_lip_raiser_'+s,'mouthUpperUp'+a,.9],['lower_lip_depressor_'+s,'mouthLowerDown'+a,.9],['cheek_raiser_'+s,'cheekSquint'+a,.6],['lip_stretcher_'+s,'mouthStretch'+a,.7],['lip_pucker_'+s,'mouthPucker',.8],['lip_pressor_'+s,'mouthPress'+a,.6],['eyes_closed_'+s,'eyeBlink'+a,.6],['upper_lid_raiser_'+s,'eyeWide'+a,.6]])]
-const loose={orbitSide:0,gender:0,asym:0,eyeSize:.35,weight:.45,browY:0,browRidge:.2,noseSplit:0,skullBack:0,neck:0,earSize:0,earOut:0,earY:0,earLobe:0,earTip:0,mouthTwist:.35,noseTwist:.35,noseHook:.2,chinCleft:0,lipSplit:0,lipEdge:0,philtrum:0}
+const loose={orbitSide:0,skullWidth:0,gender:0,asym:0,eyeSize:.35,weight:.45,browY:0,browRidge:.2,noseSplit:0,skullBack:0,neck:0,earSize:0,earOut:0,earY:0,earLobe:0,earTip:0,mouthTwist:.35,noseTwist:.35,noseHook:.2,chinCleft:0,lipSplit:0,lipEdge:0,philtrum:0}
 
 /** Base linéaire : effet de chaque réglage sur chaque repère, en millimètres. */
 function basis(face,identity,table){
