@@ -122,6 +122,29 @@ export function apply(d,list,joint,s,R,D){
 // Grille de 1 mm autour de l'orbite, pour tendre la peau entre le bord libre, le nez et le sourcil.
 const GX=-34,GY=-22,GW=61,GH=43,GN=GW*GH
 const Z0=new Float32Array(GN),W0=new Float32Array(GN),H0=new Float32Array(GN),M0=new Float32Array(GN),floor_=new Float32Array(GN),top_=new Float32Array(GN),loose=new Float32Array(GN),far=new Float32Array(GN),todo=new Uint16Array(GN),soft=new Uint16Array(GN),wide=new Float32Array(GN),swap=new Float32Array(GN),low_=new Float32Array(GN),fold_=new Float32Array(GN)
+/**
+ * Fermeture : la paupière basse n'est pas un volet, elle glisse vers le nez (3,3 mm en moyenne, Shore 1985) et le
+ * point lacrymal monte vers la caroncule. La peau défile sur la surface tendue par `drape`, à appeler juste avant.
+ */
+export function slide(d,list,joint,s,D,shut,below){
+  if(shut<.01)return
+  const [jx,jy,jz]=joint,{raw:m,dy,dx,x0,x1}=D,L=x1-x0,lo=u=>{
+    let k=0;while(k<N-2&&x0+L*spread[k+1]+dx[k+1]<u)k++
+    const a=x0+L*spread[k]+dx[k],b=x0+L*spread[k+1]+dx[k+1],t=clamp((u-a)/(b-a));return (m[k*2+1]+dy[k*2+1])*(1-t)+(m[k*2+3]+dy[k*2+3])*t
+  },c0=x0+dx[0],c1=x1+dx[N-1]
+  for(let n=0;n<list.length;n++){
+    const o=list[n]*4,u=(d[o]-jx)*s*1e3,y=(d[o+1]-jy)*1e3,e=u-c0
+    if(e<0||u>c1+8||y<-17)continue
+    const edge=lo(u),depth=edge-y,tail=1-step(-11,-.5,u-c1)
+    // La peau basse part avec le bord ; la joue, à 13 mm, ne bouge plus. La paupière haute, elle, ne glisse pas.
+    const go=3.3*shut*step(0,8,e)*tail*below[n]/255*(1-step(1.5,13,depth))
+    const up=.35*shut*step(1,5,e)*(1-step(7,16,e))*(depth>0?1-step(1,9,depth):1-step(1,7,-depth))
+    if(go<.001&&up<.001)continue
+    const U=u-go,Y=y+(lo(U)-edge)*(1-step(1,9,Math.abs(depth)))+up,g=[u-GX,y-GY,U-GX,Y-GY]
+    if(g[0]<1||g[1]<1||g[0]>GW-2||g[1]>GH-2)continue
+    d[o]=jx+U*s*1e-3;d[o+1]=jy+Y*1e-3;d[o+2]+=(smooth(H0,g[2],g[3])-smooth(H0,g[0],g[1]))*1e-3
+  }
+}
 const read=(g,x,y)=>{const i=clamp(Math.floor(x),0,GW-2),j=clamp(Math.floor(y),0,GH-2),a=clamp(x-i),b=clamp(y-j),o=j*GW+i;return (g[o]*(1-a)+g[o+1]*a)*(1-b)+(g[o+GW]*(1-a)+g[o+GW+1]*a)*b}
 /** Lecture en B-spline quadratique : la pente reste continue, l'éclairage ne montre pas la grille. */
 const smooth=(g,x,y)=>{

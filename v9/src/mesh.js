@@ -3,7 +3,7 @@
 // réévalué que si une expression ou la morphologie change.
 
 import {sculptor} from './sculpt.js'
-import {apply,drape,design,lidDefaults,spread} from './lids.js'
+import {apply,drape,slide,design,lidDefaults,spread} from './lids.js'
 
 const types={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array,f4:Float32Array}
 export async function unpack(url){
@@ -455,7 +455,7 @@ export class Face{
   /** Peau de l'orbite, au niveau fin, et bords à garder hors du globe. */
   setupWarp(){
     this.lid={2:{...lidDefaults},3:{...lidDefaults}}
-    const d=this.data,mark=new Uint8Array(this.total);this.orbit={};this.dry={};this.bent={};this.hidden={2:0,3:0};this.rims={};this.shapeOf={}
+    const d=this.data,mark=new Uint8Array(this.total);this.orbit={};this.dry={};this.below={};this.bent={};this.hidden={2:0,3:0};this.rims={};this.shapeOf={}
     for(const side of [2,3]){
       const j=this.joints[side],s=side===2?1:-1,list=[],rim=[]
       for(let v=0;v<this.total;v++){
@@ -466,6 +466,11 @@ export class Face{
       }
       // Peau (255) ou doublure muqueuse (0) : seule la peau suit la membrane jusque sous un repli.
       this.dry[side]=Uint8Array.from(list,v=>Math.max(0,Math.min(255,(70-this.masks[v*16+4])*6)))
+      // Peau de la paupière basse, repérée œil ouvert : une fois fermé, les deux bords se confondent.
+      const m=this.margins(side),L=m.x1-m.x0
+      this.below[side]=Uint8Array.from(list,v=>{
+        const u=(d[v*4]-j[0])*s*1e3,t=Math.max(0,Math.min(1,(u-m.x0)/L)),f=Math.acos(1-2*t)/Math.PI*23,i=Math.min(22,f|0),h=f-i,T=m.table
+        const mid=((T[i*2]+T[i*2+1])*(1-h)+(T[i*2+2]+T[i*2+3])*h)/2;return (d[v*4+1]-j[1])*1e3<mid?255:0})
       this.orbit[side]=Uint32Array.from(list);this.bent[side]=new Float32Array(list.length*3);this.rims[side]=Uint32Array.from(rim)
     }
     // Les normales de toute l'orbite suivent la déformation, même en mise à jour partielle.
@@ -482,6 +487,7 @@ export class Face{
       const j=this.joints[side],s=side===2?1:-1
       const D=design(this.margins(side),this.lid[side])
       apply(d,this.orbit[side],j,s,R*1e3,D);this.hidden[side]=drape(d,this.orbit[side],j,s,R*1e3,D,this.lid[side].full,this.dry[side],this.bent[side])
+      slide(d,this.orbit[side],j,s,D,(this.shut?.[side]??0)*(this.corner??1),this.below[side])
     }
     this.creases()
     for(const side of [2,3]){
@@ -493,7 +499,7 @@ export class Face{
         const x=d[o]-j[0],y=d[o+1]-j[1],l=Math.sqrt(x*x+y*y+z*z),c=(x*g[0]+y*g[1]+z*g[2])/l
         if(c<.6||l>R+.0084)continue
         const e=(l-eyeRadius(R,c))*1e3;if(e<.15||e>7)continue // le bord libre reste au contact, la peau épaisse amortit
-        const a=Math.min(1,(e-.15)/1.1),t=Math.max(0,Math.min(1,(e-2)/5)),k=1+gain*Math.exp(-(1-c)/.075)*a*a*(3-2*a)*(1-t*t*(3-2*t))/l
+        const a=Math.min(1,(e-.15)/1.1),t=Math.max(0,Math.min(1,(e-2)/5)),k=1+gain*this.free(side,x*1e3)*Math.exp(-(1-c)/.075)*a*a*(3-2*a)*(1-t*t*(3-2*t))/l
         d[o]=j[0]+x*k;d[o+1]=j[1]+y*k;d[o+2]=j[2]+z*k
       }
       // Dernière passe de contact : la cornée soulève la paupière qui la recouvre.
@@ -552,6 +558,7 @@ export class Face{
         const k=w*s.s
         for(let j=s.o,e=s.o+s.n;j<e;j++){const v=a.shapeIndex[j]*4,d=j*3;cage[v]+=a.shapeDelta[d]*k;cage[v+1]+=a.shapeDelta[d+1]*k;cage[v+2]+=a.shapeDelta[d+2]*k}
     })
+    this.shut={2:Math.max(0,Math.min(1,weights[this.index.eyes_closed_l]/1.1)),3:Math.max(0,Math.min(1,weights[this.index.eyes_closed_r]/1.1))}
     this.stick(weights);this.lick(weights)
     if(gaze)this.collide(gaze)
     this.strain()
@@ -581,12 +588,21 @@ export class Face{
     else this.normals(this.nFaces,this.nVerts)
     if(whole&&this.m1)this.fresh=true
   }
+  /** Part de peau libre : le canthus interne est tenu à l'os par son tendon, la cornée ne le soulève pas. */
+  free(side,x){
+    if(!this.anchor){
+      // Le sommet de la cage le plus proche du canthus, au repos : il suit la morphologie, jamais le regard.
+      this.anchor={};for(const e of [2,3]){const s=e===2?1:-1,j=this.pack.joints[e];let best=1e9;for(const {v,side:q} of this.lids)if(q===e){const u=(this.pack.arrays.position[v*3]-j[0])*s*1e3;if(u<best){best=u;this.anchor[e]=v}}}
+    }
+    const s=side===2?1:-1,c=(this.neutral[this.anchor[side]*3]-this.joints[side][0])*s*1e3,t=Math.max(0,Math.min(1,(x*s-c-ANCHOR[0])/ANCHOR[1]));return t*t*(3-2*t)
+  }
   collide(gaze){
     const {cage,radius,joints}=this
     for(let i=0;i<this.lids.length;i++){
       const {v,side,gap}=this.lids[i],j=joints[side],g=gaze[side],o=v*4
       const x=cage[o]-j[0],y=cage[o+1]-j[1],z=cage[o+2]-j[2],d=Math.hypot(x,y,z)
-      const min=eyeRadius(radius,(x*g[0]+y*g[1]+z*g[2])/d)+gap
+      if(d>radius+.0042)continue
+      const f=this.free(side,x*1e3),min=radius+(eyeRadius(radius,(x*g[0]+y*g[1]+z*g[2])/d)-radius)*f+gap*(.25+.75*f)
       if(d<min){const s=min/d;cage[o]=j[0]+x*s;cage[o+1]=j[1]+y*s;cage[o+2]=j[2]+z*s}
     }
   }
@@ -660,4 +676,5 @@ export class Face{
     return {table:out,x0,x1,corner:p[inner][1]}
   }
 }
+const ANCHOR=[3,9] // mm : début et longueur de la zone où la paupière redevient libre
 const concat=(a,b)=>{const r=new a.constructor(a.length+b.length);r.set(a);r.set(b,a.length);return r}

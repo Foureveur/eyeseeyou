@@ -25,6 +25,8 @@ const gestures={
   effort:{rise:.48,hold:.9,fall:.82,lean:.12,w:{brow_lowerer:.34,lid_tightener:.24,inner_brow_raiser:.08}},
   retenue:{rise:.35,hold:.55,fall:.7,lean:.25,w:{lip_pressor:.38,lip_tightener:.18,chin_raiser_b:.14}}
 }
+// L'œil seul va rarement au-delà de 20° : passé ce confort il freine, et n'atteint jamais son maximum.
+const soft=(x,a,m)=>{const v=Math.abs(x);return v<=a?x:Math.sign(x)*(a+(m-a)*(1-Math.exp(-(v-a)/(m-a))))}
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 const pulse=(t,g)=>ease(t/g.rise)*(1-ease((t-g.rise-g.hold)/g.fall))
 const between=(a,b)=>a+Math.random()*(b-a)
@@ -145,10 +147,10 @@ export class Behaviour{
     }
     // Écran gauche = côté droit du sujet.
     for(let [side,e,s,m] of [[2,f.right,'l',this.seen?.eyes.right],[3,f.left,'r',this.seen?.eyes.left]]){
-      let yaw=clamp(sight.out[side][0],-.68,.68),pitch=clamp(sight.out[side][1],-.5,.42),ly=f.y*SPAN[1]/(20*rad)
+      let yaw=soft(sight.out[side][0],.35,.51),pitch=soft(sight.out[side][1],.30,.42),ly=f.y*SPAN[1]/(20*rad)
       if(mk){
         const g=c.mirrorEyes,b=clamp(m.blink*Math.max(1,g)),up=clamp(.12-(m.y>0?.13:.32)*m.y),mix=(a,b)=>a+(b-a)*mk
-        yaw=mix(yaw,clamp(seen[side][0],-.68,.68));pitch=mix(pitch,clamp(seen[side][1],-.5,.42));ly=mix(ly,m.y)
+        yaw=mix(yaw,soft(seen[side][0],.35,.51));pitch=mix(pitch,soft(seen[side][1],.30,.42));ly=mix(ly,m.y)
         const low=clamp(.08+.12*m.y+m.squint*.26)
         e={blink:mix(e.blink,b),upper:mix(e.upper,up+(1-up)*b),lower:mix(e.lower,low+(1-low)*b)}
         add('upper_lid_raiser_'+s,m.wide*.65*g*mk)

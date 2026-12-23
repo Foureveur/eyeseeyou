@@ -25,7 +25,7 @@ export const defaults={
   browTone:0,photoMove:{},photoMood:0,skinSat:1,skinTint:0,iris:0,irisSize:5.95,irisTone:-.22,irisMelanin:.12,irisSaturation:.62,irisRelief:1,limbus:.60,limbusWidth:.125,limbusSoft:.76,chamber:3.3,caustic:1,
   pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
   veins:1.15,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
-  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,lidRound:1,
+  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,cornerLife:1,lidFull:.35,lidRound:1,
   lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),person:Array(50).fill(0),seed:0,view:0,...sculptDefaults,noseShape:'',...browDefaults,...hairDefaults,extreme:0,
   mouthOpen:0,tongueOut:0,tongueUp:0,tongueSide:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0,
   lipColor:.9,lipTone:0,lipGloss:.45,lipLines:1,lipWear:.6,lipBlend:.5,paint:0,paintAmount:.85,corneaBump:1.3,earRelief:1,earGlow:1,teethWhite:.55,teethGap:0,teethLong:0,gumTone:0,saliva:1,
@@ -116,6 +116,7 @@ export const app={
     if('lidFold' in values||Object.keys(lidKeys).some(k=>k in values))state.reshaped=true
     if('foldMap' in values)renderer.crease(c.foldMap)
     if('lidFold' in values||'nasolabial' in values||'age' in values){state.face.foldAmount=[c.lidFold,lerp(.05,2.1,c.age),c.nasolabial*lerp(.35,1.6,c.age)];behaviour.invalidate()}
+    if('cornerLife' in values){state.face.corner=c.cornerLife;behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in lidKeys)){for(const side of [2,3])for(const k in lidKeys)state.face.lid[side][lidKeys[k]]=c[k];behaviour.invalidate()}
     if(Object.keys(values).some(k=>k in browDefaults)){strands.brow=strands.growBrow(c);renderer.plant('brow',strands.brow)}
     if(Object.keys(values).some(k=>k in beardDefaults&&k!=='beardTone'&&k!=='beardGrey')){state.face.stubble(beardZones(c));renderer.repaint();strands.beard=strands.growBeard(c);renderer.plant('beard',strands.beard)}
@@ -275,7 +276,7 @@ function draw(){
     skin:{plisGain:[.40*c.foreheadLines*lerp(.55,2.9,c.age),.40*c.frownLines*lerp(.55,2.4,c.age),.060*c.skinLoose*lerp(.6,1.6,c.age)],plisMove:face.furrow.map((x,i)=>x*(i<2?.80*lerp(.35,1,Math.min(1,c.foreheadLines/.7)):.52*lerp(.35,1,Math.min(1,c.frownLines/.7)))*lerp(.7,1.4,c.age)*Math.min(1.6,c.wrinkles/.62)),tone,grainGain:c.skinGrain,socketGain:c.socketShade,redness:c.redness*(1-.45*dark),sebum:c.sebum,poreGain:c.pores*lerp(.40,1.3,c.age),wrinkle:c.wrinkles*lerp(.05,2.8,c.age),age:c.age,freckles:c.freckles,beardShade:Math.min(1,c.beard*1.2)*lerp(.72,1,Math.min(1,c.beardLength*4))*(1-dark*.25),beardMore:[0,0,lerp(lerp(.55,.10,Math.min(1,c.beardLength*3.6)),.5,c.beardGrey*.6),lerp(.35,.95,Math.min(1,c.beardLength*5))],scalpShade:styled?Math.max(c.scalp,.9):c.scalp,scalpTint:[...V.mul(hc,.55),styled?.85*step(.012,.026,.012+c.hairLength**1.35*.5)*Math.min(1,c.hairDensity*1.4):0],hairEdge:[c.hairLine,c.hairTemple,c.hairCrown],earGlow:c.earGlow,lipWear:c.lipWear,lipBlend:c.lipBlend,lipMat:[c.lipColor,c.lipTone,c.lipGloss,c.lipLines],lipPaint:[...paints[c.paint],c.paint?c.paintAmount:0],oral:[c.teethWhite,c.gumTone,c.saliva,dark],flush:behaviour.flush*(1-.6*dark)},
     iris:{pupil,irisR:c.irisSize*1e-3,wetness:f.wetness,irisTint:[...iris.c,iris.a],tissueTone:[c.irisTone,c.irisMelanin+iris.m,c.irisSaturation*iris.s,c.irisRelief],band:[c.limbus,c.limbusWidth,c.limbusSoft,c.chamber],white:[c.veins,c.sclera,c.scleraTone,0],gloss:[c.glints,c.windowSize,c.tears,c.caustic]},
     feed:eye?.live&&c.feed>0?{canvas:eye.view,version:eye.version,gain:c.feed}:state.feed,
-    eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],...aperture(side===2?1:-1,pupil)}}),
+    eyes:[2,3].map(side=>{const [y,p]=behaviour.angles[side],m=face.margins(side);return {center:face.joints[side],gaze:rotation(y,p,0).m3,R:face.radius,lids:m.table,span:[m.x0,m.x1],side:side===2?1:-1,lac:[m.x0,m.corner,c.caruncle,behaviour.gaze[side][0]*(side===2?1:-1)],coin:corner(y*(side===2?1:-1),p),...aperture(side===2?1:-1,pupil)}}),
     mane:styled&&{
       blunt:lerp(.93,.42,c.hairLayers),lagM:rotation(...state.lag,face.joints[1],shift).m4,hairColor:hc,tipColor:hc.map(x=>c.hairTips>0?lerp(x,Math.min(.8,x*3.2+.03),c.hairTips):x*(1+c.hairTips*.7)),grey:c.hairGrey,gloss:c.hairGloss*1.6,
       flexGain:clamp(c.hairSway,0,1.6)*(c.hairTie===2?.05:1)*(1-.8*c.hairLift),wind:c.hairWind,curl:[mane.shape?.wave||1,mane.shape?.amp??0,c.hairClump,c.hairFrizz],segments:hairSegments(),fine:wispSegments(),
@@ -292,6 +293,8 @@ function draw(){
   })
   dirty=false
 }
+/** Coin interne : [étirement du repli, enfouissement vers le nez, descente, réglage]. Les deux sillons s'effacent vers 53° (Murube 2001). */
+const corner=(out,up)=>{const k=c.cornerLife,d=180/Math.PI;return [k*clamp(out*d/53),k*clamp(-out*d/34),k*clamp(-up*d/30,-1,1),Math.min(1,k)]}
 // Demi-largeur d'une mèche : étroite pour les coupes courtes et les boucles serrées.
 const tightness=()=>{const {wave=0,amp=0}=mane.shape??{};return amp?step(.13,.20,amp/wave):0}
 const lockWidth=()=>{const {wave=0,amp=0,long=.1}=mane.shape??{};return lerp(.0016,.0058,step(.02,.24,long))*lerp(1,.62,tightness())*c.hairWidth/Math.sqrt(lod*(state.light?.6:1))}
