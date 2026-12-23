@@ -25,7 +25,7 @@ export const defaults={
   browTone:0,photoMove:{},photoMood:0,skinSat:1,skinTint:0,iris:0,irisSize:5.95,irisTone:-.22,irisMelanin:.12,irisSaturation:.62,irisRelief:1,limbus:.60,limbusWidth:.125,limbusSoft:.76,chamber:3.3,caustic:1,
   pupilShape:'human',pupilOther:'linked',pupilMorph:1,pupilAngle:0,pupilX:1,pupilY:1,pupilOffsetX:0,pupilOffsetY:0,pupilRound:0,pupilSoft:0,pupilNoise:0,
   veins:1.15,sclera:1,scleraTone:0,glints:1,windowSize:1,tears:1,
-  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,
+  lidWidth:0,lidTilt:0,upperArc:0,lowerArc:0,lidPeak:0,nasalTaper:0,temporalTaper:0,caruncle:1,lidFull:.35,lidRound:1,
   lashes:1,lashLength:1,lashWidth:1,lashCurl:0,lashLower:1,lashFollow:1,morph:Array(8).fill(0),person:Array(50).fill(0),seed:0,view:0,...sculptDefaults,noseShape:'',...browDefaults,...hairDefaults,extreme:0,
   mouthOpen:0,tongueOut:0,tongueUp:0,tongueSide:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0,
   lipColor:.9,lipTone:0,lipGloss:.45,lipLines:1,lipWear:.6,lipBlend:.5,paint:0,paintAmount:.85,corneaBump:1.3,earRelief:1,earGlow:1,teethWhite:.55,teethGap:0,teethLong:0,gumTone:0,saliva:1,
@@ -53,7 +53,7 @@ export const shots={
 const eyesCenter=()=>V.mul(V.add(state.face.joints[2],state.face.joints[3]),.5)
 const shapeId=new Map(pupils.map(([k],i)=>[k,i]))
 export const pupilChoices=pupils.map(([k,l])=>[k,l])
-const lidKeys={lidWidth:'width',lidTilt:'tilt',upperArc:'upperArc',lowerArc:'lowerArc',lidPeak:'peak',nasalTaper:'nasalTaper',temporalTaper:'temporalTaper',caruncle:'caruncle',lidFull:'full'}
+const lidKeys={lidWidth:'width',lidTilt:'tilt',upperArc:'upperArc',lowerArc:'lowerArc',lidPeak:'peak',nasalTaper:'nasalTaper',temporalTaper:'temporalTaper',caruncle:'caruncle',lidFull:'full',lidRound:'round'}
 /** Ouverture analytique de la V8 : forme, axes, bord et décentrement, par œil. */
 function aperture(side,pupil){
   const id=shapeId.get(side<0||c.pupilOther==='linked'?c.pupilShape:c.pupilOther)??0,a=c.pupilAngle*Math.PI/180
@@ -131,7 +131,7 @@ export const app={
     await app.set({seed:s[0]||1,melanin:clamp(r()**1.25),freckles:r()**2,redness:r(.35,.85),wrinkles:r(.45,.85),foldMap:1+Math.floor(r()*24),foreheadLines:r(.35,1.1),frownLines:r(.3,1.15),skinLoose:r(.4,1),age:r()**1.4,iris:Math.floor(r()*irises.length),
       ...body,asym:(r()<.5?-1:1)*r(.35,1.2),opening:r(.42,.6),beardStyle:'rase',photoMove:{},photoMood:0,skinSat:r(.85,1.15),skinTint:r(-.35,.35),scalp:1,...tresses(r,body.gender),brows:r(.65,1),lidFold:r()<.2?r(.1,.4):r(.6,1.3),nasolabial:r(.5,1.4),veins:r(.45,1),
       irisTone:r(-.5,.35),irisMelanin:r(0,.22),irisSaturation:r(.55,.9),irisSize:r(5.7,6.25),limbus:r(.35,.76),limbusWidth:r(.085,.16),
-      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0),person:Array(50).fill(0)})
+      lidWidth:r(-.45,.45),lidTilt:r(-.6,.7),upperArc:r(-.45,.45),lowerArc:r(-.4,.4),lidPeak:r(-.6,.6),lidFull:r()**1.3,lidRound:r(.65,1),lashLength:r(.8,1.15),lashCurl:r(-.2,.3),morph:Array(8).fill(0),person:Array(50).fill(0)})
     if(c.gender<0&&r()<.45)await app.set({beardStyle:['ombre','ombre','courte','courte','pleine','longue','bouc','moustache','collier'][Math.floor(r()*9)],beardGrey:0})
     {const g=c.age>.45?r()*(c.age-.3)*1.4:0;await app.set({beardGrey:Math.min(1,g*1.2),hairGrey:g,hairTone:clamp(.25+c.melanin*1.1+r(-.25,.35),0,1)})}
     if(c.melanin>.62&&![4,5,0].includes(c.iris))c.iris=5

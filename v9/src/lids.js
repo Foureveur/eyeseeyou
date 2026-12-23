@@ -1,7 +1,7 @@
 // Dessin de la fente palpébrale, appliqué au maillage fin après l'expression.
 // Les réglages déplacent les bords libres réels : une paupière close le reste, quel que soit le dessin.
 // Repère de travail : millimètres autour du centre du globe, u > 0 vers la tempe.
-export const lidDefaults={width:0,tilt:0,upperArc:0,lowerArc:0,peak:0,nasalTaper:0,temporalTaper:0,caruncle:1,full:.35}
+export const lidDefaults={width:0,tilt:0,upperArc:0,lowerArc:0,peak:0,nasalTaper:0,temporalTaper:0,caruncle:1,full:.35,round:1}
 const clamp=(x,a=0,b=1)=>x>b?b:x>a?x:a,step=(a,b,x)=>{x=(x-a)/(b-a);return x>=1?1:x>0?x*x*(3-2*x):0}
 
 /** Support de la conjonctive : le globe, prolongé sans cassure sous les commissures (V5.15). */
@@ -39,7 +39,43 @@ export function design(raw,p){
     out[i*2]+=lift;out[i*2+1]+=lift
     U[i]=v-u
   }
+  if(p.round)arch(out,U,m,x0,L,p)
   return {dy:out,dx:U,x0,x1,raw:m}
+}
+/**
+ * Profil de l'arc, obtenu en intégrant deux fois sa courbure. Elle reste positive et continue : aucun réglage
+ * ne peut créer de coude ni de creux. Vers le nez elle s'éteint, et la ligne file droit dans la commissure.
+ */
+const VN=128,V_=new Float32Array(VN+1)
+function vault(p){
+  const a=.24+.42*p.nasalTaper,b=.05+.40*p.temporalTaper
+  let slope=0,y=0;V_[0]=0
+  for(let n=0;n<VN;n++){
+    const t=(n+.5)/VN,q=2*t-1
+    y+=slope/VN;V_[n+1]=y
+    slope-=step(-.10,a,t)*step(-b,b,1-t)*(1+Math.max(-.8,1.5+1.5*p.upperArc)*q*q)*Math.exp(-(.10+1.5*p.peak)*q)/VN
+  }
+  for(let n=0;n<=VN;n++)V_[n]-=y*n/VN
+  return V_
+}
+/**
+ * Voûte de la paupière haute : un seul arc de coin à coin, dont la courbure varie sans rupture. Les bords
+ * mesurés sont une suite de droites et de coudes ; seules leur hauteur sur la pupille et leurs coins restent.
+ * Une cassure ne peut venir que d'un réglage de graisse ou de pli, jamais du bord lui-même.
+ */
+function arch(out,U,m,x0,L,p){
+  const X=i=>x0+L*spread[i]+U[i],Y=i=>m[i*2]+out[i*2],a=X(0),w=X(N-1)-a,y0=Y(0),y1=Y(N-1)
+  const V=vault(p),form=t=>{const f=clamp(t)*VN,n=Math.min(VN-1,f|0);return V[n]+(V[n+1]-V[n])*(f-n)}
+  let k=1;while(k<N-2&&X(k)<0)k++
+  const g=clamp(-X(k-1)/(X(k)-X(k-1))),t0=-a/w,high=Y(k-1)*(1-g)+Y(k)*g-(y0+(y1-y0)*t0)
+  if(high<=0)return
+  const mix=Math.min(1,p.round)*step(0,3,high)
+  for(let i=1;i<N-1;i++){
+    // L'arête visible est l'épaisseur de la paupière, qui passe sous le bord devant la cornée : c'est elle qui doit être lisse.
+    const t=(X(i)-a)/w,goal=y0+(y1-y0)*t+high*form(t)/form(t0)+.36*(Math.exp(-(((X(i)-1.2)/6.2)**2))-1)*Math.min(1,6*t*(1-t))
+    // Jamais sous le bord inférieur : une paupière presque close reste close.
+    out[i*2]+=(Math.max(goal,m[i*2+1]+out[i*2+1])-Y(i))*mix
+  }
 }
 const TN=256,T=new Float32Array((TN+1)*5),BN=96,B=new Float32Array((BN+1)*4)
 /** Déplace la peau de l'orbite. `list` : indices, `d` : positions xyz+tension en mètres. */

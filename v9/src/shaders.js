@@ -436,8 +436,8 @@ void main(){
   float line=(.03+pow(trail,2.)*(.30+.65*speck))*men*shine*mix(1.,.35,fleshy)+.014*bell(edge.x/.12);
   float pool=.07*corner*bell((edge.y-.16*am)/(.046*am+.62*mm))*sq(.22+.89*speck);
   // Perles spéculaires sur la caroncule.
-  float g=pow(saturate1(dot(normalize(ns+vec3(grain(hp*7.)-.5,grain(hp*7.+5.)-.5,0.)*.35),normalize(L+V))),90.);
-  sp+=vec3(1.,.93,.84)*gloss.z*power*((line+pool)*smoothstep(.11,.72,edge.x)+fleshy*g*.30*smoothstep(.03,.38,near));
+  float g=pow(saturate1(dot(normalize(ns+vec3(grain(hp*7.)-.5,grain(hp*7.+5.)-.5,0.)*.24),normalize(L+V))),46.);
+  sp+=vec3(1.,.93,.84)*gloss.z*power*((line+pool)*smoothstep(.11,.72,edge.x)+fleshy*g*.08*smoothstep(.03,.38,near));
   // Liseré conjonctival chaud au contact des bords et des commissures.
   float wet=bell((edge.y-.2)/.23)*smoothstep(0.,.42,edge.x);scl=mix(scl,vec3(.50,.25,.21),wet*.55);
   float tip=.62*exp(-3.2*near)*corner;scl=mix(scl,vec3(.40,.165,.135),tip);cover*=1.-tip;
@@ -475,7 +475,7 @@ void main(){
   }
   p=mix(p,(headM*vec4(p,1.)).xyz,b.y);T=normalize(mix(tan_,mat3(headM)*tan_,b.y));
   vec4 q=view*vec4(p,1.);depth=-q.z;float px=2.*depth/(proj[1][1]*screen.y);
-  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:kind>.5&&kind<1.5?1.7:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;else if(kind>.5&&kind<1.5)p+=normalize(eye-p)*(casting>.5?.0009:.0013);ex=corner.y;
+  float w=a.w*widthGain*(kind>2.5&&kind<3.5?.30*(1.-t)+3.*t*(1.-t):1.-.86*t*t),W=max(w,px*1.7)+soft;cover=w/W*emerge*(casting>.5?2.2:kind>.5&&kind<1.5?1.7:1.);if(casting>1.5)p+=normalize(eye-(headM*vec4(p,1.)).xyz)*.0017;else if(kind>.5&&kind<1.5)p+=normalize(eye-p)*(casting>.5?.0009:.0013);else if(kind>3.5&&casting<.5)p+=normalize(eye-p)*.0019;ex=corner.y;
   vec3 S=normalize(cross(T,eye-p));p+=S*corner.y*W*.5;P=p;gl_Position=proj*view*vec4(p,1.);
 }`
 export const strandFS=head+light+`

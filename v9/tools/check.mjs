@@ -87,4 +87,16 @@ const step=run(t=>t<480?0:1),late=step.findIndex(v=>v>.9)*1000/60-480,noise=run(
 {const f=new Face(await unpack(at('head.bin'))),v=new Float32Array(f.shapes.length);let a,b,jumps=0;f.setIdentity(null,[],{browRidge:.7,eyeZ:-.45,asym:.7})
 for(let i=0;i<21;i++){for(const s of ['_l','_r']){v[f.index['brow_lowerer'+s]]=.2+i*.01;v[f.index['inner_brow_raiser'+s]]=.1+i*.0075}f.pose(v,{2:[0,0,1],3:[0,0,1]},true);const d=f.data.slice();if(a)for(let k=0;k<d.length;k+=4)if(Math.hypot(d[k]-2*b[k]+a[k],d[k+1]-2*b[k+1]+a[k+1],d[k+2]-2*b[k+2]+a[k+2])>3e-5)jumps++;a=b;b=d}
 ok('peau stable en mouvement',jumps/19<60,`${(jumps/19).toFixed(0)} sommets sautent par image`)}
+// Paupière haute : la ligne que l'on voit (l'arête la plus basse de son épaisseur) tourne toujours dans le même sens.
+{const f=new Face(await unpack(at('head.bin'))),v=new Float32Array(f.shapes.length),R=f.radius*1e3;let low=9,high=-9
+for(let r=0;r<6;r++){f.setIdentity(identity,identity.comps.map(()=>r?(rnd()-.5)*3:0),null);f.pose(v,{2:[0,0,1],3:[0,0,1]},true)
+  const j=f.joints[2],skin=new Set(f.orbit[2]),p=i=>[0,1,2].map(k=>(f.data[i*4+k]-j[k])*1e3),ring=f.rings.L.map(p),xs=ring.map(q=>q[0]),a=Math.min(...xs)+3.5,b=Math.max(...xs)-2,E=[],P=[]
+  // Aux deux pointes, la peau du bas est à moins de 1,2 mm : on s'arrête avant de la confondre avec celle du haut.
+  // Bord haut de l'anneau, puis arêtes de peau proches de lui et devant le globe.
+  const cut=(q,k,x)=>(q[0]-x)*(k[0]-x)<=0&&q[0]!==k[0]?(t=>q.map((c,i)=>c+(k[i]-c)*t))((x-q[0])/(k[0]-q[0])):null
+  for(let q=0;q<f.quads.length;q+=4)for(let k=0;k<4;k++){const i=f.quads[q+k],l=f.quads[q+(k+1)%4];if(skin.has(i)&&skin.has(l))E.push([p(i),p(l)])}
+  for(let x=a;x<b;x+=.5){const rim=Math.max(...ring.map((q,i)=>cut(q,ring[(i+1)%ring.length],x)?.[1]??-99));let y=99
+    for(const [q,k] of E){const c=cut(q,k,x);if(c&&Math.abs(c[1]-rim)<1.2&&Math.hypot(...c)>R+.05&&c[2]>4)y=Math.min(y,c[1])}P.push(y)}
+  for(let i=4;i<P.length-4;i++){const d=(P[i+4]-P[i-4])/4,k=-(P[i+4]-2*P[i]+P[i-4])/4/(1+d*d)**1.5;low=Math.min(low,k);high=Math.max(high,k)}}
+ok('paupière haute sans rupture',low>.01&&high<.1,`courbure ${low.toFixed(3)} à ${high.toFixed(3)} par mm`)}
 process.exit(fail.length?1:0)
