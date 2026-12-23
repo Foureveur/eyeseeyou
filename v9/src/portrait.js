@@ -246,6 +246,9 @@ export function mane(ctx,marks,mask){
   const half=i=>{const [x,y]=P(i);return Math.abs((x-chin[0])*right[0]+(y-chin[1])*right[1])/F},wide=(half(234)+half(454))/2
   let crown=0,area=0;for(let v=.7;v<2;v+=.01){let n=0;for(let u=-.35;u<=.35;u+=.05)n+=hair(u,v);area+=n;if(n>3)crown=v}
   const sides=[-1,1].map(s=>{let low=2,thick=0,rows=0;for(let v=1;v>-.9;v-=.02){let n=0;for(let u=wide*.72;u<1.3;u+=.02)n+=hair(s*u,v);if(n>2)low=v;if(v<.85&&v>.6){thick+=n*.02;rows++}}return {low,thick:thick/rows}})
+  // Lisière : hauteur où commencent les cheveux, de gauche à droite du front.
+  // Rapportée à la racine du nez : le « haut du front » du détecteur flotte d'un visage à l'autre.
+  const root=P(168),brow=((root[0]-chin[0])*up[0]+(root[1]-chin[1])*up[1])/F/.66,edge=[];for(let u=-.24;u<.25;u+=.03){let v=.74;while(v<1.45&&!(hair(u,v)&&hair(u,v+.02)&&hair(u,v+.04)))v+=.01;edge.push(v>=1.45?null:v/brow)}
   let fr=0,ft=0;for(let v=.80;v<.96;v+=.02)for(let u=-.24;u<=.24;u+=.04){ft++;fr+=hair(u,v)}
   // Couleur médiane et désordre des mèches : cohérence des orientations dans de petites fenêtres.
   const cols=[];let co=0,cn=0,energy=0;const g=(x,y)=>{const o=(y*N+x)*4;return Math.log(12+img[o]*.3+img[o+1]*.59+img[o+2]*.11)},R=Math.max(3,Math.round(F*.02))
@@ -256,7 +259,7 @@ export function mane(ctx,marks,mask){
     for(let b=-R;b<=R;b+=1)for(let a=-R;a<=R;a+=1){const gx=g(x+a+1,y+b)-g(x+a-1,y+b),gy=g(x+a,y+b+1)-g(x+a,y+b-1);xx+=gx*gx;yy+=gy*gy;xy+=gx*gy}
     const e=xx+yy;if(e>1e-3){co+=Math.hypot(xx-yy,2*xy)/e;cn++;energy+=e/(2*R+1)**2}
   }
-  return {crown:Math.max(0,crown-1),low:Math.min(sides[0].low,sides[1].low),lows:sides.map(s=>s.low),side:(sides[0].thick+sides[1].thick)/2,fringe:fr/ft,color:cols.length>20?middle(cols):null,order:cn?co/cn:1,energy:cn?energy/cn:0,area,wide}
+  return {crown:Math.max(0,crown-1),low:Math.min(sides[0].low,sides[1].low),lows:sides.map(s=>s.low),side:(sides[0].thick+sides[1].thick)/2,fringe:fr/ft,edge,color:cols.length>20?middle(cols):null,order:cn?co/cn:1,energy:cn?energy/cn:0,area,wide}
 }
 
 // Tables relevées sur nos propres rendus : même mesure, réglage connu.
@@ -290,6 +293,10 @@ export function haircut(z){
   return v
 }
 
+const mean_=l=>{const q=l.filter(x=>x!==null);return q.length>1?q.reduce((t,x)=>t+x,0)/q.length:null}
+/** Lisière du front : hauteur au centre, sur les côtés, et pente d'une tempe à l'autre (la raie penche du côté où elle culmine). */
+const brink=e=>{const mid=mean_(e.slice(6,11)),l=mean_(e.slice(0,5)),r=mean_(e.slice(-5));return mid&&l&&r?{mid,side:(l+r)/2-mid,tilt:r-l}:null}
+
 /** Photo → réglages de l'atelier. */
 export async function read(source,face,identity,shoot,rounds=3){
   const reading=await reader()
@@ -320,6 +327,21 @@ export async function read(source,face,identity,shoot,rounds=3){
       const seenRim=f.edges(g,mask,found.box),edge=ring.map((i,k)=>{const a=seenRim.rim[k],b=own[k],p=seenRim.o[k],d=clamp(a.d-b.d,-10,10),w=Math.min(a.sure,.4+b.sure)*(d<-3?1-.75*a.hair:1)*(Math.abs(k-9)>4?clamp(1-(d-2.5)/3,.05,1):1) // plus large sur les côtés : souvent le cou ou le col
         return {i,at:[p[0]+a.n[0]*d*p[2],-(p[1]+a.n[1]*d*p[2])],w,d}})
       f=fit(found,1,face,identity,table,{trust:3,bias,edge});rims.push(edge);trail.push([+hues.melanin.toFixed(2),+hues.opening.toFixed(2),+seen.open.toFixed(2),+now.open.toFixed(2),+(b[1]/b[0]).toFixed(2),+(a[1]/a[0]).toFixed(2),+lum(b).toFixed(2),+lum(a).toFixed(2),+f.error.toFixed(2),+f.worst.toFixed(2),+(eye[0]-f.pose.yaw).toFixed(3),+(eye[1]+f.pose.pitch).toFixed(3)])
+    }
+    // Implantation : on coiffe le visage trouvé, on relit sa lisière comme celle de la photo, on déplace l'écart.
+    const goal=brink(hair.edge);
+    if(shoot&&rounds&&goal&&hair.fringe<.15&&hues.hairStyle!=='rase'){
+      const short=/^(court|brosse|arriere|afro|carree)$/.test(hues.hairStyle),split=!/^(afro|carree|boucle)$/.test(hues.hairStyle)
+      hues.hairLine=hues.hairTemple=0
+      for(let k=0;k<3;k++){
+        const shot=await shoot(values(f),f.pose,true),again=await reading.face(shot);if(!again)break
+        const now=brink(mane(shot.getContext('2d'),again.marks,await reading.hair(shot)).edge);if(!now)break
+        // Le premier pas est franc, les suivants affinent.
+        const step=k?.7:1
+        if(split)hues.hairPart=clamp((hues.hairPart??0)+(goal.tilt-now.tilt)*(short?8:5)*step,-.9,.9)
+        if(k<2){hues.hairLine=clamp(hues.hairLine+(goal.mid-now.mid-.01)*6*step,0,short?.7:.5);if(short)hues.hairTemple=clamp(hues.hairTemple+(goal.side-now.side-.02)*9*step,0,.8)}
+        trail.push(['lisière',now.mid,goal.mid,now.side,goal.side,now.tilt,goal.tilt].map(x=>x.toFixed?.(3)??x))
+      }
     }
     return {...f,trail,rims,look:seen,hair,beard,count:found.count,pixels:found.pixels,values:values(f)}
   }finally{reading.close()}

@@ -169,9 +169,9 @@ export const app={
     const {read}=await import('./portrait.js')
     const id=await needIdentity(),held={},was=[state.paused,state.hold,state.cast],still={mode:'manual',mood:'neutre',shot:'visage',light:'studio',smile:0,mouthOpen:0,grain:0,depth:0,x:0,y:0,blink:0,lens:.51,chin:0}
     // Pose : le visage tient l'expression neutre et l'orientation de la photo pendant qu'on le relit.
-    const shoot=async(values,h)=>{
+    const shoot=async(values,h,dressed)=>{
       for(const k in still){if(!(k in held))held[k]=c[k]}
-      Object.assign(c,still);state.paused=state.posing=true;await app.set({...values,photoMood:1,hairStyle:'rase',morph:Array(8).fill(0),seed:0,noseShape:''})
+      Object.assign(c,still);state.paused=state.posing=true;await app.set({...values,photoMood:1,...!dressed&&{hairStyle:'rase'},morph:Array(8).fill(0),seed:0,noseShape:''})
       simulate(0);state.hold={yaw:h.yaw,pitch:h.pitch,roll:h.roll,x:0,y:0,z:0};draw();const o=document.createElement('canvas');o.width=canvas.width;o.height=canvas.height;o.getContext('2d').drawImage(canvas,0,0);return o
     }
     let got;try{got=await read(source,state.face,id,shoot,rounds)}finally{for(const k in held)c[k]=held[k];[state.paused,state.hold,state.cast]=was;state.posing=false;behaviour.invalidate();dirty=true}
@@ -279,10 +279,10 @@ function draw(){
     mane:styled&&{
       blunt:lerp(.93,.42,c.hairLayers),lagM:rotation(...state.lag,face.joints[1],shift).m4,hairColor:hc,tipColor:hc.map(x=>c.hairTips>0?lerp(x,Math.min(.8,x*3.2+.03),c.hairTips):x*(1+c.hairTips*.7)),grey:c.hairGrey,gloss:c.hairGloss*1.6,
       flexGain:clamp(c.hairSway,0,1.6)*(c.hairTie===2?.05:1)*(1-.8*c.hairLift),wind:c.hairWind,curl:[mane.shape?.wave||1,mane.shape?.amp??0,c.hairClump,c.hairFrizz],segments:hairSegments(),fine:wispSegments(),
-      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth,1.5],kept:lod,under:.62,loose:Math.round((state.light?500:1400)*lod*(.35+c.hairFrizz)*c.hairDensity),wisps:Math.round(strandCount()*lod*c.hairDensity)
+      card:[lockWidth(),lerp(1,.45,c.hairClump),.00012*c.hairWidth*lerp(1,1.5,tightness()),1.5],kept:lod,under:lerp(.62,.36,tightness()),loose:Math.round((state.light?500:1400)*lod*(.35+c.hairFrizz)*c.hairDensity),wisps:Math.round(strandCount()*lod*c.hairDensity)
     },
     hair:{
-      scalp:{density:styled?c.scalp*(1-step(.02,.06,c.hairLength**1.35*.5)):c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
+      scalp:{density:styled?c.scalp*(1-step(.02,.06,c.hairLength**1.35*.5))*(1-step(0,.12,c.hairLine+c.hairTemple+c.hairCrown)):c.scalp,hairColor:hc,opacity:.95,lengthGain:1,widthGain:1,sway:0},
       beard:{density:c.beard>0?1:0,hairColor:V.mul(hairColor({...c,hairDye:0,hairGrey:0,hairTone:clamp(c.hairTone+c.beardTone)}),lerp(1,.5,step(.5,.95,c.hairTone))),grey:c.beardGrey,opacity:.92,lengthGain:1,widthGain:1,sway:0},
       vellus:{density:c.vellus,hairColor:mix3([.42,.32,.22],[.06,.04,.03],dark),opacity:.42,lengthGain:1,widthGain:1,sway:0},
       brow:{density:c.brows,hairColor:V.mul(browTone,lerp(.8,.28,step(.4,.95,browDark))),grey:clamp(c.hairGrey*(.55-c.browTone*.45)),opacity:lerp(.86,.96,step(.4,.95,browDark)),lengthGain:1,widthGain:1,sway:0},
@@ -293,7 +293,8 @@ function draw(){
   dirty=false
 }
 // Demi-largeur d'une mèche : étroite pour les coupes courtes et les boucles serrées.
-const lockWidth=()=>{const {wave=0,amp=0,long=.1}=mane.shape??{};return lerp(.0016,.0058,step(.02,.24,long))*lerp(1,.78,amp?step(.13,.20,amp/wave):0)*c.hairWidth/Math.sqrt(lod*(state.light?.6:1))}
+const tightness=()=>{const {wave=0,amp=0}=mane.shape??{};return amp?step(.13,.20,amp/wave):0}
+const lockWidth=()=>{const {wave=0,amp=0,long=.1}=mane.shape??{};return lerp(.0016,.0058,step(.02,.24,long))*lerp(1,.62,tightness())*c.hairWidth/Math.sqrt(lod*(state.light?.6:1))}
 // Budget fixe de triangles : plus les cheveux demandent de segments, moins on en dessine.
 const strandCount=()=>Math.min(state.light?9000:34000,(state.light?90000:480000)/wispSegments())
 const hairSegments=()=>{const {wave=0,long=.1}=mane.shape??{};return Math.round(clamp(Math.max(10+long*40,wave?long*1.35/wave*(c.hairCurl>.5?11:8):0),10,state.light?48:96)/2)*2}

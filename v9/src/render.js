@@ -187,7 +187,7 @@ export async function createRenderer(canvas,face,strands,base){
         if(mane){const b=ribbon(mane.segments>>1);use('cardDepth',{guides,cards,parents:comb.count,...mane,view:lv,proj:ortho(.19,.2,.8),headM:c.head.m4,keyDir:L.keyDir,eye:c.eye,time:c.time,screen:[SH,SH],casting:1});gl.bindVertexArray(b.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,b.n,Math.ceil(comb.count*mane.kept))}
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,T.ms);gl.viewport(0,0,w,h)
-      gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,2,[0,0,0,1]);gl.clearBufferfv(gl.DEPTH,0,[1])
+      gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.COLOR,2,[0,0,0,0]);gl.clearBufferfv(gl.DEPTH,0,[1])
       const shade={eye:c.eye,shadowM,shadowMap,shadowDepth:shadowMap,shadowTexel:1/SH,...L,spot:L.spot??[0,0,0,0],viewMode:c.viewMode}
       // La profondeur brute partage la texture : on force l'échantillonneur sur son unité.
       const withRaw=(name,values,draw)=>{

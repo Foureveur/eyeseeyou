@@ -536,11 +536,11 @@ void main(){
   // La mèche épouse la surface ; un léger pivot aléatoire évite l'effet de tuiles.
   vec3 face=normalize(mix(B,radial,tight*.8)+A*(r2-.5)*mix(.22,4.,stand)),X=normalize(cross(tan_,face)+1e-6);
   // La mèche part un peu en deçà de sa racine : la raie se referme.
-  front=smoothstep(.374,.356,node(i,0).y);
-  float lengthy=smoothstep(.14,.30,L)*(1.-tight);
+  float seam=step(node(i,0).w,-.5);front=smoothstep(.374,.356,node(i,0).y)*(1.-seam); // au bord de la raie, la mèche est pleine dès la racine
+  float lengthy=smoothstep(.08,.20,L)*(1.-tight);
   p-=tan_*(.004+.004*front+(.003+.006*r2)*lengthy)*(1.-smoothstep(0.,.03,s))*smoothstep(.02,.06,L);
   p=carry(p,s,r1);T=normalize(mat3(headM)*tan_);X=normalize(mat3(headM)*X);vec3 F=normalize(cross(X,T));
-  float w=card.x*mix(1.,.42,node(i,0).w)*mix(.75,1.3,r3)*mix(1.,card.y,smoothstep(.30,1.,t))*mix(1.,mix(.10,.30,smoothstep(.6,.9,blunt)),smoothstep(blunt-.25,1.,t))*smoothstep(-.012,.012,s)*mix(1.,mix(.22,1.,smoothstep(0.,.035,s)),lengthy);
+  float w=card.x*mix(1.,.42,max(0.,node(i,0).w))*mix(.75,1.3,r3)*mix(1.,card.y,smoothstep(.30,1.,t))*mix(1.,mix(.10,.30,smoothstep(.6,.9,blunt)),smoothstep(blunt-.25,1.,t))*smoothstep(-.012,.012,s)*mix(1.,mix(mix(.22,.6,seam),1.,smoothstep(0.,.035,s)),lengthy);
   // Vu par la tranche, un ruban disparaîtrait : il se tourne un peu vers la caméra.
   vec3 V=normalize((casting>.5?p+keyDir:eye)-p),Y=normalize(cross(T,V)+1e-6);Y*=dot(Y,X)<0.?-1.:1.;X=normalize(mix(X,Y,.10+.65*pow(1.-abs(dot(F,V)),2.)));
   p+=X*corner.y*w-normalize(cross(X,T))*corner.y*corner.y*w*.22*sign(dot(cross(X,T),mat3(headM)*out_)+1e-6);
@@ -626,7 +626,7 @@ float lin(float d){return near*far/(far-d*(far-near));}
 const vec4 K[6]=vec4[](vec4(.560479,.669086,.784728,0.),vec4(.0771802,.113491,.0793803,.08),vec4(.0821904,.0358608,.0209261,.32),vec4(.03639,.0130999,.00643685,.72),vec4(.0192831,.00282018,.00084214,1.28),vec4(.00471691,.000184771,.0000507565,2.));
 void main(){
   vec3 c=texture(src,uv).rgb;float m=1.-texture(albedo,uv).a;
-  if(m<.02){o=vec4(c,1.);return;}
+  if(m<.02||texture(depthT,uv).r>=1.){o=vec4(c,1.);return;}
   float z=lin(texture(depthT,uv).r);vec2 stp=axis*width*focal/z*sqrt(m);
   vec3 s=c*K[0].rgb;
   for(int i=1;i<6;i++)for(float g=-1.;g<2.;g+=2.){
@@ -640,9 +640,11 @@ in vec2 uv;out vec4 o;uniform sampler2D diffuse,specular,albedo,depthT;uniform v
 void main(){
   vec4 a=texture(albedo,uv);float d=texture(depthT,uv).r;vec3 al=a.rgb*a.rgb;
   vec3 c=texture(diffuse,uv).rgb*al+texture(specular,uv).rgb;
-  vec2 q=uv-vec2(.5,.55);if(d>=1.)c+=back*exp(-dot(q,q)*5.);
+  vec2 q=uv-vec2(.5,.55);if(d>=1.)c+=back*exp(-dot(q,q)*5.)*(1.-a.a);
   float z=near*far/(far-d*(far-near));if(d>=1.)z=focus*1.8;
-  o=vec4(c,clamp((z-focus)/z*aperture,-1.,1.));
+  // Les cheveux fins n'écrivent pas de profondeur : leur couverture les sépare du fond, sinon le contour s'y dissout.
+  float coc=clamp((z-focus)/z*aperture,-1.,1.);if(d>=1.)coc*=1.-.92*smoothstep(.02,.22,a.a);
+  o=vec4(c,coc);
 }`
 export const blurFS=head+`
 in vec2 uv;out vec4 o;uniform sampler2D src;uniform vec2 texel;uniform float gain;
