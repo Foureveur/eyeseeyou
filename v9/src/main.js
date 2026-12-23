@@ -226,7 +226,7 @@ function simulate(dt){
   const level=behaviour.step(manual&&!dt?0:dt,f,{...c,life:manual?0:c.life},live?eye:state.cast)
   // Machine lente : la peau se recalcule une image sur deux, la tête et les yeux restent fluides.
   if(level)state.due=level==='full'||state.due==='full'?'full':'eyes'
-  if(state.due&&(state.poseMs<8||(state.odd=!state.odd)||!dt)){const level=state.due,began=performance.now();state.due='';state.face.pose(applied(),behaviour.gaze,level==='full');if(level==='full'||state.reshaped){state.hood=[2,3].map(k=>state.face.overhang(k));state.reshaped=false}renderer.update();dirty=true;state.poseMs+=(performance.now()-began-state.poseMs)*.08}
+  if(state.due&&(state.poseMs<12||(state.odd=!state.odd)||!dt)){const level=state.due,began=performance.now();state.due='';state.face.pose(applied(),behaviour.gaze,level==='full');if(level==='full'||state.reshaped){state.hood=[2,3].map(k=>state.face.overhang(k));state.reshaped=false}renderer.update();dirty=true;state.poseMs+=(performance.now()-began-state.poseMs)*.08}
   state.frame=f;swing(manual?0:dt,f);follow(manual?0:dt)
 }
 const step=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}

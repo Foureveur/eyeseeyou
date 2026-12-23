@@ -2,7 +2,7 @@
 // Les réglages déplacent les bords libres réels : une paupière close le reste, quel que soit le dessin.
 // Repère de travail : millimètres autour du centre du globe, u > 0 vers la tempe.
 export const lidDefaults={width:0,tilt:0,upperArc:0,lowerArc:0,peak:0,nasalTaper:0,temporalTaper:0,caruncle:1,full:.35}
-const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),step=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
+const clamp=(x,a=0,b=1)=>x>b?b:x>a?x:a,step=(a,b,x)=>{x=(x-a)/(b-a);return x>=1?1:x>0?x*x*(3-2*x):0}
 
 /** Support de la conjonctive : le globe, prolongé sans cassure sous les commissures (V5.15). */
 export function shell(R,q){
@@ -20,7 +20,9 @@ const taper=x=>x>=1?1:Math.sqrt(Math.max(0,x*(2-x)))
 export function design(raw,p){
   const {table:m,x0,x1}=raw,out=new Float32Array(N*2),U=new Float32Array(N)
   const L=x1-x0,gap=i=>m[i*2]-m[i*2+1],yn=(m[0]+m[1])/2,yt=(m[N*2-2]+m[N*2-1])/2
-  const nasal=5.7+p.width*2.2,temporal=1.5+p.width*2,tilt=(3.6+p.tilt*5)*Math.PI/180
+  const nasal=5.7+p.width*2.2,ajar=clamp(Math.max(...Array.from({length:N},(_,i)=>gap(i)))/7),
+    // Étirer la commissure vers la tempe plisse la peau qui la borde : presque rien au repos, rien paupière close.
+    temporal=.4*ajar+p.width*2*(.3+.7*ajar),tilt=(3.6+p.tilt*5)*Math.PI/180
   for(let i=0;i<N;i++){
     const t=spread[i],u=x0+L*t,a=step(-3,x0,u),b=step(3,x1,u)
     // La commissure nasale s'étire vers le lac lacrymal, bien plus que la temporale.
@@ -53,7 +55,7 @@ export function apply(d,list,joint,s,R,D){
   // bord, suit une version lissée (±2,6 mm) qui se prolonge vers la tempe, sinon la cassure s'y imprime.
   for(let n=0;n<=BN;n++){
     let a=0,b=0,c=0,e=0,w=0
-    for(let k=-6;k<=6;k++){const q=1-(k/7)**2,h=clamp((L*.5+(L*.5+5)*n/BN+k*.43)/L)*TN|0;a+=T[h*5+2]*q;b+=T[h*5+3]*q;c+=T[h*5]*q;e+=T[h*5+1]*q;w+=q}
+    for(let k=-6;k<=6;k++){const q=1-k*k/49,h=clamp((L*.5+(L*.5+5)*n/BN+k*.43)/L)*TN|0;a+=T[h*5+2]*q;b+=T[h*5+3]*q;c+=T[h*5]*q;e+=T[h*5+1]*q;w+=q}
     B[n*4]=a/w;B[n*4+1]=b/w;B[n*4+2]=c/w;B[n*4+3]=e/w
   }
   for(let n=0;n<list.length;n++){
@@ -88,9 +90,8 @@ const read=(g,x,y)=>{const i=clamp(Math.floor(x),0,GW-2),j=clamp(Math.floor(y),0
 /** Lecture en B-spline quadratique : la pente reste continue, l'éclairage ne montre pas la grille. */
 const smooth=(g,x,y)=>{
   const i=clamp(Math.round(x),1,GW-2),j=clamp(Math.round(y),1,GH-2),a=x-i,b=y-j,o=j*GW+i
-  const X=[.5*(.5-a)**2,.75-a*a,.5*(.5+a)**2],Y=[.5*(.5-b)**2,.75-b*b,.5*(.5+b)**2];let r=0
-  for(let n=0;n<3;n++){const q=o+(n-1)*GW;r+=Y[n]*(g[q-1]*X[0]+g[q]*X[1]+g[q+1]*X[2])}
-  return r
+  const l=.5*(.5-a)*(.5-a),m=.75-a*a,r=.5*(.5+a)*(.5+a),p=o-GW,q=o+GW
+  return .5*(.5-b)*(.5-b)*(g[p-1]*l+g[p]*m+g[p+1]*r)+(.75-b*b)*(g[o-1]*l+g[o]*m+g[o+1]*r)+.5*(.5+b)*(.5+b)*(g[q-1]*l+g[q]*m+g[q+1]*r)
 }
 /**
  * Membrane de l'orbite. `full` : relief du tissu au-dessus de l'œil (1 : anatomique, 0 : peau tendue).
@@ -109,14 +110,15 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     if(!pass){
       // Enveloppes par paraboles : elles glissent avec les sommets. Un simple « plus proche case » sauterait
       // chaque fois qu'un sommet change de case, et l'arcade vibrerait à l'image.
-      for(let v=-1;v<3;v++)for(let u=-1;u<3;u++){
-        const I=i+u,J=j+v;if(I<0||J<0||I>=GW||J>=GH)continue
-        const e=2.2*((x-I)**2+(y-J)**2),r=J*GW+I;if(z-e>top_[r])top_[r]=z-e;if(skin[n]>200&&z+e<low_[r])low_[r]=z+e
+      const I0=i?i-1:0,I1=i+2<GW?i+2:GW-1,J1=j+2<GH?j+2:GH-1,dry=skin[n]>200
+      for(let J=j?j-1:0;J<=J1;J++){
+        const dy=y-J,Y=2.2*dy*dy
+        for(let I=I0,r=J*GW+I0;I<=I1;I++,r++){const dx=x-I,e=2.2*dx*dx+Y;if(z-e>top_[r])top_[r]=z-e;if(dry&&z+e<low_[r])low_[r]=z+e}
       }
       continue
     }
-    const keep=step(-2.6,-1.1,z-read(top_,x,y));if(!keep)continue
-    const put=(k,w)=>{w*=keep;Z0[k]+=z*w;W0[k]+=w};put(q,(1-a)*(1-b));put(q+1,a*(1-b));put(q+GW,(1-a)*b);put(q+GW+1,a*b)
+    const A=1-a,B=1-b,keep=step(-2.6,-1.1,z-((top_[q]*A+top_[q+1]*a)*B+(top_[q+GW]*A+top_[q+GW+1]*a)*b));if(!keep)continue
+    let w=A*B*keep;Z0[q]+=z*w;W0[q]+=w;w=a*B*keep;Z0[q+1]+=z*w;W0[q+1]+=w;w=A*b*keep;Z0[q+GW]+=z*w;W0[q+GW]+=w;w=a*b*keep;Z0[q+GW+1]+=z*w;W0[q+GW+1]+=w
   }
   // Distance au bord libre, semée segment par segment : au-delà de 4 mm elle ne sert plus.
   far.fill(16)
@@ -137,7 +139,8 @@ export function drape(d,list,joint,s,R,D,full,skin,bent){
     const oy=(C[N-1][1]+C[N-1][2])/2,outer=(1-step(3.5,9,Math.hypot(x-C[N-1][0],y-oy)))*(1-step(22,25.5,x))*(1-.7*Math.min(1,full)*step(.5,4,y-oy))
     const inner=(1-step(4.5,10.5,r))*step(-27,-22,x),near=Math.max(inner,.45*outer)
     // Plus loin que la membrane, vers le nez : une zone où sa pente rejoint celle de la peau, sans arête.
-    const melt=(1-step(7,17,Math.hypot((x-tip[0]+2)*(x>tip[0]-2?.8:1),y-tip[1])))*step(ridge+1.5,ridge+6,x)*step(-21,-17,y)*(1-step(0,11,x-tip[0])),hold=Math.max(near,melt)
+    const melt=(1-step(7,17,Math.hypot((x-tip[0]+2)*(x>tip[0]-2?.8:1),y-tip[1])))*step(ridge+1.5,ridge+6,x)*step(-21,-17,y)*(1-step(0,11,x-tip[0]))
+    const hold=Math.max(near,melt)
     M0[q]=step(.15-.15*inner+.75*outer,2.6-1.9*inner+.9*outer,D1)*Math.min(1.2,Math.max(hold,1-full)*Math.max(hold,up)+(full>1?(1-full)*up*(1-hold):0))
     // Peau repliée sur elle-même : plusieurs couches dans la même case.
     fold_[q]=step(1.2,2.6,top_[q]-low_[q]);M0[q]=Math.max(M0[q],.5*fold_[q]*up*step(.5,2.6,D1))

@@ -18,6 +18,36 @@ const quarters=[['lip_funneler','mouthFunnel',1.15,'lr','bt'],['lip_suck','mouth
 /** Tous les muscles que le miroir peut commander (contrôlés par tools/check.mjs). */
 export const muscles=[...single.map(m=>m[0]),...[...paired.map(m=>m[0]),'lip_pucker','inner_brow_raiser','outer_brow_raiser','brow_lowerer','nose_wrinkler','cheek_puff'].flatMap(n=>[n+'_l',n+'_r']),...quarters.flatMap(([n,,,x,y])=>[...x].flatMap(a=>[...y].map(b=>`${n}_${a}${b}`)))]
 
+/** Scores MediaPipe, tête et yeux suivis → poids des muscles. Ajuste aussi la fermeture et le regard des yeux. */
+export function retarget(scores,head,eyes,mean={},gap){
+  const get=k=>{const n=Math.min(.6,mean[k]??0),d=(scores[k]??0)-n;return d<=0?0:clamp((d-.015)/(1-n-.015))}
+  const w={},add=(n,v)=>{w[n]=(w[n]??0)+v}
+  for(const [n,k,g] of single)add(n,get(k)*g)
+  for(const [n,k,g] of paired){add(n+'_r',get(k+'Left')*g);add(n+'_l',get(k+'Right')*g)}
+  for(const [n,k,g,sides,rows] of quarters)for(const x of sides)for(const y of rows)add(`${n}_${x}${y}`,get(k)*g)
+  const pucker=get('mouthPucker')*(1-.7*w.jaw_drop);add('lip_pucker_l',pucker);add('lip_pucker_r',pucker)
+  // Jour réel entre les lèvres (mm) : les scores seuls laissent la bouche entrouverte quand elle est close, et trop fermée quand elle s'ouvre.
+  if(gap!==undefined){
+    const lift=6*Math.max(w.upper_lip_raiser_l,w.upper_lip_raiser_r)+6*Math.max(w.lower_lip_depressor_l,w.lower_lip_depressor_r),shut=1-clamp((gap-.8)/1.8)
+    w.jaw_drop=Math.max(w.jaw_drop,.9*(gap-3-lift)/30);w.lips_toward=Math.max(w.lips_toward*(1-clamp((gap-2)/5)),w.jaw_drop*shut)
+    if(shut>.5)for(const n of ['upper_lip_raiser','lower_lip_depressor'])for(const q of 'lr')w[n+'_'+q]*=1-.8*(shut-.5)*2
+  }
+  w.lips_toward=Math.min(w.lips_toward,w.jaw_drop)
+  // Une tête tournée ou un œil fermé déforme les repères : le seuil monte avec eux.
+  const over=(v,t)=>clamp((v-t)/Math.max(.2,1-t)),turn=Math.hypot(head.yaw,head.roll*.6),shut=Math.max(eyes.left.blink,eyes.right.blink)
+  for(const e of [eyes.left,eyes.right]){e.blink=clamp((e.blink-.10)/.58);e.x=clamp(e.x+head.yaw*.35,-1,1)}
+  for(const [n,q] of [['L','r'],['R','l']]){
+    add('inner_brow_raiser_'+q,head['browInner'+n]*.9);add('outer_brow_raiser_'+q,Math.max(head['browOuter'+n],head['browInner'+n]*.6))
+    add('brow_lowerer_'+q,over(head['browDown'+n],.12+.5*turn));add('nose_wrinkler_'+q,over(head['sneer'+n],.28+.7*turn)*.9);add('cheek_puff_'+q,over(head.puff*(1-shut),.12))
+  }
+  return w
+}
+
+/** Jour entre les lèvres en millimètres : bord interne, rapporté à la hauteur du visage (front-menton hors mâchoire : 10 à 2, 115 mm). */
+export function lipGap(m,aspect=1){
+  const far=(a,b)=>Math.hypot((m[a].x-m[b].x)*aspect,m[a].y-m[b].y,(m[a].z-m[b].z)*aspect);return (far(13,14)+far(82,87)+far(312,317))/3/Math.max(1e-4,far(10,2))*115
+}
+
 export class Camera{
   constructor(report){
     this.report=report;this.video=Object.assign(document.createElement('video'),{muted:true,playsInline:true});this.video.setAttribute('playsinline','')
@@ -104,25 +134,13 @@ export class Camera{
     if(this.progress<1){
       this.n++;for(const k in scores)this.mean[k]=(this.mean[k]??0)+(scores[k]-(this.mean[k]??0))/this.n
       this.progress=Math.min(1,Math.min(this.n/12,(time-this.began)/900))
+      this.gap0=(this.gap0??0)+(lipGap(marks,this.session.aspect)-(this.gap0??0))/this.n
       this.report('Regarde droit devant toi, visage détendu.','wait')
     }
-    const opt={progress:this.progress,aspect:this.session.aspect,smoothing:45}
+    const opt={progress:this.progress,aspect:this.session.aspect,smoothing:9}
     const head=this.head.sample(result,time,opt),eyes=this.eyes.sample(result,time,{...opt,head})
     if(this.progress<1){this.sample=null;return}
-    const get=k=>{const n=Math.min(.6,this.mean[k]??0),d=(scores[k]??0)-n;return d<=0?0:clamp((d-.015)/(1-n-.015))}
-    const w={},add=(n,v)=>{w[n]=(w[n]??0)+v}
-    for(const [n,k,g] of single)add(n,get(k)*g)
-    for(const [n,k,g] of paired){add(n+'_r',get(k+'Left')*g);add(n+'_l',get(k+'Right')*g)}
-    for(const [n,k,g,sides,rows] of quarters)for(const x of sides)for(const y of rows)add(`${n}_${x}${y}`,get(k)*g)
-    const pucker=get('mouthPucker')*(1-.7*w.jaw_drop);add('lip_pucker_l',pucker);add('lip_pucker_r',pucker)
-    w.lips_toward=Math.min(w.lips_toward,w.jaw_drop)
-    // Une tête tournée ou un œil fermé déforme les repères : le seuil monte avec eux.
-    const over=(v,t)=>clamp((v-t)/Math.max(.2,1-t)),turn=Math.hypot(head.yaw,head.roll*.6),shut=Math.max(eyes.left.blink,eyes.right.blink)
-    for(const e of [eyes.left,eyes.right]){e.blink=clamp((e.blink-.10)/.58);e.x=clamp(e.x+head.yaw*.35,-1,1)}
-    for(const [n,q] of [['L','r'],['R','l']]){
-      add('inner_brow_raiser_'+q,head['browInner'+n]*.9);add('outer_brow_raiser_'+q,Math.max(head['browOuter'+n],head['browInner'+n]*.6))
-      add('brow_lowerer_'+q,over(head['browDown'+n],.12+.5*turn));add('nose_wrinkler_'+q,over(head['sneer'+n],.28+.7*turn)*.9);add('cheek_puff_'+q,over(head.puff*(1-shut),.12))
-    }
+    const w=retarget(scores,head,eyes,this.mean,Math.max(0,lipGap(marks,this.session.aspect)-Math.min(2,this.gap0??0)))
     this.sample={w,head,eyes,at:time}
     this.report('Miroir actif.','live')
   }

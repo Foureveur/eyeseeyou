@@ -97,7 +97,9 @@ float papilla(vec2 q){return vn(q*2.6)*.6+vn(q*5.3)*.4;}
 float through(vec3 p,vec3 n){
   vec3 d=p-mouthC;vec2 c=vec2(clamp(dot(d,mouthX),-mouthS.x*.8,mouthS.x*.8),clamp(dot(d,mouthY),-mouthS.y*.8,mouthS.y*.8));
   vec3 to=mouthX*c.x+mouthY*c.y-d;float A=3.14159*mouthS.x*mouthS.y,q=dot(to,to);
-  return A/(A+2.2*q+2e-6)*clamp(dot(n,to/sqrt(q+1e-9))*.55+.45,0.,1.);
+  // Une dent qui affleure ou dépasse l'ouverture reçoit toute la pièce : elle n'est plus dans la bouche.
+  float out_=smoothstep(-.0045,.0005,dot(d,normalize(cross(mouthX,mouthY))));
+  return A/(A+2.2*q+2e-6)*max(clamp(dot(n,to/sqrt(q+1e-9))*.55+.45,0.,1.),out_);
 }
 vec2 dhx,dhy;
 // Grain de la V8 : la même photo de peau donne le pigment, le micro-relief et la rugosité, à sa vraie taille (32 mm), rendue sans raccord par tools/skin.py.

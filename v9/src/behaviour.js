@@ -1,6 +1,7 @@
 // Du cerveau (src/presence, inchangé depuis la V5) vers l'anatomie : paupières, sourcils,
 // joues et tête. Les poids sont ceux des expressions OpenXR livrées avec GNM.
 import {SPAN,binocular,distanceOf} from './gaze.js'
+import {Pursuit} from './pursuit.js'
 const pair=o=>Object.entries(o).flatMap(([k,v])=>[[k+'_l',v],[k+'_r',v]])
 const mix=(both,one={})=>Object.fromEntries([...pair(both),...Object.entries(one)])
 export const moods={
@@ -64,7 +65,7 @@ export class Behaviour{
     // cam.sample : expression mesurée (miroir) · cam.echo : ce que la personne exprime, repris avec retard.
     const sample=cam?.sample??null;if(sample)this.held=sample
     this.blend=dt>0?(this.blend??0)+((sample?1:0)-(this.blend??0))*(1-Math.exp(-dt/(sample?.18:.45))):+!!sample
-    if(this.blend<.002){this.blend=0;this.held=null;this.seen=null}
+    if(this.blend<.002){this.blend=0;this.held=null;this.seen=null;this.pursuit?.reset()}
     const mk=this.blend
     const {face,weights:w,mood}=this,ix=face.index,k=dt>0?1-Math.exp(-dt/.16):1
     const target=moods[c.mood]?.w??{}
@@ -89,14 +90,15 @@ export class Behaviour{
     if(echo.jaw>.004)add('jaw_drop',echo.jaw*.10)
     // Miroir : les muscles mesurés, lissés entre deux images de la caméra.
     if(mk){
-      const m=this.held,s=this.seen??={w:{},head:{},eyes:{left:{},right:{}}},sk=dt>0?1-Math.exp(-dt/(.018+.16*c.mirrorSmooth)):1
-      const near=(o,k,v)=>o[k]=(o[k]??v)+(v-(o[k]??v))*sk
+      const m=this.held,s=this.seen??={w:{},head:{},eyes:{left:{},right:{}}},p=this.pursuit??=new Pursuit()
+      p.begin(m.at??0,performance.now(),dt,c.mirrorSmooth)
       for(const n in m.w){
         const zone=/brow/.test(n)?c.mirrorBrows:/nose|cheek_puff/.test(n)?1:c.mirrorMouth
-        add(n,clamp(near(s.w,n,m.w[n])*zone*c.mirrorGain,0,1.5)*mk)
+        add(n,clamp((s.w[n]=p.read(n,m.w[n]))*zone*c.mirrorGain,0,1.5)*mk)
       }
-      for(const n of ['yaw','pitch','roll','tx','ty','tz'])near(s.head,n,m.head[n])
-      for(const e of ['left','right'])for(const n of ['x','y','blink','wide','squint'])near(s.eyes[e],n,m.eyes[e][n])
+      for(const n of ['yaw','pitch','roll'])s.head[n]=p.read(n,m.head[n],.5)
+      for(const n of ['tx','ty','tz'])s.head[n]=p.read(n,m.head[n],20)
+      for(const e of ['left','right'])for(const n of ['x','y','blink','wide','squint'])s.eyes[e][n]=p.read(e+n,m.eyes[e][n])
     }
     // Pose de bouche réglée à la main, ajoutée à l'humeur.
     if(c.mouthOpen)add('jaw_drop',c.mouthOpen*.8)
@@ -126,7 +128,7 @@ export class Behaviour{
     this.out={yaw:this.head.yaw+id.yaw,pitch:this.head.pitch+id.pitch+air*.22*rad,roll:this.head.roll+id.roll,x:0,y:air*.0007,z:air*.0004}
     if(mk){
       const h=this.seen.head,k=c.mirrorHead,o=this.out,to=(n,v)=>{o[n]+=(v-o[n])*mk}
-      to('yaw',h.yaw*k);to('pitch',h.pitch*k);to('roll',h.roll*k);to('x',h.tx*.0007*k);to('y',h.ty*.0007*k);to('z',h.tz*.0007*k)
+      to('yaw',h.yaw*k);to('pitch',h.pitch*k);to('roll',h.roll*k);to('x',h.tx*.0015*k);to('y',h.ty*.0014*k);to('z',h.tz*.0013*k)
     }
     // Port de tête : le modèle lève le menton ; les yeux compensent et restent sur leur cible.
     const carriage=(c.chin??0)*rad;this.out.pitch+=carriage

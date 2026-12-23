@@ -112,7 +112,7 @@ export class Face{
     this.restArea=null
     this.lids=this.lidVertices(a)
     this.pose(this.weights,null,true)
-    this.foldAmount=[1,1,1];this.setupFolds();this.setupWarp()
+    this.foldAmount=[1,1,1];this.setupFolds();this.setupWarp();this.setupMobile(a)
     this.pose(this.weights,null,true)
   }
   /** Peint la carte de pilosité du menton et des joues (canal 8) à partir d'une fonction de la position au repos, en mm. */
@@ -140,6 +140,16 @@ export class Face{
     const best=(v,list)=>{let b=-1,m=.0016**2;for(const w of list){const q=(P[v*3]-P[w*3])**2+(P[v*3+1]-P[w*3+1])**2+(P[v*3+2]-P[w*3+2])**2;if(q<m){m=q;b=w}}return b}
     const add=(u,l)=>this.pairs.push([u,l,P[u*3]-P[l*3],P[u*3+1]-P[l*3+1],P[u*3+2]-P[l*3+2]])
     for(const u of up){const l=best(u,low);if(l>=0&&best(l,up)===u)add(u,l)}
+    // Contact : la peau autour de la fente suit les lèvres qui se repoussent, de moins en moins loin du bord.
+    const S=this.SLOTS=27,wide=.026,slot=x=>(x/wide+1)/2*(S-1),half=this.pairs.reduce((m,p)=>Math.max(m,Math.abs(P[p[0]*3])),0)
+    this.slot=this.pairs.map(([u,l])=>slot((P[u*3]+P[l*3])/2));this.meet=[]
+    const line=new Float32Array(S),lz=new Float32Array(S),n=new Float32Array(S);for(const [i,[u,l]] of this.pairs.entries())for(let s=0;s<S;s++){const k=Math.exp(-(((s-this.slot[i])/1.2)**2))+1e-6;line[s]+=(P[u*3+1]+P[l*3+1])/2*k;lz[s]+=(P[u*3+2]+P[l*3+2])/2*k;n[s]+=k}
+    const paired=new Map(this.pairs.flatMap(([u,l])=>[[u,1],[l,-1]]))
+    for(let v=0;v<N;v++)if(!a.part[v]){
+      const x=P[v*3],s=Math.max(0,Math.min(S-1.001,slot(x))),i=s|0,f=s-i,y0=(line[i]/n[i])*(1-f)+(line[i+1]/n[i+1])*f,z0=(lz[i]/n[i])*(1-f)+(lz[i+1]/n[i+1])*f
+      const dy=(P[v*3+1]-y0)*1e3,dz=(P[v*3+2]-z0)*1e3,off=Math.max(0,Math.abs(x)-half)*1e3,r=Math.hypot(dy,off*1.4,Math.max(0,-dz-4)*.8);if(r>16)continue
+      const side=paired.get(v)??(jaw[v]<.0125?1:-1),w=paired.has(v)?1:Math.exp(-((r/7.5)**2))*(1-Math.max(0,(r-11)/5));if(w>.01)this.meet.push([v,i,f,side*w])
+    }
   }
   /** Commissures : proximité du coin (0 à 1), et creux large où les lèvres s'enfoncent avant de se perdre dans la joue. */
   commissures(a){
@@ -185,9 +195,31 @@ export class Face{
       c[o]+=side*free*.0095*t2;c[o+2]-=Math.abs(side)*.0012*t2
     }
   }
+  /** Contact des lèvres : celles qui se croiseraient se repoussent, celles que la personne ferme se rejoignent vraiment. */
+  press(c,weights){
+    const S=this.SLOTS,x=this.index,sum=this.pushY??=new Float32Array(S),n=this.pushN??=new Float32Array(S),sz=this.pushZ??=new Float32Array(S)
+    const jaw=weights?weights[x.jaw_drop]:0,near=weights?weights[x.lips_toward]:0,seal=jaw>.01?Math.max(0,Math.min(1,(near/jaw-.45)/.35)):0
+    let any=false
+    for(let pass=0;pass<2;pass++){
+      sum.fill(0);n.fill(0);sz.fill(0);any=false
+      for(let i=0;i<this.pairs.length;i++){
+        const [u,l,,y,z]=this.pairs[i],g=(c[u*4+1]-c[l*4+1]-y)*1e3,dz=(c[u*4+2]-c[l*4+2]-z)*1e3
+        // Négatif : croisées. Positif : jour à fermer, seulement si la bouche se veut close.
+        const push=g<0?-g:-g*seal*(1-Math.max(0,Math.min(1,(g-5)/4)));if(Math.abs(push)>.05)any=true
+        // Lèvres rentrées : deux rangées de sommets, la plus croisée commande.
+        const k0=1+(g<0?-g*1.5:0),s=this.slot[i];for(let q=Math.max(0,Math.floor(s-3));q<=Math.min(S-1,Math.ceil(s+3));q++){const e=(q-s)/1.15,k=Math.exp(-e*e)*k0;sum[q]+=push*k;sz[q]+=(g<0?Math.min(0,dz+.4)*Math.min(1,-g):0)*k;n[q]+=k}
+      }
+      if(!any)return
+      for(const [v,i,f,w] of this.meet){
+        const a=n[i]>1e-4?sum[i]/n[i]:0,b=n[i+1]>1e-4?sum[i+1]/n[i+1]:0,za=n[i]>1e-4?sz[i]/n[i]:0,zb=n[i+1]>1e-4?sz[i+1]/n[i+1]:0,o=v*4
+        c[o+1]+=(a*(1-f)+b*f)*.5e-3*w;c[o+2]-=(za*(1-f)+zb*f)*.4e-3*w
+      }
+    }
+  }
   /** Lèvres collantes : presque fermées, elles se touchent au lieu de laisser un jour. */
-  stick(){
+  stick(weights){
     const c=this.cage
+    this.press(c,weights)
     for(const [u,l,x,y,z] of this.pairs){
       const U=u*4,L=l*4,dx=c[U]-c[L]-x,dy=c[U+1]-c[L+1]-y,dz=c[U+2]-c[L+2]-z,gap=Math.hypot(dx,dy,dz)*1e3
       if(gap>2.2)continue
@@ -321,6 +353,34 @@ export class Face{
     this.nVerts=Uint32Array.from({length:this.total},(_,i)=>i).filter(i=>mark[i])
     this.allFaces=range(this.quads.length/4);this.allVerts=range(this.total)
   }
+  /** Tout ce qu'une expression peut déplacer. Le crâne, le cou et l'arrière des dents gardent leur calcul du neutre. */
+  setupMobile(a){
+    const hot=new Uint8Array(this.total),N=this.N,t1=this.one,t2=this.two
+    this.shapes.forEach(s=>{for(let k=0;k<s.n;k++)hot[a.shapeIndex[s.o+k]]=1})
+    for(const p of this.pairs)hot[p[0]]=hot[p[1]]=1
+    for(const p of this.meet)hot[p[0]]=1
+    for(const l of this.lids)hot[l.v]=1
+    for(let v=0;v<N;v++)if(a.part[v]===3)hot[v]=1
+    // La tension d'un sommet dépend des quads voisins : un anneau de plus.
+    const seed=hot.slice(0,N)
+    for(let q=0;q<a.quads.length;q+=4)if(seed[a.quads[q]]||seed[a.quads[q+1]]||seed[a.quads[q+2]]||seed[a.quads[q+3]])for(let k=0;k<4;k++)hot[a.quads[q+k]]=1
+    const reach=t=>{
+      const touched=new Uint8Array(t.count),faces=[],edges=[],Q=t.quads
+      for(let i=0;i<t.F;i++){const q=i*4;if(hot[Q[q]]||hot[Q[q+1]]||hot[Q[q+2]]||hot[Q[q+3]]){hot[t.count+i]=1;for(let k=0;k<4;k++)touched[Q[q+k]]=1}}
+      for(let i=0;i<t.F;i++){const q=i*4;if(touched[Q[q]]||touched[Q[q+1]]||touched[Q[q+2]]||touched[Q[q+3]])faces.push(i)}
+      for(let e=0;e<t.E;e++)if(touched[t.a[e]]||touched[t.b[e]]){edges.push(e);hot[t.count+t.F+e]=1}
+      const verts=t.verts.filter(v=>touched[v]);for(let v=0;v<t.count;v++)if(touched[v])hot[v]=1
+      // Les bords ouverts (dents, sac buccal) ne sont pas lissés, mais ils bougent : à recopier aussi.
+      return {faces:Uint32Array.from(faces),edges:Uint32Array.from(edges),verts,open:range(t.count).filter(v=>touched[v]&&t.fixed[v])}
+    }
+    this.m1=reach(t1);reach(t2)
+    for(const v of this.folds.v)hot[v]=1
+    for(const s of [2,3])for(const v of this.orbit[s])hot[v]=1
+    const Q=this.quads,n=Q.length/4,mark=new Uint8Array(this.total),faces=[]
+    for(let f=0;f<n;f++){const q=f*4;if(hot[Q[q]]||hot[Q[q+1]]||hot[Q[q+2]]||hot[Q[q+3]])for(let k=0;k<4;k++)mark[Q[q+k]]=1}
+    for(let f=0;f<n;f++){const q=f*4;if(mark[Q[q]]||mark[Q[q+1]]||mark[Q[q+2]]||mark[Q[q+3]])faces.push(f)}
+    this.mFaces=Uint32Array.from(faces);this.mVerts=this.allVerts.filter(v=>mark[v])
+  }
   /** Plis en vraie géométrie : tracés en mm autour du globe ou du visage, plus fins que la cage GNM. */
   setupFolds(){
     const lines=[],d=this.data,E=this.joints
@@ -429,8 +489,9 @@ export class Face{
       // La cornée dépasse du globe de 1,3 mm : toute la paupière qui la recouvre se bombe et la bosse suit le regard.
       const over=this.orbit[side],gain=(this.corneaBump??1.3)*.00125
       if(gain)for(let i=0;i<over.length;i++){
-        const o=over[i]*4,x=d[o]-j[0],y=d[o+1]-j[1],z=d[o+2]-j[2],l=Math.hypot(x,y,z),c=(x*g[0]+y*g[1]+z*g[2])/l
-        if(c<.6||z<0)continue
+        const o=over[i]*4,z=d[o+2]-j[2];if(z<0)continue
+        const x=d[o]-j[0],y=d[o+1]-j[1],l=Math.sqrt(x*x+y*y+z*z),c=(x*g[0]+y*g[1]+z*g[2])/l
+        if(c<.6||l>R+.0084)continue
         const e=(l-eyeRadius(R,c))*1e3;if(e<.15||e>7)continue // le bord libre reste au contact, la peau épaisse amortit
         const a=Math.min(1,(e-.15)/1.1),t=Math.max(0,Math.min(1,(e-2)/5)),k=1+gain*Math.exp(-(1-c)/.075)*a*a*(3-2*a)*(1-t*t*(3-2*t))/l
         d[o]=j[0]+x*k;d[o+1]=j[1]+y*k;d[o+2]=j[2]+z*k
@@ -438,7 +499,8 @@ export class Face{
       // Dernière passe de contact : la cornée soulève la paupière qui la recouvre.
       const list=this.rims[side]
       for(let i=0;i<list.length;i++){
-        const o=list[i]*4,x=d[o]-j[0],y=d[o+1]-j[1],z=d[o+2]-j[2],l=Math.hypot(x,y,z)
+        const o=list[i]*4,x=d[o]-j[0],y=d[o+1]-j[1],z=d[o+2]-j[2],l=Math.sqrt(x*x+y*y+z*z)
+        if(z<=0||l>R+.0035)continue
         const min=eyeRadius(R,(x*g[0]+y*g[1]+z*g[2])/l)+.00010
         if(l<min&&z>0){const k=min/l;d[o]=j[0]+x*k;d[o+1]=j[1]+y*k;d[o+2]=j[2]+z*k}
       }
@@ -463,6 +525,7 @@ export class Face{
     for(const i of f.rest){const o=f.v[i]*4,k=f.a[i*2]*g[f.a[i*2+1]],n=i*3;d[o]+=f.n[n]*k;d[o+1]+=f.n[n+1]*k;d[o+2]+=f.n[n+2]*k}
   }
   setIdentity(identity,coeffs,sculpt){
+    this.fresh=false
     const n=this.neutral;n.set(this.pack.arrays.position)
     this.joints=this.pack.joints.map(j=>[...j]);this.radius=this.pack.eye.sclera
     identity?.comps.forEach((c,i)=>{
@@ -489,11 +552,12 @@ export class Face{
         const k=w*s.s
         for(let j=s.o,e=s.o+s.n;j<e;j++){const v=a.shapeIndex[j]*4,d=j*3;cage[v]+=a.shapeDelta[d]*k;cage[v+1]+=a.shapeDelta[d+1]*k;cage[v+2]+=a.shapeDelta[d+2]*k}
     })
-    this.stick();this.lick(weights)
+    this.stick(weights);this.lick(weights)
     if(gaze)this.collide(gaze)
     this.strain()
-    const part=full?null:this.p1
-    if(full){
+    // Le neutre a changé : tout. Sinon une expression ne recalcule que ce qu'elle peut déplacer.
+    const whole=full&&!this.fresh,part=full?this.m1:this.p1
+    if(whole){
       data.set(cage)
       evaluate(this.one,data)
       this.mid.set(data.subarray(0,this.mid.length))
@@ -505,13 +569,17 @@ export class Face{
       evaluate(one,tmp,part)
       const put=v=>{const o=v*4;mid[o]=tmp[o];mid[o+1]=tmp[o+1];mid[o+2]=tmp[o+2];mid[o+3]=tmp[o+3]}
       for(const v of part.verts)put(v)
+      if(part.open)for(const v of part.open)put(v)
       for(const f of part.faces)put(one.count+f)
       for(const e of part.edges)put(one.count+one.F+e)
       data.set(mid)
       evaluate(this.two,data,this.two.all)
     }
     this.applyFolds(weights);this.warp(gaze)
-    this.normals(full?this.allFaces:this.nFaces,full?this.allVerts:this.nVerts)
+    if(whole)this.normals(this.allFaces,this.allVerts)
+    else if(full)this.normals(this.mFaces,this.mVerts)
+    else this.normals(this.nFaces,this.nVerts)
+    if(whole&&this.m1)this.fresh=true
   }
   collide(gaze){
     const {cage,radius,joints}=this
@@ -552,14 +620,14 @@ export class Face{
     if(this.orbit)for(const side of [2,3]){
       const list=this.orbit[side],b=this.bent[side]
       for(let n=0;n<list.length;n++){const k=b[n*3+2];if(!k)continue
-        const o=list[n]*3,l=Math.hypot(nacc[o],nacc[o+1],nacc[o+2])||1e-20,x=b[n*3],y=b[n*3+1],e=l*Math.min(1,k*1.4)/Math.hypot(x,y,1),q=1-Math.min(1,k*1.4)
+        const o=list[n]*3,l=Math.sqrt(nacc[o]**2+nacc[o+1]**2+nacc[o+2]**2)||1e-20,x=b[n*3],y=b[n*3+1],e=l*Math.min(1,k*1.4)/Math.sqrt(x*x+y*y+1),q=1-Math.min(1,k*1.4)
         nacc[o]=nacc[o]*q+x*e;nacc[o+1]=nacc[o+1]*q+y*e;nacc[o+2]=nacc[o+2]*q+e}
     }
     for(let i=0;i<verts.length;i++){
       const v=verts[i],o=v*3,x=nacc[o],y=nacc[o+1],z=nacc[o+2],s=1/(Math.abs(x)+Math.abs(y)+Math.abs(z)+1e-20)
       let u=x*s,w=y*s
       if(z<0){const t=u;u=(1-Math.abs(w))*(t<0?-1:1);w=(1-Math.abs(t))*(w<0?-1:1)}
-      normal[v]=Math.round((u*.5+.5)*4095)*4096+Math.round((w*.5+.5)*4095)
+      normal[v]=((u*2047.5+2048)|0)*4096+((w*2047.5+2048)|0)
     }
   }
   /** Bords libres en millimètres autour du centre du globe, 24 abscisses resserrées aux coins. */

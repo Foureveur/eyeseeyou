@@ -4,8 +4,9 @@ import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
 import {sculptKeys} from '../src/sculpt.js'
 import {rotation} from '../src/render.js'
-import {muscles} from '../src/camera.js'
+import {muscles,retarget} from '../src/camera.js'
 import {Behaviour} from '../src/behaviour.js'
+import {Pursuit} from '../src/pursuit.js'
 import {SPAN,aim,binocular,distanceOf,gazeDefaults,locate} from '../src/gaze.js'
 import {Presence} from '../../src/presence/index.js'
 import {Hair,hairDefaults,hairStyles,POINTS} from '../src/hair.js'
@@ -44,6 +45,15 @@ ok('coiffures finies',!bad.length,`${combs.length} essais, ${slowest.toFixed(0)}
 ok('cheveux hors de la peau',sunk/(combs.length*mane.roots.length*30)<.002,`${sunk} points à plus de 2 mm`)
 // Miroir et présence : chaque muscle commandé existe, et une minute de vie reste finie et mesurée.
 const lost=muscles.filter(n=>!(n in face.index));ok('muscles du miroir',!lost.length,lost.join(' ')||`${muscles.length} commandes`)
+// Contact des lèvres : aucune mimique du miroir ne doit les croiser, et une bouche que la personne ferme doit être close.
+{const rest={yaw:0,pitch:0,roll:0,browInnerL:0,browInnerR:0,browOuterL:0,browOuterR:0,browDownL:0,browDownR:0,sneerL:0,sneerR:0,puff:0},both=(k,v)=>({[k+'Left']:v,[k+'Right']:v}),q=new Float32Array(face.shapes.length)
+const faces=[[{jawOpen:.3,mouthClose:.3},0],[{mouthRollLower:.7,mouthRollUpper:.6,...both('mouthPress',.5)}],[{...both('mouthFrown',.7),mouthShrugLower:.7,mouthShrugUpper:.4}],[{jawForward:.6,mouthShrugLower:.4}],[{jawOpen:.25},0],[{mouthPucker:1}],[{...both('mouthSmile',.9),jawOpen:.5}]]
+let cross=0,slit=0;for(const [scores,gap] of faces){const m=retarget(scores,rest,{left:{x:0,y:0,blink:0},right:{x:0,y:0,blink:0}},{},gap);q.fill(0);for(const n in m)q[face.index[n]]=m[n];face.pose(q,gaze,true)
+  const g=face.pairs.map(([u,l,,y])=>(face.cage[u*4+1]-face.cage[l*4+1]-y)*1e3);cross=Math.min(cross,...g);if(gap===0)slit=Math.max(slit,...g)}
+ok('lèvres sans croisement',cross>-.8,`${cross.toFixed(2)} mm au pire`);ok('bouche fermée close',slit<.4,`jour ${slit.toFixed(2)} mm`);face.pose(w,gaze,true)}
+// Poursuite : un geste franc est rejoint vite, un visage immobile et bruité ne tremble pas.
+{const run=f=>{const p=new Pursuit();const o=[];for(let i=0;i<120;i++){const t=i*1000/60,c=Math.max(0,Math.floor((t-45)/40)*40);p.begin(c+1,t+1,1/60,.25);o.push(p.read('a',f(c)))}return o}
+const step=run(t=>t<480?0:1),late=step.findIndex(v=>v>.9)*1000/60-480,noise=run(t=>.3+Math.sin(t*7.7)*.02);ok('poursuite du miroir',late<190&&Math.max(...step)<1.15&&Math.max(...noise.slice(60))-Math.min(...noise.slice(60))<.04,`geste rejoint en ${late.toFixed(0)} ms, bruit ${(Math.max(...noise.slice(60))-Math.min(...noise.slice(60))).toFixed(3)}`)}
 {
   const E=new Presence({seed:7}),B=new Behaviour(face),c={mood:'neutre',intensity:1,life:1,react:1,posture:1,breathing:1,headFollow:.3,...gazeDefaults,opening:.55,asym:.7,echo:.7,mirrorGain:1,mirrorMouth:1,mirrorBrows:1,mirrorEyes:1,mirrorHead:1,mirrorSmooth:.25,mouthOpen:0,teethTop:0,teethLow:0,smile:0,lipStretch:0,pucker:0,funnel:0,lipPress:0}
   const e={x:.5,y:0,blink:0,wide:0,squint:0},sample={w:Object.fromEntries(muscles.map(n=>[n,.5])),head:{yaw:.4,pitch:.1,roll:.1,tx:5,ty:0,tz:0},eyes:{left:e,right:e}}
