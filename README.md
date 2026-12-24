@@ -18,7 +18,9 @@ Pour modifier la V8, suivre le [guide de développement](studio-v8/LECTURE.md). 
 
 ## V9 expérimentale
 
-Le dossier [`v9/`](v9/) contient un visage complet en WebGL 2 sans bibliothèque ni compilation. Il reprend l’œil de la V8 et ses réglages (iris, pupille, cornée, sclère, paupières, cils) ; la caméra et le miroir n’y sont pas encore. Lance le serveur local puis ouvre [la V9](http://127.0.0.1:5185/v9/). Elle réutilise `src/presence` et les textures de `assets`, donc le dépôt entier doit être servi. `node v9/tools/check.mjs` vérifie la géométrie. Les sources et les licences sont dans [NOTICE](v9/NOTICE.md).
+Le dossier [`v9/`](v9/) contient un visage complet en WebGL 2 sans bibliothèque ni compilation. Il reprend l’œil de la V8 et ses réglages (iris, pupille, cornée, sclère, paupières, cils), ainsi que la caméra et le miroir. Lance le serveur local puis ouvre [la V9](http://127.0.0.1:5185/v9/). Elle réutilise `src/presence` et les textures de `assets`, donc le dépôt entier doit être servi. `node v9/tools/check.mjs` vérifie la géométrie. Les sources et les licences sont dans [NOTICE](v9/NOTICE.md).
+
+Pour reprendre le travail en cours (état, règles, mesures, suite) : [`v9/tools/etude/README.md`](v9/tools/etude/README.md).
 
 Depuis la racine du dépôt, lance `python3 -m http.server 5185 --bind 127.0.0.1`, puis ouvre [la V8](http://127.0.0.1:5185/), [le Cyclope](http://127.0.0.1:5185/?lab=cyclops) ou [la V5.15](http://127.0.0.1:5185/v5.15/). Le rendu utilise WebGL 2. La caméra nécessite une adresse locale ou HTTPS.
 
