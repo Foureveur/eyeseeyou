@@ -31,6 +31,7 @@ export function interfaceFor(app){
   const tabs={
     'Yeux':['Regard','Yeux : position','Paupières','Iris','Pupille','Cornée, larmes et sclère','Cils','Sourcils'],
     'Visage':['Silhouette','Visage','Pommettes et joues','Mâchoire et menton','Oreilles','Morphologie globale'],
+    'Structure':['Charpente','Os de la mâchoire'],
     'Nez':['Nez'],
     'Bouche':['Bouche','Bouche : pose','Lèvres','Dents, gencives, langue'],
     'Peau':['Peau'],
@@ -60,7 +61,7 @@ export function interfaceFor(app){
   const zone=(label,key,min=-1,max=1,wide=2.5)=>slider(label,key,min,max,undefined,wide)
   const toggle=(key,entries)=>row(entries,key)
   section('Silhouette',slider('Masculin / féminin','gender',-1.2,1.2),slider('Corpulence','weight',-1,1.4,undefined,2.5),toggle('extreme',[[0,'Plages réalistes'],[1,'Valeurs extrêmes']]))
-  for(const [title,list] of Object.entries(sculptGroups))section(title,...(title==='Nez'?[row(Object.entries(app.noseShapes).map(([k,v])=>[k,v.label]),'noseShape')]:[]),...list.map(([k,n])=>title==='Nez'?zone(n,k,-2,2,1.6):zone(n,k)),...(title==='Bouche'?[slider('Sillon nasogénien','nasolabial',0,2)]:title==='Oreilles'?[slider('Relief du cartilage','earRelief',0,1.8),slider('Lumière traversante','earGlow',0,2.5)]:[]))
+  for(const [title,list] of Object.entries(sculptGroups))section(title,...(title==='Nez'?[row(Object.entries(app.noseShapes).map(([k,v])=>[k,v.label]),'noseShape')]:[]),...list.map(([k,n])=>title==='Nez'?zone(n,k,-2,2,1.6):k==='structure'?slider(n,k,0,2):title==='Charpente'||title==='Os de la mâchoire'?zone(n,k,-1,1,2):zone(n,k)),...(title==='Bouche'?[slider('Sillon nasogénien','nasolabial',0,2)]:title==='Oreilles'?[slider('Relief du cartilage','earRelief',0,1.8),slider('Lumière traversante','earGlow',0,2.5)]:[]))
   section('Bouche : pose',slider('Ouverture','mouthOpen'),slider('Sourire','smile',-1,1),slider('Expression de la photo','photoMood'),slider('Dents du haut','teethTop'),slider('Dents du bas','teethLow'),slider('Étirement','lipStretch'),slider('Moue','pucker'),slider('Lèvres en avant','funnel'),slider('Lèvres serrées','lipPress'),slider('Langue sortie','tongueOut'),slider('Langue bas / haut','tongueUp',-1,1),slider('Langue gauche / droite','tongueSide',-1,1))
   section('Lèvres',slider('Couleur','lipColor',0,2),slider('Froid / chaud','lipTone',-1,1),slider('Brillance','lipGloss',0,1.6),slider('Ridules','lipLines',0,2.5),slider('Soignées / abîmées','lipWear',0,1.4),slider('Contour net / fondu','lipBlend',0,1),row([[0,'Naturelles'],[1,'Rouge'],[2,'Rose'],[3,'Nude'],[4,'Prune'],[5,'Noir']],'paint'),slider('Intensité du fard','paintAmount'))
   section('Dents, gencives, langue',slider('Blancheur','teethWhite'),slider('Écart entre les dents','teethGap',-.3,1),slider('Longueur des dents','teethLong',-1,1),slider('Gencives foncées','gumTone'),slider('Salive','saliva',0,2))

@@ -2,7 +2,7 @@
 import {readFile} from 'node:fs/promises'
 import {Face,unpack} from '../src/mesh.js'
 import {grow} from '../src/strands.js'
-import {sculptKeys} from '../src/sculpt.js'
+import {sculptKeys,boneKeys,sculptDefaults} from '../src/sculpt.js'
 import {rotation} from '../src/render.js'
 import {muscles,retarget} from '../src/camera.js'
 import {Behaviour} from '../src/behaviour.js'
@@ -99,4 +99,15 @@ for(let r=0;r<6;r++){f.setIdentity(identity,identity.comps.map(()=>r?(rnd()-.5)*
     for(const [q,k] of E){const c=cut(q,k,x);if(c&&Math.abs(c[1]-rim)<1.2&&Math.hypot(...c)>R+.05&&c[2]>4)y=Math.min(y,c[1])}P.push(y)}
   for(let i=4;i<P.length-4;i++){const d=(P[i+4]-P[i-4])/4,k=-(P[i+4]-2*P[i]+P[i-4])/4/(1+d*d)**1.5;low=Math.min(low,k);high=Math.max(high,k)}}
 ok('paupière haute sans rupture',low>.01&&high<.1,`courbure ${low.toFixed(3)} à ${high.toFixed(3)} par mm`)}
+// Charpente : aux extrêmes, aucune facette de peau visible ne doit se retourner (hors commissure : les lèvres y sont en contact et blendCorners les lisse).
+{
+  const f=new Face(await unpack(at('head.bin'))),T=f.render.tri,I=f.render.ids,A=f.pack.arrays,K=A.masks.length/f.N,z=new Float32Array(f.shapes.length)
+  const run=x=>{f.setIdentity(null,[],{...sculptDefaults,...x});f.pose(z,null,true);return Float32Array.from(f.data)}
+  const no=(d,t)=>{const [a,b,c]=[0,1,2].map(k=>I[T[t+k]]*4),x=d[b]-d[a],y=d[b+1]-d[a+1],e=d[b+2]-d[a+2],u=d[c]-d[a],v=d[c+1]-d[a+1],q=d[c+2]-d[a+2];return [y*q-e*v,e*u-x*q,x*v-y*u]}
+  const rest=run({}),see=[];for(let t=0;t<T.length;t+=3){const v=[0,1,2].map(k=>I[T[t+k]]);if(v.every(i=>i>=f.N||!A.part[i]&&A.masks[i*K+4]<128&&A.masks[i*K+3]<128)&&v.some(i=>i<f.N))see.push(t)}
+  let most=0,where='';const cases=[{structure:2},...boneKeys.slice(1).flatMap(k=>[-2,2].map(v=>({structure:1,[k]:v}))),{structure:2,jawY:2,jawSize:2},{jawY:-2,jawSize:-2},{structure:1,jawShape:-2,jawZ:-2},{structure:2,weight:2},{structure:2,weight:-2,fatCheek:-2}]
+  for(const c of cases){const d=run(c);let n=0;for(const t of see){const p=no(rest,t),q=no(d,t);if(Math.hypot(...p)>1e-12&&p[0]*q[0]+p[1]*q[1]+p[2]*q[2]<0)n++}if(n>most){most=n;where=JSON.stringify(c)}}
+  ok('charpente sans repli',!most,`${cases.length} extrêmes, ${most} facettes au pire ${where}`)
+}
+
 process.exit(fail.length?1:0)

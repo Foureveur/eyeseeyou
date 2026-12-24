@@ -11,6 +11,9 @@
 
 GNM Prediction n’est pas utilisé. Le modèle est statistique : il reflète la population mesurée par ses auteurs et ne couvre pas tous les visages. Un visage généré ne représente personne et ne permet de déduire aucun trait d’un individu.
 
+## Charpente
+Les lignes de l’os et des muscles (mâchoire, pommette, masséter, cou) sont relevées sur un crâne réel recalé dans la tête moyenne : « BodyParts3D, © 2008 Life Science Integrated Database Center (Database Center for Life Science), licensed under CC Attribution-Share Alike 2.1 Japan ». Le modèle lui-même n’est pas inclus. Ces lignes, dans `src/sculpt.js`, restent sous la même licence.
+
 ## Créations de ce projet
 Rides, pores, taches, vaisseaux, plis et pilosité sont procéduraux. Ils ne viennent pas de scans. Les textures d’iris et de peau sont celles de la V5, originales et synthétiques. L’optique de l’œil, les formes de pupille, les vaisseaux, la lumière Spot et l’implantation des cils et des sourcils sont repris de la V8 et adaptés à ce visage.
 

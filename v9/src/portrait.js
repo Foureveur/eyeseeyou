@@ -2,7 +2,7 @@
 // 1. MediaPipe pose 468 repères. 2. On cherche la caméra, la morphologie (espace GNM + réglages de
 // l'atelier) et l'expression qui expliquent le mieux ces repères. 3. L'expression est jetée, le visage reste.
 import {hairStyles} from './hair.js'
-import {sculptor,sculptKeys} from './sculpt.js'
+import {sculptor,sculptKeys,boneKeys} from './sculpt.js'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),url=p=>new URL(p,import.meta.url).href
 const files={bundle:'../assets/vision/vision_bundle.js',loader:'../assets/vision/wasm/vision_wasm_internal.js',wasm:'../assets/vision/wasm/vision_wasm_internal.wasm',model:'../assets/vision/face_landmarker.bin',hair:'../assets/vision/hair_segmenter.bin'}
 
@@ -179,7 +179,7 @@ export function fit(found,aspect,face,identity,table,{hold=1,depth=0,trust=1.5,b
     const o=(side==='l'?0:10)+k*2,ax=(r[u][0]+r[d][0])/2,ay=(r[u][1]+r[d][1])/2
     path[o]=clamp((c*ax+s0*ay)*(side==='l'?1:-1)*(k?.7:1),-8,8);path[o+1]=clamp(-s0*ax+c*ay,-9,9);if(k<4)thick+=(r[u][1]-r[d][1])/8
   })
-  const person=Array(identity.comps.length).fill(0),sculpt=Object.fromEntries(sculptKeys.map(k=>[k,0])),move={}
+  const person=Array(identity.comps.length).fill(0),sculpt=Object.fromEntries([...sculptKeys,...boneKeys].map(k=>[k,0])),move={}
   rows.forEach((q,j)=>{if(q.kind==='person')person[q.key]=x[j];else if(q.kind==='sculpt')sculpt[q.key]=x[j];else move[q.key]=x[j]})
   /** Lit le rendu de ce visage, avec l'expression de la photo : ce que le détecteur voit, moins ce qui y est vraiment (mm). */
   // Contour prédit par le visage courant sous une caméra donnée, en unités de hauteur d'image.
